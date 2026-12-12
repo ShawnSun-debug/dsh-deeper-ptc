@@ -2,7 +2,8 @@
 
 ## 2.8.8 · 2026-12-12
 
-- 当前回退预设与宿主验证基准为 DSH `0.2.2-rc.5`。主包保留 `0.2.2-rc.1` 的最低版本声明。两个版本的官方预设样本都参与派生测试，实际宿主组合验证使用 rc.5。
+ - 宿主验证覆盖两代四档：`0.2.2-rc.1`、`0.2.2-rc.5`（RC 线）与 `0.2.3-alpha.4`、`0.3.0-alpha.1`（alpha 线）。每档全新 home 装插件、起 web、`ui_card`/`ask_user` 端到端通过，见 `evidence/host-compat/00-alpha-support.md`。回退预设与契约快照仍钉 `0.2.2-rc.5`，rc.1 兼容测试保留。
+ - alpha 线把 `appendPluginRecord` 从 `@deepseek-ai/dsh-session` 移到 `@deepseek-ai/dsh-session-store`，并移除 `dsh-session/surface` 子路径。账本与虚拟 DSH 改为按能力回落（`lib/core/host-records.mjs`），不按版本号判断；`test/host-matrix.test.mjs` 用四档导出表快照（`test/fixtures/hosts/`）离线守着这条链。
 - rc.5 提供 Office 工具，并为子代理控制工具设置 `interrupt: false`。运行中优先使用宿主声明，无法读取时才使用内置快照。
 - 主包与 TUI 的 Node 要求均为 `>=24`。TUI 依赖主包，本次将其原先单独声明的 Node 22.19 支持范围与主包对齐。
 - Deep Group 的工具仅向 Deep PTC 主会话开放。普通 PTC 保留原来的提问方式。Deep PTC 的 `ask_user` 承担卡片提问，`skill` 支持检查历史结果。

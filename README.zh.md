@@ -20,6 +20,7 @@
 - **停止与恢复**。修复 CLI 启动期间停止无效、旧请求覆盖新状态、清空对话后同步缺失，以及自动续轮在后续回合出错后仍触发的问题。
 - **协作与卡片**。同一张卡片从多端同时作答只提交一次。修复成员给主对话的通知正文丢失，并区分记录、排队和实际投递。
 - **兼容性与存储**。同步 DSH 0.2.2-rc.5 回退预设，保留 rc.1 兼容测试。改进 Windows 文件锁重试、技能偏好保护和虚拟 DSH 启动错误提示。
+ - **支持 DSH alpha 宿主**。alpha 线把插件记录写入函数从 `@deepseek-ai/dsh-session` 移到 `@deepseek-ai/dsh-session-store`，卡片在那里一直报 "Cards are not ready yet"。账本与虚拟 DSH 现在按宿主实际提供的位置取它；`ui_card`/`ask_user` 在 0.2.2-rc.1、0.2.2-rc.5、0.2.3-alpha.4、0.3.0-alpha.1 四档端到端通过（见[宿主兼容矩阵](evidence/host-compat/00-alpha-support.md)）。
 
 ## 2.8.7 的变化
 

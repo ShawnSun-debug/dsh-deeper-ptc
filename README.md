@@ -18,6 +18,7 @@ The panel sits beside the conversation and shows the environment, Deep sleep mod
 - Stop now cancels CLI startup. Late responses no longer roll back the conversation, and a failed turn cancels pending automatic continuation.
 - Concurrent answers to the same card deliver one decision. Group notices retain their text and distinguish queued messages from delivery.
 - Updated the fallback preset for DSH 0.2.2-rc.5 and retained rc.1 compatibility tests. Improved file-lock handling on Windows, skill preference recovery, and virtual DSH startup errors.
+ - **DSH alpha hosts work**: the alpha line moved the plugin-record writer from `@deepseek-ai/dsh-session` to `@deepseek-ai/dsh-session-store`, so cards answered "Cards are not ready yet" there. The ledger and the virtual DSH now find the writer wherever the host keeps it, and `ui_card`/`ask_user` pass end to end on 0.2.2-rc.1, 0.2.2-rc.5, 0.2.3-alpha.4 and 0.3.0-alpha.1 (see [host support](evidence/host-compat/00-alpha-support.md)).
 
 ## Changes in 2.8.7
 

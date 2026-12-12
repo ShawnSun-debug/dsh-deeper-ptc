@@ -6,12 +6,14 @@
 - **停止与恢复**。修复 CLI 启动期间停止无效、旧请求覆盖新状态、清空对话后同步缺失，以及自动续轮在后续回合出错后仍触发的问题。
 - **协作与卡片**。同一张卡片从多端同时作答只提交一次。修复成员给主对话的通知正文丢失，并区分记录、排队和实际投递。
 - **兼容性与存储**。同步 DSH 0.2.2-rc.5 回退预设，保留 rc.1 兼容测试。改进 Windows 文件锁重试、技能偏好保护和虚拟 DSH 启动错误提示。
+ - **兼容 DSH alpha 宿主**。alpha 线把 `appendPluginRecord` 从 `@deepseek-ai/dsh-session` 移到 `@deepseek-ai/dsh-session-store`，并移除 `dsh-session/surface` 子路径。账本与虚拟 DSH 改为按能力回落（`lib/core/host-records.mjs`），在 `0.2.2-rc.1`、`0.2.2-rc.5`、`0.2.3-alpha.4`、`0.3.0-alpha.1` 四档上 `ui_card`/`ask_user` 端到端通过；矩阵见 `evidence/host-compat/00-alpha-support.md`。
 - 同步发布 **2.8.8-tui**，共用新版内核。两个包的 Node.js 版本要求统一为 24 或以上。
 
 - Deep Group member tabs use the full conversation area and follow the main workspace. Choose permissions on the left and a model and reasoning effort on the right. The menus use the installed CLI’s options and default to automatic review when available.
 - Stop now cancels CLI startup. Late responses no longer roll back the conversation, and a failed turn cancels pending automatic continuation.
 - Concurrent answers to the same card deliver one decision. Group notices retain their text and distinguish queued messages from delivery.
 - Updated the fallback preset for DSH 0.2.2-rc.5 and retained rc.1 compatibility tests. Improved file-lock handling on Windows, skill preference recovery, and virtual DSH startup errors.
+ - **DSH alpha hosts work again.** The alpha line moved `appendPluginRecord` from `@deepseek-ai/dsh-session` to `@deepseek-ai/dsh-session-store` and removed the `dsh-session/surface` subpath. The card ledger and the virtual DSH resolve the writer by capability (`lib/core/host-records.mjs`); `ui_card` and `ask_user` pass end to end on 0.2.2-rc.1, 0.2.2-rc.5, 0.2.3-alpha.4 and 0.3.0-alpha.1 - see `evidence/host-compat/00-alpha-support.md`.
 - The companion **2.8.8-tui** package uses the same core. Both packages require Node.js 24 or later.
 
 ## 2.8.7 — 2026-12-11
