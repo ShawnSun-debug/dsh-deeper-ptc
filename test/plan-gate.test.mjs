@@ -21,7 +21,9 @@ const deepPtc = { session: { header: { agentPreset: 'deep-ptc' } } };
 test('the gate clause names its trigger, both halves of the plan and the order', () => {
   assert.match(PLAN_TEXT, /\*\*Context\*\*/u);
   assert.match(PLAN_TEXT, /\*\*Verification\*\*/u);
-  assert.match(PLAN_TEXT, /纯读、纯搜索、纯问答、纯解释\*\*不触发\*\*/u);
+  assert.match(PLAN_TEXT, /\*\*没有例外\*\*/u);
+  assert.match(PLAN_TEXT, /优先于任何"小任务直接做"的判断/u, 'the gate overrides the persona\'s small-task shortcut');
+  assert.match(PLAN_TEXT, /读、搜、问答、解释免闸门/u);
   assert.match(PLAN_TEXT, /计划批准 → 任务卡确认 → 动手/u);
   assert.match(PLAN_TEXT, /不写文件、不改配置、不跑会改变状态的命令/u);
   assert.match(PLAN_TEXT, /ask_user/u);
