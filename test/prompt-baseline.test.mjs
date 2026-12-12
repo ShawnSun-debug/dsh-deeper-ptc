@@ -109,3 +109,27 @@ test('#80: the baseline waits for the tool catalog fold and freezes the folded t
     sdkFoldRuntime.fold = undefined;
   }
 });
+
+// The host builds the system/message event out of the sections this plugin hands back. A section
+// without a finite `order` reaches the session store as `undefined`, and the store refuses that
+// event: the turn fails with 'system/message carries non-JSON-serializable data'. Upstream 2.8.8
+// dropped `order` here, so a frozen conversation could not send a single request on a host whose
+// fold row had settled.
+test('frozen sections keep the order the host serializes', async () => {
+  const t = setup();
+  await t.assemble([{ name: 'persona', text: 'P', order: 1001 }, { name: 'tools', text: 'T', order: 1002 }]);
+  const frozen = await t.assemble([{ name: 'persona', text: 'P', order: 1001 }, { name: 'tools', text: 'CHANGED', order: 1002 }]);
+  assert.deepEqual(frozen.sections.map(row => row.order), [1001, 1002], 'the frozen rows keep their order');
+  assert.deepEqual(frozen.sections.map(row => row.text), ['P', 'T'], 'still the baseline texts');
+  assert.ok(frozen.sections.every(row => row.interpolate === false));
+});
+
+test('a saved baseline without orders is injected with the live order', async () => {
+  const system = { type: 'system/message', data: { message: { content: [{ type: 'text', text: 'OLD' }] } } };
+  const saved = { type: BASELINE_EVENT, data: { id: 'kept', sections: [{ name: 'a', text: 'OLD' }] } };
+  const t = setup({ log: [system, saved] });
+  t.session.surface.nodes.push(0);
+  const result = await t.assemble([{ name: 'a', text: 'NEW', order: 4242 }]);
+  assert.equal(text(result), 'OLD', 'the saved baseline still wins');
+  assert.equal(result.sections[0].order, 4242, 'the live section supplies the order the record lacks');
+});
