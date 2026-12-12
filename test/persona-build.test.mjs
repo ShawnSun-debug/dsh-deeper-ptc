@@ -7,6 +7,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import snapshot from '../lib/preset/preset.json' with { type: 'json' };
+import { FUSION_PERSONA, personaSourcePath } from '../lib/preset/persona-source.mjs';
 import { buildPreset } from '../lib/preset/preset-build.mjs';
 
 const dir = mkdtempSync(join(tmpdir(), 'dpt-persona-build-'));
@@ -59,4 +60,21 @@ test('a readable persona document reaches the preset without a warning', async (
   assert.equal(row.config.suffix, 'FUSED SUFFIX');
   assert.equal(row.config.prefix, bundled.prefix);
   assert.equal(warnings.filter(line => /persona source/u.test(line)).length, 0);
+});
+
+test('the shipped fusion persona is the default, and the switch restores the bundled one', async () => {
+  const fusion = JSON.parse((await import('node:fs')).readFileSync(FUSION_PERSONA, 'utf8'));
+  const on = personaRow(await buildPreset(stubHost([]), stubConfig({}), { ...health }));
+  assert.equal(on.config.suffix, fusion.suffix.trim(), 'a new conversation gets the fusion persona');
+  assert.equal(on.config.prefix, fusion.prefix);
+
+  const off = personaRow(await buildPreset(stubHost([]), stubConfig({ personaFusion: false }), { ...health }));
+  assert.equal(off.config.suffix, bundled.suffix, 'turning the switch off restores the bundled text');
+  assert.equal(off.config.prefix, bundled.prefix);
+});
+
+test('a configured persona source wins over the shipped fusion file', () => {
+  assert.equal(personaSourcePath({ personaSource: 'D:/x.json', personaFusion: true }), 'D:/x.json');
+  assert.equal(personaSourcePath({ personaSource: '  ', personaFusion: true }), FUSION_PERSONA);
+  assert.equal(personaSourcePath({ personaSource: '', personaFusion: false }), '');
 });

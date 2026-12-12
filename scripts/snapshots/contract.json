@@ -812,6 +812,7 @@
       "tool-jobs": "@deepseek-ai/dsh-tool-jobs",
       "tool-ask-user": "@deepseek-ai/dsh-tool-ask-user"
     },
+    "preset/persona-source.mjs:FUSION_PERSONA": "<repo>\\lib\\preset\\persona-fusion.json",
     "preset/persona-source.mjs:PERSONA_KEYS": [
       "prefix",
       "suffix"

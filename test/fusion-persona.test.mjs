@@ -50,3 +50,15 @@ test('every reference the source persona made carries a decision', () => {
     assert.match(decision, /^(保留|改正|改写|删除|无来源|源头已无|不取)/u, `${id} has an unrecognized decision: ${decision}`);
   }
 });
+
+test('the run contract carries all five elements', () => {
+  const text = persona().suffix;
+  const required = [
+    ['唯一入口 run_code', '**唯一入口**'],
+    ['预算纪律', '## 预算与克制'],
+    ['可达性', '## 可达性：长活不要挡住对话'],
+    ['任务卡', '## 任务卡：会动东西的活先立卡'],
+    ['timeline', '## 目标树（timeline）：多步目标要留痕'],
+  ];
+  for (const [label, needle] of required) assert.ok(text.includes(needle), `the fusion persona is missing ${label}`);
+});

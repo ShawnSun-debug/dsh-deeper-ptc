@@ -79,7 +79,7 @@ test('per-conversation state stays in session projections; the profile config ho
   assert.deepEqual(Object.keys(Config.dict).sort(), [
     'compactToolCatalog', 'conversationCards', 'creativeMode', 'deepGroup', 'deepSleep', 'disabledShellTools', 'environment', 'foregroundSeconds',
     'groupCliPaths', 'hostPlatform', 'mobileCards', 'noticeAnswers', 'notifyCardSound', 'notifyDone', 'notifyDoneSound', 'notifyHost', 'notifyPopup',
-    'notifySound', 'notifyVolume', 'personaSource', 'pluginLab', 'presetCompat', 'presetFallback', 'presetSupport', 'projectCards',
+    'notifySound', 'notifyVolume', 'personaFusion', 'personaSource', 'pluginLab', 'presetCompat', 'presetFallback', 'presetSupport', 'projectCards',
     'projectProposals', 'questionCards', 'shellChoices', 'shellExecutable', 'sounds', 'sshClient', 'sshHosts', 'surface', 'taskBrief',
     'taskSystem', 'toolCompatibility', 'toolOverrides', 'toolPreferences', 'virtualDsh', 'wslDistribution',
   ]);
