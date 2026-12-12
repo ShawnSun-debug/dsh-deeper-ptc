@@ -113,7 +113,7 @@
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "build:client": "node scripts/build-client.mjs",
-    "check": "node scripts/build-client.mjs --check && node scripts/check-live-update.mjs && node scripts/contract.mjs && node scripts/check.mjs",
+    "check": "node scripts/build-client.mjs --check && node scripts/build-fusion-persona.mjs --check && node scripts/check-live-update.mjs && node scripts/contract.mjs && node scripts/check.mjs",
     "record:contract": "node scripts/contract.mjs --record",
     "check:upstream": "node scripts/check.mjs --upstream",
     "check:parity": "node scripts/check-parity.mjs",
