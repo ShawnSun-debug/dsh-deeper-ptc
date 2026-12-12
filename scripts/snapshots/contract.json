@@ -330,6 +330,12 @@
         "label": "Windows PowerShell 5.1",
         "path": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
         "family": "powershell"
+      },
+      {
+        "id": "path:C:\\Program Files\\PowerShell\\7\\pwsh.exe",
+        "label": "PowerShell 7",
+        "path": "C:\\Program Files\\PowerShell\\7\\pwsh.exe",
+        "family": "powershell"
       }
     ],
     "environment/host-shells.mjs:sshClient": "C:\\Windows\\System32\\OpenSSH\\ssh.exe",
@@ -806,6 +812,11 @@
       "tool-jobs": "@deepseek-ai/dsh-tool-jobs",
       "tool-ask-user": "@deepseek-ai/dsh-tool-ask-user"
     },
+    "preset/persona-source.mjs:PERSONA_KEYS": [
+      "prefix",
+      "suffix"
+    ],
+    "preset/persona-source.mjs:PERSONA_LIMIT": 200000,
     "preset/preset-compat.mjs:inject": [
       "agentPresets"
     ],
