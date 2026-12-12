@@ -8,3 +8,6 @@ Thumbs.db
 # Local audit handoffs must never be published
 HANDOFF.md
 .handoff/
+
+# local build output (packed tarballs, the environment-specific dsh shim)
+build/
