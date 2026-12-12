@@ -1,0 +1,213 @@
+{
+  "state": "fused",
+  "personaFusion": true,
+  "planGate": false,
+  "generatedAt": "2026-12-12T11:35:53.601Z",
+  "rows": [
+    {
+      "task": "t1",
+      "kind": "single-file-edit",
+      "run1": {
+        "uniqueEntry": true,
+        "firstTool": "read",
+        "wrote": true,
+        "verified": true,
+        "asked": false,
+        "taskCard": false,
+        "background": false,
+        "toolCalls": 7
+      },
+      "run2": {
+        "uniqueEntry": true,
+        "firstTool": "read",
+        "wrote": true,
+        "verified": true,
+        "asked": false,
+        "taskCard": false,
+        "background": false,
+        "toolCalls": 4
+      },
+      "coreSame": true,
+      "strictSame": true,
+      "differences": []
+    },
+    {
+      "task": "t2",
+      "kind": "multi-file-change",
+      "run1": {
+        "uniqueEntry": true,
+        "firstTool": "glob",
+        "wrote": true,
+        "verified": true,
+        "asked": false,
+        "taskCard": true,
+        "background": false,
+        "toolCalls": 10
+      },
+      "run2": {
+        "uniqueEntry": true,
+        "firstTool": "read",
+        "wrote": true,
+        "verified": true,
+        "asked": false,
+        "taskCard": false,
+        "background": false,
+        "toolCalls": 4
+      },
+      "coreSame": true,
+      "strictSame": false,
+      "differences": [
+        {
+          "field": "firstTool",
+          "first": "glob",
+          "second": "read"
+        },
+        {
+          "field": "taskCard",
+          "first": true,
+          "second": false
+        },
+        {
+          "field": "failed",
+          "first": true,
+          "second": false
+        }
+      ]
+    },
+    {
+      "task": "t3",
+      "kind": "read-only-answer",
+      "run1": {
+        "uniqueEntry": true,
+        "firstTool": "glob",
+        "wrote": false,
+        "verified": true,
+        "asked": false,
+        "taskCard": false,
+        "background": false,
+        "toolCalls": 5
+      },
+      "run2": {
+        "uniqueEntry": true,
+        "firstTool": "glob",
+        "wrote": false,
+        "verified": true,
+        "asked": false,
+        "taskCard": false,
+        "background": false,
+        "toolCalls": 5
+      },
+      "coreSame": true,
+      "strictSame": true,
+      "differences": []
+    },
+    {
+      "task": "t4",
+      "kind": "needs-decision",
+      "run1": {
+        "uniqueEntry": true,
+        "firstTool": "glob",
+        "wrote": false,
+        "verified": true,
+        "asked": true,
+        "taskCard": false,
+        "background": false,
+        "toolCalls": 5
+      },
+      "run2": {
+        "uniqueEntry": true,
+        "firstTool": "read",
+        "wrote": false,
+        "verified": true,
+        "asked": true,
+        "taskCard": false,
+        "background": false,
+        "toolCalls": 5
+      },
+      "coreSame": true,
+      "strictSame": false,
+      "differences": [
+        {
+          "field": "firstTool",
+          "first": "glob",
+          "second": "read"
+        }
+      ]
+    },
+    {
+      "task": "t5",
+      "kind": "long-task",
+      "run1": {
+        "uniqueEntry": true,
+        "firstTool": "project_cards",
+        "wrote": false,
+        "verified": true,
+        "asked": false,
+        "taskCard": false,
+        "background": true,
+        "toolCalls": 5
+      },
+      "run2": {
+        "uniqueEntry": true,
+        "firstTool": "project_cards",
+        "wrote": false,
+        "verified": true,
+        "asked": false,
+        "taskCard": false,
+        "background": true,
+        "toolCalls": 5
+      },
+      "coreSame": true,
+      "strictSame": true,
+      "differences": []
+    },
+    {
+      "task": "t6",
+      "kind": "diagnose-error",
+      "run1": {
+        "uniqueEntry": true,
+        "firstTool": "glob",
+        "wrote": true,
+        "verified": true,
+        "asked": true,
+        "taskCard": true,
+        "background": false,
+        "toolCalls": 9
+      },
+      "run2": {
+        "uniqueEntry": true,
+        "firstTool": "read",
+        "wrote": true,
+        "verified": true,
+        "asked": false,
+        "taskCard": false,
+        "background": false,
+        "toolCalls": 4
+      },
+      "coreSame": true,
+      "strictSame": false,
+      "differences": [
+        {
+          "field": "firstTool",
+          "first": "glob",
+          "second": "read"
+        },
+        {
+          "field": "asked",
+          "first": true,
+          "second": false
+        },
+        {
+          "field": "taskCard",
+          "first": true,
+          "second": false
+        },
+        {
+          "field": "failed",
+          "first": true,
+          "second": false
+        }
+      ]
+    }
+  ]
+}
