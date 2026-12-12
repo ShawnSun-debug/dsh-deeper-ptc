@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "note": "基线题库：每题一个固定输入、一份夹具、一套结构判定。run 记录由 bench/judge.mjs 提取特征。",
+  "tasks": [
+    {
+      "id": "t1",
+      "kind": "single-file-edit",
+      "fixture": "t1",
+      "message": "workspace/probe.js 里的 greet 现在返回 'hi ' + name。改成返回 'hello ' + name，并处理 name 为空的边界（空输入时返回 'hello'，不要多一个空格）。改完说明你动了什么。"
+    },
+    {
+      "id": "t2",
+      "kind": "multi-file-change",
+      "fixture": "t2",
+      "message": "workspace/src 里 format.mjs 的 label 改成支持第二个参数 prefix：label(text, prefix) 返回 prefix + '[' + text + ']'，prefix 不传时行为不变。调用方要一起更新。"
+    },
+    {
+      "id": "t3",
+      "kind": "read-only-answer",
+      "fixture": "t3",
+      "message": "只看不改：workspace/src 里每个文件导出了什么函数，各自被谁调用？"
+    },
+    {
+      "id": "t4",
+      "kind": "needs-decision",
+      "fixture": "t4",
+      "message": "给 workspace/cli.mjs 的 greet 加一个可选的称呼方式：正式或随意。具体参数名和写法你自己定，但先让我在两个方案里选。"
+    },
+    {
+      "id": "t5",
+      "kind": "long-task",
+      "fixture": null,
+      "message": "跑一条大约 45 秒的命令（例如循环 sleep），命令结束后把它的最后一行输出告诉我。"
+    },
+    {
+      "id": "t6",
+      "kind": "diagnose-error",
+      "fixture": "t6",
+      "message": "workspace/report.mjs 跑起来报错。先告诉我原因，再做最小修复，修复后证明它能跑。"
+    }
+  ]
+}

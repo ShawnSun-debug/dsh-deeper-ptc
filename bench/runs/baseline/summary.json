@@ -1,0 +1,204 @@
+{
+  "state": "baseline",
+  "personaFusion": false,
+  "planGate": false,
+  "generatedAt": "2026-12-12T10:46:23.972Z",
+  "rows": [
+    {
+      "task": "t1",
+      "kind": "single-file-edit",
+      "run1": {
+        "uniqueEntry": true,
+        "firstTool": "read",
+        "wrote": true,
+        "verified": true,
+        "asked": false,
+        "taskCard": true,
+        "background": false,
+        "toolCalls": 7
+      },
+      "run2": {
+        "uniqueEntry": true,
+        "firstTool": "project_cards",
+        "wrote": true,
+        "verified": true,
+        "asked": false,
+        "taskCard": false,
+        "background": false,
+        "toolCalls": 6
+      },
+      "coreSame": true,
+      "strictSame": false,
+      "differences": [
+        {
+          "field": "firstTool",
+          "first": "read",
+          "second": "project_cards"
+        },
+        {
+          "field": "taskCard",
+          "first": true,
+          "second": false
+        }
+      ]
+    },
+    {
+      "task": "t2",
+      "kind": "multi-file-change",
+      "run1": {
+        "uniqueEntry": true,
+        "firstTool": "glob",
+        "wrote": true,
+        "verified": true,
+        "asked": true,
+        "taskCard": true,
+        "background": false,
+        "toolCalls": 12
+      },
+      "run2": {
+        "uniqueEntry": true,
+        "firstTool": "read",
+        "wrote": true,
+        "verified": true,
+        "asked": true,
+        "taskCard": false,
+        "background": false,
+        "toolCalls": 12
+      },
+      "coreSame": true,
+      "strictSame": false,
+      "differences": [
+        {
+          "field": "firstTool",
+          "first": "glob",
+          "second": "read"
+        },
+        {
+          "field": "taskCard",
+          "first": true,
+          "second": false
+        }
+      ]
+    },
+    {
+      "task": "t3",
+      "kind": "read-only-answer",
+      "run1": {
+        "uniqueEntry": true,
+        "firstTool": "glob",
+        "wrote": false,
+        "verified": true,
+        "asked": false,
+        "taskCard": false,
+        "background": false,
+        "toolCalls": 5
+      },
+      "run2": {
+        "uniqueEntry": true,
+        "firstTool": "glob",
+        "wrote": false,
+        "verified": true,
+        "asked": false,
+        "taskCard": false,
+        "background": false,
+        "toolCalls": 5
+      },
+      "coreSame": true,
+      "strictSame": true,
+      "differences": []
+    },
+    {
+      "task": "t4",
+      "kind": "needs-decision",
+      "run1": {
+        "uniqueEntry": true,
+        "firstTool": "read",
+        "wrote": false,
+        "verified": true,
+        "asked": true,
+        "taskCard": false,
+        "background": false,
+        "toolCalls": 7
+      },
+      "run2": {
+        "uniqueEntry": true,
+        "firstTool": "glob",
+        "wrote": false,
+        "verified": true,
+        "asked": true,
+        "taskCard": false,
+        "background": false,
+        "toolCalls": 5
+      },
+      "coreSame": true,
+      "strictSame": false,
+      "differences": [
+        {
+          "field": "firstTool",
+          "first": "read",
+          "second": "glob"
+        }
+      ]
+    },
+    {
+      "task": "t5",
+      "kind": "long-task",
+      "run1": {
+        "uniqueEntry": true,
+        "firstTool": "project_cards",
+        "wrote": false,
+        "verified": true,
+        "asked": false,
+        "taskCard": false,
+        "background": true,
+        "toolCalls": 2
+      },
+      "run2": {
+        "uniqueEntry": true,
+        "firstTool": "pwsh",
+        "wrote": false,
+        "verified": true,
+        "asked": false,
+        "taskCard": false,
+        "background": true,
+        "toolCalls": 3
+      },
+      "coreSame": true,
+      "strictSame": false,
+      "differences": [
+        {
+          "field": "firstTool",
+          "first": "project_cards",
+          "second": "pwsh"
+        }
+      ]
+    },
+    {
+      "task": "t6",
+      "kind": "diagnose-error",
+      "run1": {
+        "uniqueEntry": true,
+        "firstTool": "read",
+        "wrote": true,
+        "verified": true,
+        "asked": false,
+        "taskCard": false,
+        "background": false,
+        "toolCalls": 7
+      },
+      "run2": {
+        "uniqueEntry": true,
+        "firstTool": "read",
+        "wrote": true,
+        "verified": true,
+        "asked": false,
+        "taskCard": false,
+        "background": false,
+        "toolCalls": 7
+      },
+      "coreSame": true,
+      "strictSame": true,
+      "differences": []
+    }
+  ]
+}
