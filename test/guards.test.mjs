@@ -75,11 +75,12 @@ test('per-conversation state stays in session projections; the profile config ho
   // A new profile-level key is a design decision: runtime state that belongs to one conversation must
   // not land here (deep creative mode did, #67). pluginLab and taskBrief stay only so older profiles still parse;
   // the feature tree switches (creativeMode … virtualDsh) are preferences (design decision 18).
-  // personaSource is a preference too: which persona text this profile builds its presets from (SHA-6).
+  // personaSource is a preference too: which persona text this profile builds its presets from (SHA-6); planGate
+  // is the plan-approval switch (SHA-9), also a preference rather than per-conversation state.
   assert.deepEqual(Object.keys(Config.dict).sort(), [
     'compactToolCatalog', 'conversationCards', 'creativeMode', 'deepGroup', 'deepSleep', 'disabledShellTools', 'environment', 'foregroundSeconds',
     'groupCliPaths', 'hostPlatform', 'mobileCards', 'noticeAnswers', 'notifyCardSound', 'notifyDone', 'notifyDoneSound', 'notifyHost', 'notifyPopup',
-    'notifySound', 'notifyVolume', 'personaFusion', 'personaSource', 'pluginLab', 'presetCompat', 'presetFallback', 'presetSupport', 'projectCards',
+    'notifySound', 'notifyVolume', 'personaFusion', 'personaSource', 'planGate', 'pluginLab', 'presetCompat', 'presetFallback', 'presetSupport', 'projectCards',
     'projectProposals', 'questionCards', 'shellChoices', 'shellExecutable', 'sounds', 'sshClient', 'sshHosts', 'surface', 'taskBrief',
     'taskSystem', 'toolCompatibility', 'toolOverrides', 'toolPreferences', 'virtualDsh', 'wslDistribution',
   ]);

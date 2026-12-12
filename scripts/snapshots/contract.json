@@ -747,6 +747,9 @@
       ".wav",
       ".m4a"
     ],
+    "plan/plan-gate.mjs:PLAN_TEXT": "## 计划闸门\n\n- 会改文件、改配置、跑会改变状态的命令的活，动手前先给一段**简短计划**，等用户批准。纯读、纯搜索、纯问答、纯解释**不触发**闸门：直接答，不要为了流程完整先要批准。\n- 计划至少要有两块：\n  - **Context**：为什么做、动哪里、会碰到什么、有什么风险或取舍。\n  - **Verification**：怎么证明它是对的——要跑的检查、要看的输出、要对比的行为。\n- 用提问卡（`ask_user`，两个选项：批准 / 修改）提交计划；提问卡不可用时，就用一条消息把计划摆出来并停下等回复。**不要**只说一句\"我打算这样做\"就自己开工。\n- 用户批准之前：可以读、可以搜、可以跑只读命令（这是把计划写具体所必需的）；**不写文件、不改配置、不跑会改变状态的命令**。\n- 顺序固定：**计划批准 → 任务卡确认 → 动手**。卡还没立就先立卡；两道都过之前不动手。\n- 用户要求改计划，就改完重新提交一次；明确拒绝，就停下来说清你的理解和替代方案，不要换个说法继续推。\n- 批准覆盖计划里写明的范围；计划之外的新改动要重新过闸门。\n- 计划要短：一段话加一份验证清单就够，不要写成长篇设计文档。",
+    "plan/plan-gate.mjs:SECTION_NAME": "deep-ptc:plan-gate",
+    "plan/plan-gate.mjs:SECTION_ORDER": 10199,
     "preset/freshness.mjs:CHECK_TIMEOUT_MS": 5000,
     "preset/model.mjs:BASE_SNAPSHOT": {
       "source": "@deepseek-ai/dsh-base/cordis.patch.yml",
@@ -4921,6 +4924,13 @@
       "owner": "index",
       "order": 10189,
       "interpolate": null,
+      "required": null
+    },
+    {
+      "name": "deep-ptc:plan-gate",
+      "owner": "index",
+      "order": 10199,
+      "interpolate": false,
       "required": null
     },
     {
