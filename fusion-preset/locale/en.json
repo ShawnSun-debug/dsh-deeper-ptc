@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Deeper PTC fusion preset",
+    "description": "Adds the agent preset Deeper PTC fusion: the Deeper PTC plugin table — run_code executor, budget and reachability discipline, task cards, goal tree, plan mode, delegation — carrying a Chinese-first fused persona that keeps Claude Code's working skeleton and leaves technical terms in English. Stands alone; it needs neither dsh-deeper-ptc-mode nor dsh-claude-preset installed. Pick it from the agent preset roster when starting a session."
+  }
+}

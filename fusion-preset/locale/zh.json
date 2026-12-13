@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Deeper PTC 融合预设",
+    "description": "新增 agent 预设「Deeper PTC 融合」：沿用 Deeper PTC 的插件表（run_code 执行器、预算与可达性纪律、任务卡、目标树、plan mode、委派），配上中文为主的融合人格——保留 Claude Code 的做事骨架，术语留英文。完全独立，既不需要装 dsh-deeper-ptc-mode，也不需要 dsh-claude-preset。开新会话时在预设列表里选它即可。"
+  }
+}
