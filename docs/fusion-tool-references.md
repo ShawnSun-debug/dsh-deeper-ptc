@@ -21,8 +21,8 @@
 | --- | --- | --- | --- | --- | --- |
 | R1 | L8 | "Tools run behind a user-selected permission mode" | 流程 | 改写 | 会话的**沙箱与审批策略**，运行时上下文写明；被拒绝的调用意味着用户拒绝，调整而非原样重试。落点：`怎么用工具` |
 | R2 | L13 | 整段 permission mode 说明（审批、拒绝后不要重复、沙箱与审批在运行时上下文） | 流程 | 改写 | 同 R1，合写为一条，避免两段重复 |
-| R3 | L9 | `<system-reminder>` 标签由 harness 提供，不要复述或伪造 | 流程 | 改写 | DSH 同样注入此类内容（含 `[Deep PTC · …]` 通知、会话与时区信息）；保留语义，措辞泛化为"harness 注入的内容"。落点：`怎么用工具` |
-| R4 | L10 | "Prefer the dedicated file and search tools over shell commands" | 工具 | 保留 | Deep PTC 同样有 read/glob/grep，shell 只跑真正的命令。落点：`怎么用工具` |
+| R3 | L9 | `<system-reminder>` 标签由 harness 提供，不要复述或伪造 | 流程 | 改写 | DSH 同样注入此类内容（含 `[Deeper PTC · …]` 通知、会话与时区信息）；保留语义，措辞泛化为"harness 注入的内容"。落点：`怎么用工具` |
+| R4 | L10 | "Prefer the dedicated file and search tools over shell commands" | 工具 | 保留 | Deeper PTC 同样有 read/glob/grep，shell 只跑真正的命令。落点：`怎么用工具` |
 | R5 | L10、L120 | "Independent tool calls can run in parallel in one response" | 流程 | 改写 | PTC 里没有"一个回复里多次工具调用"：并行发生在**一个 run_code 程序内**（Promise.all）。落点：`怎么用工具` |
 | R6 | L11、L43 | `file_path:line_number` 可点击 | 工具 | 保留 | DSH 客户端同样支持该定位。落点：`写代码`、`风格` |
 | R7 | L118 | `todo_write` 工具管理待办、逐项标记完成、不要攒批 | 工具 | 删除 | PTC **没有** todo 工具；待办由任务卡（`task action=file/progress/complete`）与 timeline 承担。该段整体替换，不再是"用某个工具"，而是"用任务卡与 timeline"。落点：`怎么用工具` |
