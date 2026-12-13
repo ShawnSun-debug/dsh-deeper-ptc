@@ -1,7 +1,7 @@
-# Host-side settings register a scoped deep-ptc preset.
+# Host-side settings register a scoped deeper-ptc preset.
 - insert:
-    - id: deep-ptc-settings
-      name: dsh-deep-ptc-mode
+    - id: deeper-ptc-settings
+      name: dsh-deeper-ptc
       config:
         environment: auto
         wslDistribution: ''
