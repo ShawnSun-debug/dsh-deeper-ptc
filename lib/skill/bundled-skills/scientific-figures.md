@@ -1,4 +1,4 @@
-# Scientific figures and Deep PTC result cards
+# Scientific figures and Deeper PTC result cards
 
 Produce the figure, the card and the conclusion from one set of computed results. First record the variables, units, sample sizes, how missing values were handled and how the data is grouped. Label every error bar as a standard deviation, a standard error or a confidence interval, and give how the interval was computed. A few group means alone cannot recover the sample distribution.
 
@@ -15,7 +15,7 @@ Below is **demonstration data** for checking the card format; replace it with re
 {"action":"show","id":"latency-summary","title":"延迟对比（演示数据）","blocks":[{"type":"bars","title":"中位延迟","unit":"ms","items":[{"label":"版本 A","value":48},{"label":"版本 B","value":36}]},{"type":"rows","items":[{"label":"每组样本","value":"20 次"},{"label":"测量条件","value":"相同输入，预热后计时"}]}]}
 ```
 
-Report with a display card and keep working. When cards are off, give the same results as text or a table. When a paper, a report or a reusable figure is requested, export a standalone SVG, PDF or high-enough-resolution PNG together with the plotting code or the data behind it, and give the file paths next to the card. After exporting, open the figure and check CJK fonts, minus signs, axis labels, error bars and the legend, and spot-check that the card's values match the file. Load `deep-ptc-cards` for card layout details when needed.
+Report with a display card and keep working. When cards are off, give the same results as text or a table. When a paper, a report or a reusable figure is requested, export a standalone SVG, PDF or high-enough-resolution PNG together with the plotting code or the data behind it, and give the file paths next to the card. After exporting, open the figure and check CJK fonts, minus signs, axis labels, error bars and the legend, and spot-check that the card's values match the file. Load `deeper-ptc-cards` for card layout details when needed.
 
 ### Producing the figure, table and card
 
