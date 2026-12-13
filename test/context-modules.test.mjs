@@ -9,7 +9,7 @@ function fixture() {
   const log = [{ seq: 0, type: 'system/message', data: { message: { role: 'system', content: [{ type: 'text', text: 'SYSTEM' }] } } }];
   const nodes = [0], ops = [];
   return {
-    currentBatchPublication: undefined, header: { agentPreset: 'deep-ptc' }, ops,
+    currentBatchPublication: undefined, header: { agentPreset: 'deeper-ptc' }, ops,
     surface: { nodes }, eventAt: seq => log[seq], deriveEventMessage: event => event.data,
     get seq() { return log.length; },
     append(batch) {
@@ -95,12 +95,12 @@ test('the rebase after a compaction leaves one current copy of every module', ()
     const text = '<system-reminder>\nThe following information describes your current session:\n\n' + rows.map(row => row.text).join('\n\n') + '\n</system-reminder>';
     appendMessage(s, { content: [{ type: 'text', text }], source: { kind: 'runtime-context', form: 'snapshot', sections: rows } });
   };
-  snapshot([{ name: 'cwd', text: 'Working directory: /w' }, { name: 'deep-ptc:brief', text: 'OLD BRIEF' }]);
-  snapshot([{ name: 'deep-ptc:brief', text: 'ONLY OURS' }]);
+  snapshot([{ name: 'cwd', text: 'Working directory: /w' }, { name: 'deeper-ptc:brief', text: 'OLD BRIEF' }]);
+  snapshot([{ name: 'deeper-ptc:brief', text: 'ONLY OURS' }]);
   syncModules(s, { parts: [part('brief', 'B1')] });
   syncModules(s, { parts: [part('brief', 'B2')] });
   syncModules(s, { parts: [part('brief', 'B2')], guidance: { id: 'g', baseline: {}, live: { x: 'X' }, names: ['x'] } });
-  appendMessage(s, { content: [{ type: 'text', text: 'draft' }], source: { kind: 'deep-ptc-module' } });
+  appendMessage(s, { content: [{ type: 'text', text: 'draft' }], source: { kind: 'deeper-ptc-module' } });
   const one = [{ name: 'alpha', description: 'A' }], two = [...one, { name: 'beta', description: 'B' }];
   appendMessage(s, { content: [{ type: 'text', text: catalogText(one) }], source: catalogSource(one) });
   appendMessage(s, { content: [{ type: 'text', text: 'beta added' }], source: { ...catalogSource(two, { update: true }), form: 'changes' } });
@@ -124,10 +124,10 @@ test('the rebase after a compaction leaves one current copy of every module', ()
 
 test('parts the first request sent in the host snapshot are amended, not sent again', () => {
   const s = fixture();
-  const sections = [{ name: 'cwd', text: 'Working directory: /w' }, { name: 'deep-ptc:brief', text: planText() }, { name: 'deep-ptc:cards', text: 'CARD' }];
+  const sections = [{ name: 'cwd', text: 'Working directory: /w' }, { name: 'deeper-ptc:brief', text: planText() }, { name: 'deeper-ptc:cards', text: 'CARD' }];
   appendMessage(s, { content: [{ type: 'text', text: 'snapshot' }], source: { kind: 'runtime-context', form: 'snapshot', sections } });
-  assert.equal(syncModules(s, { parts: [part('deep-ptc:brief', planText()), part('deep-ptc:cards', 'CARD')] }), 0);
-  syncModules(s, { parts: [part('deep-ptc:brief', planText('step 12 done')), part('deep-ptc:cards', 'CARD')] });
+  assert.equal(syncModules(s, { parts: [part('deeper-ptc:brief', planText()), part('deeper-ptc:cards', 'CARD')] }), 0);
+  syncModules(s, { parts: [part('deeper-ptc:brief', planText('step 12 done')), part('deeper-ptc:cards', 'CARD')] });
   assert.equal(s.last().data.source.form, 'delta');
   assert.equal(s.last().data.source.base, s.visible()[0].seq);
   assert.doesNotMatch(s.texts()[1], /CARD/u);
@@ -135,7 +135,7 @@ test('parts the first request sent in the host snapshot are amended, not sent ag
 
 test('snapshots with unknown framing and messages other plugins derived are left alone', () => {
   const s = fixture();
-  const source = { kind: 'runtime-context', form: 'snapshot', sections: [{ name: 'deep-ptc:brief', text: 'old' }] };
+  const source = { kind: 'runtime-context', form: 'snapshot', sections: [{ name: 'deeper-ptc:brief', text: 'old' }] };
   for (const text of ['custom framing', '<system-reminder>\nThe following information describes your current session:\n\nold\n</system-reminder>']) {
     appendMessage(s, { source, content: [{ type: 'text', text }] });
   }
