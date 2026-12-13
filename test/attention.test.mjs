@@ -36,7 +36,7 @@ test('a question card becomes a decision whose answer is the card command', () =
   assert.match(commandFor(decision, 'answer', {}).error, /部署到哪里/u);
   assert.match(commandFor(decision, 'nope', {}).error, /button/u);
   const command = commandFor(decision, 'answer', { plan: 'fn', extra: ['a'], note: ' hi ', evil: 'x' });
-  assert.ok(command.line.startsWith('/deep-ptc-card-act '));
+  assert.ok(command.line.startsWith('/deeper-ptc-card-act '));
   assert.deepEqual(payloadOf(command), { id: 'c0', rev: 1, action: 'answer', codedReceipt: true, answers: { plan: 'fn', extra: ['a'], note: ' hi ' } });
   assert.deepEqual(payloadOf(commandFor(decision, 'answer', { plan: { custom: '本机' } })).answers, { plan: { custom: '本机' } });
   assert.match(dismissLine(decision), /"action":"dismiss"/u);
@@ -88,7 +88,7 @@ test('the native question for DSH Go can always be submitted and reads back to t
 function host() {
   const events = new EventEmitter();
   const state = { current: blankCards() };
-  const session = { id: 's', header: { cwd: 'D:/work/demo', agentPreset: 'deep-ptc' } };
+  const session = { id: 's', header: { cwd: 'D:/work/demo', agentPreset: 'deeper-ptc' } };
   const agent = { id: 's', session, status: 'idle', inbox: { hasPending: false } };
   const lines = [];
   const asked = [];
@@ -130,7 +130,7 @@ test('a new card opens one entry; answering it closes the entry and the native q
   const { request, resolve } = h.asked[1];
   resolve({ answers: [{ id: request.questions[0].id, selected: ['VPS'] }] });
   await wait(20);
-  assert.match(h.lines[0], /^\/deep-ptc-card-act .*"plan":"vps"/u);
+  assert.match(h.lines[0], /^\/deeper-ptc-card-act .*"plan":"vps"/u);
 });
 
 test('a refused phone answer is asked again with the reason; declining closes the card', async () => {
@@ -206,7 +206,7 @@ test('the notice chimes once, answers through the command and shows a refusal in
 test('notices run only where the host shares the screen with the user', () => {
   const argv = ['node', 'C:\\DSH\\node_modules\\@deepseek-ai\\dsh-desktop-host\\lib\\index.js'];
   assert.equal(nativeNotices({}, argv, 'win32', { electron: '1' }), true);
-  assert.equal(nativeNotices({ DEEP_PTC_VIRTUAL_DSH: '1' }, argv, 'win32', { electron: '1' }), false);
+  assert.equal(nativeNotices({ DEEPER_PTC_VIRTUAL_DSH: '1' }, argv, 'win32', { electron: '1' }), false);
   assert.equal(nativeNotices({}, argv, 'linux', { electron: '1' }), false);
   assert.equal(nativeNotices({}, ['node', 'dsh/cli.js'], 'win32', {}), false);
 });

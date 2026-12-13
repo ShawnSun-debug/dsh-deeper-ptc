@@ -80,6 +80,25 @@ test('tolerates official rows the plugin wraps disappearing', () => {
   assertDerivation(upstream, preset);
 });
 
+test('one card tool: question cards add no preset row, and the host question box stays disabled while they are on', () => {
+  const { preset } = derive(current());
+  const rows = [];
+  walkRows(preset.plugins, row => rows.push(row));
+  // ui_card is registered at profile level for both kinds, so the preset carries no second card row.
+  assert.deepEqual(rows.filter(row => row.name === 'dsh-deeper-ptc/question-tool'), []);
+  const ask = rows.find(row => row.id === 'tool-ask-user');
+  assert.equal(ask?.disabled, true, 'the host\'s blocking question box must not come back while question cards are on');
+  // Nothing in the package exports a module that could register a second card tool.
+  const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  for (const name of Object.keys(manifest.exports)) assert.doesNotMatch(name, /question-tool|ask_user|answer_subagent/u);
+
+  // With question cards off the official row runs again, exactly as before the merge.
+  const off = derive(current(), { questionCards: false });
+  const offRows = [];
+  walkRows(off.preset.plugins, row => offRows.push(row));
+  assert.notEqual(offRows.find(row => row.id === 'tool-ask-user')?.disabled, true);
+});
+
 test('keeps the official shell rows when the chosen environment cannot be mapped onto them', () => {
   const upstream = structuredClone(current());
   upstream.plugins = upstream.plugins.filter(row => !['tool-bash', 'tool-pwsh'].includes(row.id));
@@ -121,7 +140,7 @@ test('default derivation is unchanged, and plugin lab copies only rows the creat
   assert.equal(executor.config.pwshPath, 'D:\\pwsh.exe');
   assert.match(executor.name, /pwsh/u);
   const bash = deriveDeepPtc(upstream, { environment: 'bash', shellExecutable: '/opt/bin/bash' }, 'linux').preset.plugins.find(row => row.id === 'execution').config[0];
-  assert.equal(bash.name, 'dsh-deep-ptc-mode/executor');
+  assert.equal(bash.name, 'dsh-deeper-ptc/executor');
   assert.equal(bash.config.environment, 'bash');
   assert.equal(bash.config.shellExecutable, '/opt/bin/bash');
   const loaded = await loadCreativePreset({
@@ -141,7 +160,7 @@ test('default derivation is unchanged, and plugin lab copies only rows the creat
   assert.ok(lab.plugins.some(row => row.id === 'tool-added' && row.name === '@someone/renamed'));
   assert.equal(lab.plugins.filter(row => row.id === 'persona').length, 1);
   assert.ok(!lab.plugins.some(row => String(row.name).includes('host-runner')));
-  assert.ok(lab.plugins.some(row => row.name === 'dsh-deep-ptc-mode/lab'));
+  assert.ok(lab.plugins.some(row => row.name === 'dsh-deeper-ptc/lab'));
   const skillProviders = lab.plugins.filter(row => row.id.startsWith('skill-filesystem'));
   assert.equal(skillProviders.length, 1);
   assert.deepEqual(skillProviders[0].config.customSkillDirs, [join('C:/presets', 'cordis', 'skills')]);
@@ -150,13 +169,13 @@ test('default derivation is unchanged, and plugin lab copies only rows the creat
 test('the creative row is independent of project cards and absent in safe mode', () => {
   const upstream = current();
   const normal = derive(upstream, { pluginLab: true }).preset.plugins;
-  assert.ok(normal.some(row => row.name === 'dsh-deep-ptc-mode/creative-tool'));
-  assert.ok(normal.some(row => row.name === 'dsh-deep-ptc-mode/project-tool'));
+  assert.ok(normal.some(row => row.name === 'dsh-deeper-ptc/creative-tool'));
+  assert.ok(normal.some(row => row.name === 'dsh-deeper-ptc/project-tool'));
   const noProject = derive(upstream, { pluginLab: true, projectCards: false }).preset.plugins;
-  assert.ok(noProject.some(row => row.name === 'dsh-deep-ptc-mode/creative-tool'));
-  assert.ok(!noProject.some(row => row.name === 'dsh-deep-ptc-mode/project-tool'));
+  assert.ok(noProject.some(row => row.name === 'dsh-deeper-ptc/creative-tool'));
+  assert.ok(!noProject.some(row => row.name === 'dsh-deeper-ptc/project-tool'));
   const safe = derive(upstream, { pluginLab: false }).preset.plugins;
-  assert.ok(!safe.some(row => row.name === 'dsh-deep-ptc-mode/creative-tool'));
+  assert.ok(!safe.some(row => row.name === 'dsh-deeper-ptc/creative-tool'));
 });
 
 test('reads the official executors from the base deployment declaration', () => {
@@ -181,9 +200,9 @@ test('the bundled fallback snapshot composes like the pinned declaration', () =>
 
 test('platform and environment coverage select the intended executor', () => {
   const cases = [
-    ['win32', 'wsl', 'dsh-deep-ptc-mode/executor', 'wsl'],
+    ['win32', 'wsl', 'dsh-deeper-ptc/executor', 'wsl'],
     ['win32', 'powershell', '@deepseek-ai/dsh-pwsh-sandbox', undefined],
-    ['darwin', 'zsh', 'dsh-deep-ptc-mode/executor', 'zsh'],
+    ['darwin', 'zsh', 'dsh-deeper-ptc/executor', 'zsh'],
     ['linux', 'bash', '@deepseek-ai/dsh-bash-sandbox', undefined],
     ['linux', 'auto', '@deepseek-ai/dsh-bash-sandbox', undefined],
   ];
@@ -218,7 +237,7 @@ test('replaces official rows nested inside a group and keeps the execution group
   const { preset } = derive(upstream);
   const all = [];
   walkRows(preset.plugins, row => all.push(row));
-  const replacements = { 'tool-jobs': 'dsh-deep-ptc-mode/jobs-tool', 'tool-ask-user': 'dsh-deep-ptc-mode/ask-user' };
+  const replacements = { 'tool-jobs': 'dsh-deeper-ptc/jobs-tool', 'tool-ask-user': 'dsh-deeper-ptc/ask-user' };
   for (const row of moved) {
     if (replacements[row.id] !== undefined) {
       assert.equal(all.find(candidate => candidate.id === row.id)?.name, replacements[row.id]);
@@ -255,12 +274,12 @@ test('every host package the plugin imports is peer-declared', () => {
 
 test('running-host registry compositions override filesystem assumptions and are reread',async()=>{
  const {loadCurrentPreset}=await import('../lib/preset/upstream.mjs');
- const saved=process.env.DSH_DEEP_PTC_PRESET;delete process.env.DSH_DEEP_PTC_PRESET;
+ const saved=process.env.DSH_DEEPER_PTC_PRESET;delete process.env.DSH_DEEPER_PTC_PRESET;
  try {
   let name='runtime_a';const registry={readDocument:async id=>({agentPreset:id,name:'Host PTC',content:`- id: dynamic\n  name: ${name}\n`})};
   assert.equal((await loadCurrentPreset(registry)).preset.plugins[0].name,'runtime_a');
   name='runtime_b';assert.equal((await loadCurrentPreset(registry)).preset.plugins[0].name,'runtime_b');
- }finally{if(saved===undefined)delete process.env.DSH_DEEP_PTC_PRESET;else process.env.DSH_DEEP_PTC_PRESET=saved;}
+ }finally{if(saved===undefined)delete process.env.DSH_DEEPER_PTC_PRESET;else process.env.DSH_DEEPER_PTC_PRESET=saved;}
 });
 
 for (const version of ['0.2.2-rc.1', '0.2.2-rc.5']) {

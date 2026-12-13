@@ -54,12 +54,12 @@ const project = () => ({ v: 1, hash: 'h', fileVersion: 'alpha', path: 'D:\\repo\
   history: { stack: [{ rev: 0, title: '技术栈', items: [{ id: 'R1', text: 'React' }], updated: '2026-11-16T00:00:00.000Z' }] } });
 
 async function renderView(f, state = project()) {
-  // The view registers itself for a Deep PTC conversation on screen: report one through the header bridge.
-  const bridge = f.slots.get('conversation.session.header.actions#deep-ptc-session');
+  // The view registers itself for a Deeper PTC conversation on screen: report one through the header bridge.
+  const bridge = f.slots.get('conversation.session.header.actions#deeper-ptc-session');
   let header;
-  await act(async () => { header = Renderer.create(React.createElement(bridge.render, { sessionId: 'deep', useProjection: () => 'deep-ptc', useSessionStatus: select => select(new Map()) })); });
+  await act(async () => { header = Renderer.create(React.createElement(bridge.render, { sessionId: 'deep', useProjection: () => 'deeper-ptc', useSessionStatus: select => select(new Map()) })); });
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
-  const entry = f.slots.get('conversation.view#deep-ptc-project');
+  const entry = f.slots.get('conversation.view#deeper-ptc-project');
   if (entry === undefined) return { header };
   const injected = entry.slot.inject('deep');
   let view;
@@ -71,14 +71,14 @@ const buttons = (view, label) => view.root.findAll(node => node.type === 'button
 test('the inline proposal group includes its guide proposals and excludes unrelated chats', async () => {
   const receipts = [];
   const f = fixture({ fetch: async (_, opts) => { receipts.push(JSON.parse(opts.body).key); return { ok: true }; } });
-  const tail = f.slots.get('conversation.chat.node#deep-ptc-project-proposals');
+  const tail = f.slots.get('conversation.chat.node#deeper-ptc-project-proposals');
   const state = project();
   state.guide = { childId: 'guide-child' };
   state.proposals[0].session = 'chat';
   state.proposals.push({ ...state.proposals[0], id: 'P2', session: 'guide-child' }, { ...state.proposals[0], id: 'P3', session: 'other' });
   let view;
   await act(async () => { view = Renderer.create(React.createElement(tail.render, {
-    ...tail.slot.inject('chat'), node: { data: { anchor: '7' } }, useProjection: key => key === 'deepPtcProject' ? state : key === 'agentPreset' ? 'deep-ptc' : undefined, turn: 2, useChat: select => select({ timeline: { turnOrder: [1, 2] } }),
+    ...tail.slot.inject('chat'), node: { data: { anchor: '7' } }, useProjection: key => key === 'deepPtcProject' ? state : key === 'agentPreset' ? 'deeper-ptc' : undefined, turn: 2, useChat: select => select({ timeline: { turnOrder: [1, 2] } }),
   })); });
   try {
     assert.equal(view.root.findAllByType('form').length, 2, 'every open proposal of this chat shows at once');
@@ -92,14 +92,14 @@ test('the inline proposal group includes its guide proposals and excludes unrela
   } finally { await act(async () => view.unmount()); }
 });
 
-test('the project view joins the conversation tabs for Deep PTC and lists every card kind', async () => {
+test('the project view joins the conversation tabs for Deeper PTC and lists every card kind', async () => {
   const f = fixture();
   const { header, view, entry } = await renderView(f);
   try {
-    assert.ok(entry, 'the view is registered while a Deep PTC conversation is on screen');
+    assert.ok(entry, 'the view is registered while a Deeper PTC conversation is on screen');
     assert.equal(entry.slot.order, 50);
     assert.equal(entry.slot.label(), 'projectTab');
-    assert.equal(f.calls[0][1], '/deep-ptc-project {"op":"refresh","serverNotice":true}', 'the view refreshes its mirror on open');
+    assert.equal(f.calls[0][1], '/deeper-ptc-project {"op":"refresh","serverNotice":true}', 'the view refreshes its mirror on open');
     const text = JSON.stringify(view.toJSON());
     for (const word of ['技术栈', '已实现功能', '用户要求', 'R1', 'F1', 'projectStatusSuperseded', 'projectProposals']) assert.ok(text.includes(word), word);
     assert.equal(buttons(view, 'projectEdit').length, 1, 'only the user\'s setting card is editable');
@@ -117,7 +117,7 @@ test('approve, submit, polish and question each tell the model what happened', a
   const { header, view } = await renderView(f);
   try {
     await act(async () => buttons(view, 'projectApprove')[0].props.onClick());
-    assert.equal(f.calls.at(-1)[1], '/deep-ptc-project {"op":"approve","proposal":"P1","serverNotice":true}');
+    assert.equal(f.calls.at(-1)[1], '/deeper-ptc-project {"op":"approve","proposal":"P1","serverNotice":true}');
     assert.match(f.prompts.at(-1).content[0].text, /^projectMsgApprove\{"id":"P1","title":"技术栈","change":"v2：\+R3 ~R1"\}$/u);
 
     await act(async () => buttons(view, 'projectEdit')[0].props.onClick());
@@ -125,14 +125,14 @@ test('approve, submit, polish and question each tell the model what happened', a
     await act(async () => area.props.onChange({ target: { value: 'React 19' } }));
     const form = view.root.find(node => node.type === 'form');
     await act(async () => form.props.onSubmit({ preventDefault() {} }));
-    const sent = JSON.parse(f.calls.at(-1)[1].slice('/deep-ptc-project '.length));
+    const sent = JSON.parse(f.calls.at(-1)[1].slice('/deeper-ptc-project '.length));
     assert.deepEqual(sent, { serverNotice: true, op: 'submit', path: project().path, baseVersion: 'alpha', card: 'stack', title: '技术栈', category: 'stack', items: [{ id: 'R1', text: 'React 19' }, { id: 'R2', text: 'Vite' }], baseRev: 1 });
     assert.match(f.prompts.at(-1).content[0].text, /^projectMsgSubmit/u);
 
     // Polishing never writes and never waits: it starts a polish job for this draft and returns.
     await act(async () => buttons(view, 'projectEdit')[0].props.onClick());
     await act(async () => buttons(view, 'projectPolishNow')[0].props.onClick());
-    const polishRequest = JSON.parse(f.calls.at(-1)[1].slice('/deep-ptc-project '.length));
+    const polishRequest = JSON.parse(f.calls.at(-1)[1].slice('/deeper-ptc-project '.length));
     assert.equal(polishRequest.op, 'polish');
     assert.equal(polishRequest.by, 'subagent', 'a subagent polishes by default, so the conversation is not interrupted');
     assert.match(polishRequest.draftId, /^d-[a-z0-9]+$/u);
@@ -190,7 +190,7 @@ test('an incoming edit preserves the draft and merges untouched rows on request'
     await act(async () => buttons(view, 'projectDraftRebase')[0].props.onClick());
     assert.deepEqual(view.root.findAllByType('textarea').map(node => node.props.value), ['Local draft', 'External update']);
     await act(async () => view.root.findByType('form').props.onSubmit({ preventDefault() {} }));
-    const sent = JSON.parse(f.calls.at(-1)[1].slice('/deep-ptc-project '.length));
+    const sent = JSON.parse(f.calls.at(-1)[1].slice('/deeper-ptc-project '.length));
     assert.equal(sent.baseVersion, 'beta');
     assert.equal(sent.baseRev, 2);
     assert.equal(sent.category, 'conventions');
@@ -202,7 +202,7 @@ test('an incoming edit preserves the draft and merges untouched rows on request'
 
 test('cards take their grid width, and the conversation cards switch hides them', async () => {
   const f = fixture();
-  const tail = f.slots.get('conversation.chat.node#deep-ptc-cards');
+  const tail = f.slots.get('conversation.chat.node#deeper-ptc-cards');
   const cards = [
     { id: 'a', title: 'A', subtitle: 's', phase: 'open', size: 'half' },
     { id: 'b', title: 'B', subtitle: 's', phase: 'open', size: 'half' },
@@ -219,7 +219,7 @@ test('cards take their grid width, and the conversation cards switch hides them'
 
 test('the settings page has both card switches', async () => {
   const f = fixture();
-  const page = f.slots.get('settings.section#deep-ptc');
+  const page = f.slots.get('settings.section#deeper-ptc');
   let view;
   await act(async () => { view = Renderer.create(React.createElement(page.render, {})); });
   try {
@@ -232,14 +232,14 @@ test('the settings page has both card switches', async () => {
 
 test('a proposal appears inline and stays as a read-only card after approval', async () => {
   const f = fixture();
-  const live = f.slots.get('conversation.chat.node#deep-ptc-project-proposals');
+  const live = f.slots.get('conversation.chat.node#deeper-ptc-project-proposals');
   assert.ok(live, 'the live approval slot is registered');
   const state = project();
   state.proposals[0].session = 'chat';
   state.turn = 2;
   state.settled = [];
   const injected = live.slot.inject('chat');
-  const projectionFor = value => key => key === 'agentPreset' ? 'deep-ptc'
+  const projectionFor = value => key => key === 'agentPreset' ? 'deeper-ptc'
     : key === 'deepPtcCards' ? { v: 2, seq: 1, turn: 2, versions: [] }
     : key === 'deepPtcProject' ? value : undefined;
   let view;
@@ -266,7 +266,7 @@ test('a proposal appears inline and stays as a read-only card after approval', a
 
 test('a settled proposal stays in its turn as a read-only history card', async () => {
   const f = fixture();
-  const tail = f.slots.get('conversation.chat.node#deep-ptc-project-proposals');
+  const tail = f.slots.get('conversation.chat.node#deeper-ptc-project-proposals');
   const state = { ...project(), proposals: [], settled: [{ v: 1, id: 'P9', anchor: 7, card: 'stack', title: '技术栈', outcome: 'rejected',
     created: false, turn: 2, before: [{ id: 'R1', text: 'React 18' }], after: [{ id: 'R1', text: 'React 19' }] }] };
   let view;

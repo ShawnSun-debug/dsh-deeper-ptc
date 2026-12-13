@@ -33,7 +33,7 @@ function setup() {
     locale: { bind: () => key => dictionaries?.en?.[key] ?? key, register: (_, value) => { dictionaries = value; return () => {}; },
       getSnapshot: () => ({ revision }), subscribe(listener) { localeListeners.add(listener); return () => localeListeners.delete(listener); } },
     effect: callback => callback(),
-    configForms: { get: () => form, whileServed: (_, register) => register(new Set(['deep-ptc-settings'])) },
+    configForms: { get: () => form, whileServed: (_, register) => register(new Set(['deeper-ptc-settings'])) },
     slots: {
       inject: (_, register) => register(),
       entries: name => entries.get(name) ?? [],

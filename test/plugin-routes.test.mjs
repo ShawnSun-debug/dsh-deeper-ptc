@@ -1,13 +1,13 @@
 // The plugin's own HTTP routes (alert sounds, skill list) must exist on the web host, where the web
 // server mounts after this plugin: apply() has to wait for it rather than read it once. Reading it once
-// left /deep-ptc/sounds answering 404 there while /deep-ptc/skills, which waited, worked.
+// left /deeper-ptc/sounds answering 404 there while /deeper-ptc/skills, which waited, worked.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const home = mkdtempSync(join(tmpdir(), 'deep-ptc-routes-'));
+const home = mkdtempSync(join(tmpdir(), 'deeper-ptc-routes-'));
 process.env.DSH_HOME = home;
 const { apply, Config } = await import('../lib/index.mjs');
 
@@ -32,15 +32,10 @@ test('both plugin routes register once the web server mounts after the plugin', 
   const child = { get: name => (name === 'webServer' ? server : undefined), effect: run => run(), logger: ctx.logger };
   for (const { names, callback } of injections) if (names.length === 1 && names[0] === 'webServer') callback(child);
   assert.deepEqual(routes.sort(), [
-    '/deep-ptc/cards/received',
-    '/deep-ptc/group/action',
-    '/deep-ptc/group/clis',
-    '/deep-ptc/group/options',
-    '/deep-ptc/group/state',
-    '/deep-ptc/group/stream',
-    '/deep-ptc/notices/open',
-    '/deep-ptc/skills',
-    '/deep-ptc/sounds',
-    '/deep-ptc/task/view',
+    '/deeper-ptc/cards/received',
+    '/deeper-ptc/notices/open',
+    '/deeper-ptc/skills',
+    '/deeper-ptc/sounds',
+    '/deeper-ptc/task/view',
   ]);
 });

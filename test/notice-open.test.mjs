@@ -21,7 +21,7 @@ test('a notice open request becomes an SSE frame and replays to a late client', 
   assert.equal(first.status, 200);
   assert.match(first.headers['Content-Type'], /text\/event-stream/u);
   assert.equal(opener.clientCount(), 1);
-  assert.match(first.chunks.at(-1), /^: deep-ptc notice stream/u);
+  assert.match(first.chunks.at(-1), /^: deeper-ptc notice stream/u);
   opener.publish('session-a');
   assert.match(first.chunks.at(-1), /^data: \{.*"sessionId":"session-a".*\}\n\n$/u);
   const second = new FakeRes();
@@ -46,7 +46,7 @@ test('the notice route is exact, GET-only and attaches the stream', () => {
   const dispose = installNoticeRoutes(ctx, opener);
   assert.equal(typeof dispose, 'function');
   assert.equal(route.kind, 'exact');
-  assert.equal(route.path, '/deep-ptc/notices/open');
+  assert.equal(route.path, '/deeper-ptc/notices/open');
   const stream = new FakeRes();
   route.handler({ method: 'GET' }, stream);
   assert.equal(stream.status, 200);
@@ -76,7 +76,7 @@ test('the client bridge opens the requested conversation once and closes with th
     createNoticeOpen().installOpenBridge(child, { setting: key => key === 'notifyHost' ? 'native' : true, workspace: () => workspace });
     const source = FakeEventSource.last;
     assert.ok(source, 'the bridge connects');
-    assert.equal(source.url, '/deep-ptc/notices/open');
+    assert.equal(source.url, '/deeper-ptc/notices/open');
     source.onmessage({ data: JSON.stringify({ sessionId: 'session-a', token: 1 }) });
     assert.deepEqual(opened, ['session-a']);
     source.onmessage({ data: 'not json' });

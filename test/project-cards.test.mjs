@@ -96,7 +96,7 @@ function sampleDoc() {
 test('the file round-trips and stays readable Markdown', () => {
   const doc = sampleDoc();
   const text = serializeDoc(doc);
-  assert.match(text, /^<!-- deep-ptc:project-cards v1 next=R3,F2,Q3 -->/u);
+  assert.match(text, /^<!-- deeper-ptc:project-cards v1 next=R3,F2,Q3 -->/u);
   assert.match(text, /## 技术栈\n<!-- card id=c1 kind=setting category=other rev=1 updated=2026-11-17T12:00:00.000Z -->\n\n- \*\*R1\*\* 前端 React 18 \+ Vite\n- \*\*R2\*\* 测试用 node:test/u);
   assert.match(text, /- \*\*Q2\*\* \[superseded by Q1\] 旧要求/u);
   const { doc: back, warnings } = parseDoc(text);
@@ -279,7 +279,7 @@ function fakeHost(deep = true, workspaces = undefined) {
   let projection;
   const ctx = {
     logger: { warn() {} }, effect(register) { const dispose = register(); return () => dispose?.(); },
-    get: name => name === 'agentPresets' ? { presetForSession: () => deep ? 'deep-ptc' : 'standard' }
+    get: name => name === 'agentPresets' ? { presetForSession: () => deep ? 'deeper-ptc' : 'standard' }
       : name === 'workspaceRegistry' && workspaces !== undefined ? { list: () => workspaces } : undefined,
     sessionProjections: { async register(definition) { projection = definition; return { stateOf: session => state.get(session), dispose() {} }; } },
     commands: { register(definition) { handlers.set(definition.name, definition.handler); } },
@@ -340,7 +340,7 @@ test('the user edits setting cards; the model proposes and the user approves', a
   assert.equal((await run({ op: 'delete', card: 'features' })).kind, 'error');
 });
 
-test('only Deep PTC conversations in the workspace read or edit the cards', async () => {
+test('only Deeper PTC conversations in the workspace read or edit the cards', async () => {
   const { project, store } = workspace();
   writeFileSync(join(project, PROJECT_FILE), serializeDoc(sampleDoc()));
   const plain = fakeHost(false);
@@ -380,15 +380,15 @@ test('external edits invalidate old drafts and proposals without removing surrou
   assert.match(readFileSync(path, 'utf8'), /> Keep this note\.\n- \*\*R1\*\* Draft/u);
 });
 
-test('the tool is a Deep PTC preset row and honours the settings switch', async () => {
+test('the tool is a Deeper PTC preset row and honours the settings switch', async () => {
   const { project, store } = workspace();
   const host = fakeHost();
   let on = true;
   await install(host.ctx, host.records, { store, enabled: () => on });
   const rows = options => deriveDeepPtc(snapshot, { environment: 'powershell', ...options }, 'win32').preset.plugins.map(row => row.name);
-  assert.ok(rows({}).includes('dsh-deep-ptc-mode/project-tool'));
-  assert.ok(!rows({ projectCards: false }).includes('dsh-deep-ptc-mode/project-tool'), 'off in settings: not in new sessions');
-  assert.ok(!rows({ safeMode: true }).includes('dsh-deep-ptc-mode/project-tool'));
+  assert.ok(rows({}).includes('dsh-deeper-ptc/project-tool'));
+  assert.ok(!rows({ projectCards: false }).includes('dsh-deeper-ptc/project-tool'), 'off in settings: not in new sessions');
+  assert.ok(!rows({ safeMode: true }).includes('dsh-deeper-ptc/project-tool'));
   const registered = new Map();
   applyProjectTool({ effect: fn => fn(), tools: { register: definition => { registered.set(definition.name, definition); return () => {}; } } });
   const tool = registered.get(PROJECT_TOOL);
@@ -421,7 +421,7 @@ test('setting cards group by category, ahead of the model records, in the file a
   assert.deepEqual(back.cards.map(card => card.category), ['stack', 'constraints', 'other', undefined, undefined]);
   const text = promptText(doc, { deep: true });
   assert.ok(text.indexOf('## Settings: Stack and environment') < text.indexOf('## Settings: Constraints'));
-  assert.ok(text.indexOf('## Settings: Other') < text.indexOf('## Records kept by Deep PTC'));
+  assert.ok(text.indexOf('## Settings: Other') < text.indexOf('## Records kept by Deeper PTC'));
 });
 
 test('an oversized prompt leaves out whole cards, settings first, and names the rest', () => {
@@ -464,7 +464,7 @@ test('the server tells the model about the user\'s edits in a structured form; t
   const created = await run({ op: 'submit', title: '代码规范', category: 'conventions', items: ['用两个空格缩进'] });
   assert.match(created.text, /^\[dpt:notified\] v1 · /u, 'the code tells the view the model already knows');
   const notice = delivered.at(-1);
-  assert.equal(notice.source.kind, 'deep-ptc-project');
+  assert.equal(notice.source.kind, 'deeper-ptc-project');
   assert.equal(notice.source.form, 'notice');
   assert.match(notice.content[0].text, /^\[Project cards: the user created setting card \S+ «代码规范», rev 1: \+R1\]$/mu);
   assert.doesNotMatch(notice.content[0].text, /用两个空格缩进/u, 'the notice names ids; the cards live in the snapshot');
@@ -474,7 +474,7 @@ test('the server tells the model about the user\'s edits in a structured form; t
   await tool.execute({ action: 'write', card: 'features', items: [{ text: '特点卡片视图' }] }, { agent });
   assert.equal(sectionText(host.ctx, store, context), rules, 'a model write leaves the system prompt unchanged');
   // Record cards are not injected: the snapshot lists them by index, and the model reads one on demand.
-  assert.match(cardsContextText(host.ctx, store, context), /^# Project cards \(.*\) — current version[\s\S]*Records kept by Deep PTC \(index only\)\n- .*\(features, features, rev 1\): 1 item\(s\); read with project_cards read card=features/mu);
+  assert.match(cardsContextText(host.ctx, store, context), /^# Project cards \(.*\) — current version[\s\S]*Records kept by Deeper PTC \(index only\)\n- .*\(features, features, rev 1\): 1 item\(s\); read with project_cards read card=features/mu);
   assert.doesNotMatch(cardsContextText(host.ctx, store, context), /特点卡片视图/u);
 
   const asked = await run({ op: 'question', card: 'features', item: 'F1', question: '这个视图真的实现了吗？' });
@@ -487,7 +487,7 @@ test('the server tells the model about the user\'s edits in a structured form; t
 
   const id = host.state.get(session).cards.find(card => card.kind === 'setting').id;
   await tool.execute({ action: 'propose', card: id, items: [{ id: 'R1', text: '用两个空格缩进，禁止 Tab' }] }, { agent });
-  assert.doesNotMatch(delivered.at(-1).content[0].text, /ask_user/u, 'setup follows the active question tool');
+  assert.doesNotMatch(delivered.at(-1).content[0].text, /ask_user|answer_subagent/u, 'setup names no removed question tool');
   const rejected = await run({ op: 'reject', proposal: 'P1' });
   assert.match(rejected.text, /^\[dpt:notified\] rejected/u);
   assert.match(delivered.at(-1).content[0].text, /rejected proposal P1 for «代码规范»[\s\S]*Do not re-propose it unchanged/u);
@@ -638,7 +638,7 @@ function mirrorHost(failFor) {
   const ctx = {
     logger: { warn: (...args) => warnings.push(args.join(' ')) },
     effect(register) { const dispose = register(); return () => dispose?.(); },
-    get: name => name === 'agentPresets' ? { presetForSession: () => 'deep-ptc' }
+    get: name => name === 'agentPresets' ? { presetForSession: () => 'deeper-ptc' }
       : name === 'agents' ? { list: () => [{ session: live }, { session: closed }, { session: closed }] }
         : name === 'workspaceRegistry' ? { list: () => [{ id: 'w1', path: project, sessionIds: ['live', 'closed'] }] } : undefined,
     sessionProjections: { async register(definition) { projection = definition; return { stateOf: session => state.get(session), dispose() {} }; } },

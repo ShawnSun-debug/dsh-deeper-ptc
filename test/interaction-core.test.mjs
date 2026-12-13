@@ -10,7 +10,7 @@ import { createOutbox } from '../lib/interaction/outbox.mjs';
 import { CARD_SOURCE, PROJECT_SOURCE, SYSTEM_SOURCE, isValidInteraction } from '../lib/interaction/sources.mjs';
 import { PARENT_SOURCE } from '../lib/interaction/parent-questions.mjs';
 
-const session = { id: 's1', header: { agentPreset: 'deep-ptc' } };
+const session = { id: 's1', header: { agentPreset: 'deeper-ptc' } };
 const display = { title: 'Results', note: '48 rows' };
 const buttons = { title: 'Apply?', note: 'Two fixes', actions: [{ id: 'go', label: 'Go', reply: true }] };
 const question = { kind: 'question', title: 'Which?', questions: [{ id: 'q', prompt: 'Which?', options: [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }] }] };
@@ -126,7 +126,7 @@ test('a turned-off kind cannot be answered and does not wait; outside sources wa
 });
 
 test('only the user\'s chat, their card decisions and project decisions are valid interactions', () => {
-  for (const kind of ['user', CARD_SOURCE, PROJECT_SOURCE, 'deep-ptc-brief']) assert.equal(isValidInteraction({ source: { kind } }), true, kind);
+  for (const kind of ['user', CARD_SOURCE, PROJECT_SOURCE, 'deeper-ptc-brief']) assert.equal(isValidInteraction({ source: { kind } }), true, kind);
   for (const kind of [SYSTEM_SOURCE, PARENT_SOURCE, 'agent-message', 'job', 'schedule', undefined]) assert.equal(isValidInteraction({ source: { kind } }), false, String(kind));
 });
 
@@ -223,7 +223,7 @@ test('notices go at once when nothing waits, queue behind the user while a card 
   const agent = { session, steer: message => sent.push(message) };
   assert.equal(await outbox.notify(agent, 'task', 'reminder'), 'sent');
   assert.equal(sent.length, 1);
-  assert.match(sent[0].content[0].text, /^\[Deep PTC · task\]\nreminder$/u);
+  assert.match(sent[0].content[0].text, /^\[Deeper PTC · task\]\nreminder$/u);
   assert.equal(sent[0].source.kind, SYSTEM_SOURCE);
 
   waits = true;

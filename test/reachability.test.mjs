@@ -10,15 +10,15 @@ import { finishPromoted, steerableJobs, steerableQuestions, steerableTool, steer
 
 const config = { foregroundSeconds: 30, maxQuestionSeconds: 300, maxPollsPerProgram: 3 };
 
-test('progress reminders count consecutive silent tool steps within a Deep PTC turn', () => {
+test('progress reminders count consecutive silent tool steps within a Deeper PTC turn', () => {
   let observe, reminder, section;
-  const session = { header: { agentPreset: 'deep-ptc' } };
+  const session = { header: { agentPreset: 'deeper-ptc' } };
   const agent = { session };
   installProgressReminder({
     on: (_event, fn) => { observe = fn; },
     systemPrompt: { context: entry => { reminder = () => entry.text({ agent }); }, section: entry => { section = entry; } },
   });
-  assert.equal(section.name, 'deep-ptc:progress');
+  assert.equal(section.name, 'deeper-ptc:progress');
   assert.match(section.text({ agent }), /does not need a milestone/u, 'the guidance is a protected section');
   assert.equal(section.text({ agent: { session: { header: { agentPreset: 'standard' } } } }), '');
   const message = content => observe(session, { type: 'assistant/message', data: { message: { content } } });
@@ -283,8 +283,8 @@ test('the preset wraps the official shell, job and question modules and caps the
   const group = preset.plugins.find(row => row.id === 'execution');
   assert.deepEqual(group.config[0].config, { environment: 'wsl', wslDistribution: 'Ubuntu', base: '@deepseek-ai/dsh-bash-sandbox',
     options: { timeoutMs: 45000, maxTimeoutMs: 45000 } });
-  assert.deepEqual(group.config[1], { id: 'tool-bash', name: 'dsh-deep-ptc-mode/terminal', config: { upstream: '@deepseek-ai/dsh-tool-bash' } });
-  // Question cards are on by default, so the guard's prompt names ask_user instead of the timed box.
+  assert.deepEqual(group.config[1], { id: 'tool-bash', name: 'dsh-deeper-ptc/terminal', config: { upstream: '@deepseek-ai/dsh-tool-bash' } });
+  // Question cards are on by default, so the guard's prompt names the card tool instead of the timed box.
   assert.deepEqual(preset.plugins.find(row => row.id === 'reachability').config, { foregroundSeconds: 45, questionCards: true });
   const noCards = configuredPreset(template, { environment: 'wsl', wslDistribution: 'Ubuntu', conversationCards: false }, 'win32');
   assert.deepEqual(noCards.plugins.find(row => row.id === 'reachability').config, { foregroundSeconds: 30 });
@@ -298,6 +298,6 @@ test('the preset wraps the official shell, job and question modules and caps the
     { id: 'executor', name: '@deepseek-ai/dsh-pwsh-sandbox', config: { timeoutMs: 30000, maxTimeoutMs: 30000 } });
   const zsh = configuredPreset(template, { environment: 'zsh', wslDistribution: '' }, 'darwin');
   assert.deepEqual(zsh.plugins.find(row => row.id === 'execution').config[1],
-    { id: 'tool-zsh', name: 'dsh-deep-ptc-mode/terminal', config: { upstream: '@deepseek-ai/dsh-tool-bash', dialect: 'zsh' } });
+    { id: 'tool-zsh', name: 'dsh-deeper-ptc/terminal', config: { upstream: '@deepseek-ai/dsh-tool-bash', dialect: 'zsh' } });
   assert.throws(() => normalizeForegroundSeconds(2), /5 to 600/);
 });

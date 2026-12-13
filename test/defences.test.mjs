@@ -1,4 +1,4 @@
-// Failures that must stay inside Deep PTC: a host that throws synchronously from appendPluginRecord
+// Failures that must stay inside Deeper PTC: a host that throws synchronously from appendPluginRecord
 // (#49 ended the whole host from a timer), and hooks a reloaded layer must not lose.
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -24,11 +24,11 @@ test('quietly catches a synchronous throw as well as a rejection; guarded catche
   assert.deepEqual(seen, ['session "x" cannot append outside a SessionStore', 'later', 'sync']);
   const lines = [];
   warnWith({ warn: (...args) => lines.push(args) }, 'a write failed')(new Error('boom'));
-  assert.deepEqual(lines, [['Deep PTC: %s (%s)', 'a write failed', 'boom']]);
+  assert.deepEqual(lines, [['Deeper PTC: %s (%s)', 'a write failed', 'boom']]);
 });
 
 test('a status push the host refuses synchronously neither escapes the timer nor repeats (#49)', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'deep-ptc-defence-'));
+  const dir = mkdtempSync(join(tmpdir(), 'deeper-ptc-defence-'));
   const warnings = [];
   const api = createApi({ stateFile: join(dir, 'state.json'), logger: { warn: (...args) => warnings.push(args) } });
   const pushes = [];
@@ -55,7 +55,7 @@ function sleepHost(records) {
     sessionProjections: { async register(definition) { return { stateOf: () => ({ ...definition.init(), ...state }), dispose() {} }; } },
     commands: { register() {} },
     systemPrompt: { context() {}, section() { return () => {}; } },
-    get: name => (name === 'agentPresets' ? { presetForSession: () => 'deep-ptc' } : undefined),
+    get: name => (name === 'agentPresets' ? { presetForSession: () => 'deeper-ptc' } : undefined),
   };
   return {
     ctx, warnings, install: () => installSleep(ctx, async () => records),
