@@ -2,12 +2,12 @@
 //
 // Earlier, apply() awaited `ctx.plugin({inject:[...]}).await()` and the agent-presets registry. When a
 // service never settled on a given boot, the plugin stayed `starting` and the profile failed:
-//   "Host startup exceeded 60 seconds; Still loading: deep-ptc-settings
-//    (dsh-deep-ptc-mode, starting, 56 s)."
+//   "Host startup exceeded 60 seconds; Still loading: deeper-ptc-settings
+//    (dsh-deeper-ptc, starting, 56 s)."
 // Thanks to Freezecatmeow for the diagnosis and the first version of these tests (#19).
 //
 // Now apply() waits for no service: the layers start when their services exist, the preset is
-// published in the background, and only a Deep PTC resolve waits for that first publication.
+// published in the background, and only a Deeper PTC resolve waits for that first publication.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { apply, Config } from '../lib/index.mjs';
@@ -54,10 +54,10 @@ test('the preset is still published in the background on a healthy boot', async 
   } });
   await apply(ctx, Config({}));
   const definition = await published.promise;
-  assert.equal(definition.id, 'deep-ptc');
+  assert.equal(definition.id, 'deeper-ptc');
 });
 
-test('a Deep PTC resolve waits for the first publication; other presets do not', async () => {
+test('a Deeper PTC resolve waits for the first publication; other presets do not', async () => {
   const registry = deferred();
   const resolved = [];
   const agentPresets = {
@@ -67,11 +67,11 @@ test('a Deep PTC resolve waits for the first publication; other presets do not',
   };
   const { ctx } = context({ agentPresets });
   await apply(ctx, Config({}));
-  const deep = agentPresets.resolve('deep-ptc');
+  const deep = agentPresets.resolve('deeper-ptc');
   await agentPresets.resolve('ptc');
   await new Promise(done => setTimeout(done, 50));
-  assert.deepEqual(resolved, ['ptc'], 'deep-ptc is held until our preset is registered');
+  assert.deepEqual(resolved, ['ptc'], 'deeper-ptc is held until our preset is registered');
   registry.resolve();
-  assert.deepEqual(await deep, { id: 'deep-ptc' });
-  assert.deepEqual(resolved, ['ptc', 'deep-ptc']);
+  assert.deepEqual(await deep, { id: 'deeper-ptc' });
+  assert.deepEqual(resolved, ['ptc', 'deeper-ptc']);
 });

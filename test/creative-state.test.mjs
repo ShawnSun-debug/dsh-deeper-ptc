@@ -36,10 +36,10 @@ function fakeHost() {
   return { ctx, commands, effects, appends, get projection() { return registered; } };
 }
 
-const session = (id, preset = 'deep-ptc', header = {}) => ({ id, preset, header: { agentPreset: preset, ...header } });
+const session = (id, preset = 'deeper-ptc', header = {}) => ({ id, preset, header: { agentPreset: preset, ...header } });
 const run = (host, target, action) => host.commands.get(CREATIVE_COMMAND).handler({ agent: { session: target }, rawInput: JSON.stringify({ action }) });
 
-test('two Deep PTC conversations toggle independent flags; subagents and other modes are refused', async () => {
+test('two Deeper PTC conversations toggle independent flags; subagents and other modes are refused', async () => {
   // The projection applies the appended record the way the host does.
   const host2 = fakeHost();
   const records = async () => (s, e, d) => {
@@ -52,7 +52,7 @@ test('two Deep PTC conversations toggle independent flags; subagents and other m
   const a = session('a');
   const b = session('b');
   const standard = session('c', 'standard');
-  const sub = session('s', 'deep-ptc', { parentSession: 'a' });
+  const sub = session('s', 'deeper-ptc', { parentSession: 'a' });
   host2.projection.stateOf(sub);
   assert.equal(creativeOn(a), false);
   assert.equal(run(host2, a, 'on').kind, 'success');
@@ -133,6 +133,33 @@ test('a transient projection registration failure is retried instead of disablin
     const a = session('a');
     assert.equal(run(host, a, 'on').kind, 'success');
     assert.equal(creativeOn(a), true);
+  } finally {
+    host.effects.forEach(effect => effect?.());
+  }
+});
+
+test('the command takes plain words as well as the JSON body the panel sends', async () => {
+  const host = fakeHost();
+  const records = async () => (s, e, d) => {
+    const projection = host.projection;
+    const current = projection.stateOf(s);
+    projection.states.set(s, projection.definition.apply(current, { type: e, data: d, ignorable: true }));
+  };
+  await installRoot(host.ctx, records, { attempts: 1, backoffMs: 0 });
+  try {
+    const a = session('a');
+    const send = rawInput => host.commands.get(CREATIVE_COMMAND).handler({ agent: { session: a }, rawInput });
+    assert.match(send('').text, /is off/);
+    assert.match(send('on').text, /is on/);
+    assert.equal(creativeOn(a), true);
+    assert.match(send('off').text, /is off/);
+    assert.equal(creativeOn(a), false);
+    assert.match(send('toggle').text, /is on/);
+    assert.equal(creativeOn(a), true);
+    assert.match(send('  STATUS  ').text, /is on/);
+    assert.match(send('{"action":"off"}').text, /is off/);
+    assert.equal(creativeOn(a), false);
+    assert.match(send('nonsense').text, /Usage/);
   } finally {
     host.effects.forEach(effect => effect?.());
   }

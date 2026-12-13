@@ -108,16 +108,16 @@ test('registry updates serialize and retain captured per-session definitions', a
     return async () => { retired.push(definition); live.delete(definition.id); };
   }, () => configuredPreset(template, { environment, wslDistribution: 'Ubuntu' }, 'win32'), () => {});
   await lifecycle.refresh();
-  const existingSessionDefinition = live.get('deep-ptc');
+  const existingSessionDefinition = live.get('deeper-ptc');
   environment = 'powershell';
   await Promise.all([lifecycle.refresh(), lifecycle.refresh()]);
-  assert.equal(live.get('deep-ptc').plugins.find(row => row.id === 'execution').config[0].name,
+  assert.equal(live.get('deeper-ptc').plugins.find(row => row.id === 'execution').config[0].name,
     '@deepseek-ai/dsh-pwsh-sandbox');
   assert.equal(existingSessionDefinition.plugins.find(row => row.id === 'execution').config[0].config.environment, 'wsl');
   assert.ok(retired.includes(existingSessionDefinition));
   environment = 'invalid';
   await assert.rejects(lifecycle.refresh(), /unavailable/);
-  assert.ok(live.has('deep-ptc'));
+  assert.ok(live.has('deeper-ptc'));
   await lifecycle.dispose();
   assert.equal(live.size, 0);
 });

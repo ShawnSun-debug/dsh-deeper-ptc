@@ -15,8 +15,8 @@ const relay = seq => ({ type: 'user/message', seq, data: { source: { kind: 'agen
 
 async function host() {
   const events = new EventEmitter();
-  const parent = { id: 'main', header: { agentPreset: 'deep-ptc' } };
-  const child = { id: 'kid', header: { agentPreset: 'deep-ptc', parentSession: 'main', label: '导入检查' } };
+  const parent = { id: 'main', header: { agentPreset: 'deeper-ptc' } };
+  const child = { id: 'kid', header: { agentPreset: 'deeper-ptc', parentSession: 'main', label: '导入检查' } };
   const states = new Map();
   let definition;
   const contexts = new Map();
@@ -30,8 +30,8 @@ async function host() {
     states.set(session, definition.apply(states.get(session) ?? definition.init({}, 0), { type, seq: ++seq, data: JSON.parse(JSON.stringify(data)) }));
   });
   return { parent, child, agents, emit: event => events.emit('session/event', child, event),
-    parentSees: () => contexts.get('deep-ptc:interventions')({ agent: { session: parent } }),
-    childTold: () => contexts.get('deep-ptc:report-intervention')({ agent: { session: child } }) };
+    parentSees: () => contexts.get('deeper-ptc:interventions')({ agent: { session: parent } }),
+    childTold: () => contexts.get('deeper-ptc:report-intervention')({ agent: { session: child } }) };
 }
 
 test('the subagent files the user’s words and the parent reads them as an internal card', async () => {
@@ -74,7 +74,7 @@ test('a card that waits for the user does not hold the user’s words back', asy
   h.emit({ type: CARDS_EVENT, seq: 6, data: { op: 'show' } });
   await wait(5);
   assert.match(h.parentSees(), /先问我语言/u);
-  h.emit({ type: 'user/message', seq: 7, data: { source: { kind: 'deep-ptc-card' }, content: [{ type: 'text', text: '[Card answer: a «b»]\nlang = en «英文»    # 语言\nThese answers settle the card.' }] } });
+  h.emit({ type: 'user/message', seq: 7, data: { source: { kind: 'deeper-ptc-card' }, content: [{ type: 'text', text: '[Card answer: a «b»]\nlang = en «英文»    # 语言\nThese answers settle the card.' }] } });
   h.emit({ type: 'turn/end', seq: 8, data: {} });
   await wait(5);
   assert.match(h.parentSees(), /card answer: «lang = en «英文» # 语言»/u);
@@ -97,15 +97,15 @@ test('a parent that is not loaded receives the card when it runs again', async (
 
 test('only the newest internal cards stay in context, and a fork does not inherit them', () => {
   let state = { v: 1, next: 1, cards: [], own: 0 };
-  for (let i = 0; i < 9; i++) state = foldInterventions(state, { type: 'plugin:dsh-deep-ptc-mode/intervention', seq: i, data: { v: 1, child: 'k', key: 'm' + i, words: [{ text: 'w' + i }] } });
+  for (let i = 0; i < 9; i++) state = foldInterventions(state, { type: 'plugin:dsh-deeper-ptc/intervention', seq: i, data: { v: 1, child: 'k', key: 'm' + i, words: [{ text: 'w' + i }] } });
   assert.deepEqual(state.cards.map(card => card.id), ['I4', 'I5', 'I6', 'I7', 'I8', 'I9']);
   assert.match(interventionText(state), /w8/u);
   const fork = { ...state, cards: [], own: 50 };
-  assert.equal(foldInterventions(fork, { type: 'plugin:dsh-deep-ptc-mode/intervention', seq: 3, data: { v: 1, child: 'k', words: [] } }), fork);
+  assert.equal(foldInterventions(fork, { type: 'plugin:dsh-deeper-ptc/intervention', seq: 3, data: { v: 1, child: 'k', words: [] } }), fork);
 });
 
 test('a subagent may put cards to the user from their message until the parent’s next one', async () => {
-  const child = { id: 'kid', header: { agentPreset: 'deep-ptc', parentSession: 'main' } };
+  const child = { id: 'kid', header: { agentPreset: 'deeper-ptc', parentSession: 'main' } };
   let state = { ...blankCards(), delegated: true, own: 3 };
   const before = directRuntime.read;
   directRuntime.read = () => state;
@@ -133,8 +133,8 @@ test('a subagent may put cards to the user from their message until the parent�
 
 test('flushing queued internal cards defers out of session/event and keeps cards queued if an append fails', async () => {
   const events = new EventEmitter();
-  const parent = { id: 'main', header: { agentPreset: 'deep-ptc' } };
-  const child = { id: 'kid', header: { agentPreset: 'deep-ptc', parentSession: 'main', label: '导入检查' } };
+  const parent = { id: 'main', header: { agentPreset: 'deeper-ptc' } };
+  const child = { id: 'kid', header: { agentPreset: 'deeper-ptc', parentSession: 'main', label: '导入检查' } };
   const states = new Map();
   let definition;
   const contexts = new Map();
@@ -155,14 +155,14 @@ test('flushing queued internal cards defers out of session/event and keeps cards
   emit(child, typed('记得备份'));
   emit(child, { type: 'turn/end', seq: 9, data: {} });
   await wait(5);
-  assert.equal(contexts.get('deep-ptc:interventions')({ agent: { session: parent } }), '');
+  assert.equal(contexts.get('deeper-ptc:interventions')({ agent: { session: parent } }), '');
   agents.set('main', { session: parent });
   // First parent event triggers a failing flush; the card must stay queued.
   emit(parent, { type: 'turn/start', seq: 10, data: { turn: 1 } });
   await wait(5);
-  assert.equal(contexts.get('deep-ptc:interventions')({ agent: { session: parent } }), '');
+  assert.equal(contexts.get('deeper-ptc:interventions')({ agent: { session: parent } }), '');
   // Next parent event retries and succeeds.
   emit(parent, { type: 'turn/end', seq: 11, data: {} });
   await wait(5);
-  assert.match(contexts.get('deep-ptc:interventions')({ agent: { session: parent } }), /记得备份/u);
+  assert.match(contexts.get('deeper-ptc:interventions')({ agent: { session: parent } }), /记得备份/u);
 });

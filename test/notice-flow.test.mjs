@@ -38,7 +38,7 @@ test('a finished turn shows a done notice; the next activity in that conversatio
   assert.equal(shown.notice.title, '任务完成');
   assert.equal(shown.notice.subtitle, '演示会话');
   assert.equal(shown.notice.sessionId, 'session-a');
-  assert.match(shown.notice.kicker, /深度 PTC/u);
+  assert.match(shown.notice.kicker, /Deeper PTC/u);
   h.emit('session/event', { id: 'session-a' }, { seq: 11, type: 'turn/start' });
   assert.ok(h.calls.some(call => call.type === 'close' && call.id === shown.notice.id), 'new activity closes the done notice');
 });

@@ -69,7 +69,7 @@ test('the zh and en client dictionaries have the same keys', () => {
 test('per-conversation state stays in session projections; the profile config holds preferences only (#67, 2.6.9 audit)', () => {
   const contract = json('../scripts/snapshots/contract.json');
   const keys = new Set(contract.projections.map(row => row.key));
-  for (const key of ['deepPtcTask', 'deepPtcBrief', 'deepPtcSleep', 'deepPtcCards', 'deepPtcSkills', 'deepPtcTools', 'deepPtcCreative', 'deepPtcProject', 'deepPtcVirtual', 'deepPtcInterventions', 'deepPtcActivity', 'deepPtcGroup']) {
+  for (const key of ['deepPtcTask', 'deepPtcBrief', 'deepPtcSleep', 'deepPtcCards', 'deepPtcSkills', 'deepPtcTools', 'deepPtcCreative', 'deepPtcProject', 'deepPtcVirtual', 'deepPtcInterventions', 'deepPtcActivity']) {
     assert.ok(keys.has(key), `${key} is a session projection`);
   }
   // A new profile-level key is a design decision: runtime state that belongs to one conversation must
@@ -77,16 +77,17 @@ test('per-conversation state stays in session projections; the profile config ho
   // the feature tree switches (creativeMode … virtualDsh) are preferences (design decision 18).
   // personaSource is a preference too: which persona text this profile builds its presets from (SHA-6); planGate
   // is the plan-approval switch (SHA-9), also a preference rather than per-conversation state.
+  // mcpCache is a preference as well: which on-demand MCP definitions this profile persists.
   assert.deepEqual(Object.keys(Config.dict).sort(), [
-    'compactToolCatalog', 'conversationCards', 'creativeMode', 'deepGroup', 'deepSleep', 'disabledShellTools', 'environment', 'foregroundSeconds',
-    'groupCliPaths', 'hostPlatform', 'mobileCards', 'noticeAnswers', 'notifyCardSound', 'notifyDone', 'notifyDoneSound', 'notifyHost', 'notifyPopup',
+    'compactToolCatalog', 'conversationCards', 'creativeMode', 'deepSleep', 'disabledShellTools', 'environment', 'foregroundSeconds',
+    'hostPlatform', 'mcpCache', 'mcpMask', 'mobileCards', 'noticeAnswers', 'notifyCardSound', 'notifyDone', 'notifyDoneSound', 'notifyHost', 'notifyPopup',
     'notifySound', 'notifyVolume', 'personaFusion', 'personaSource', 'planGate', 'pluginLab', 'presetCompat', 'presetFallback', 'presetSupport', 'projectCards',
     'projectProposals', 'questionCards', 'shellChoices', 'shellExecutable', 'sounds', 'sshClient', 'sshHosts', 'surface', 'taskBrief',
     'taskSystem', 'toolCompatibility', 'toolOverrides', 'toolPreferences', 'virtualDsh', 'wslDistribution',
   ]);
 });
 
-test('Deep PTC prompt pieces stay out of plain PTC conversations where they did before', () => {
+test('Deeper PTC prompt pieces stay out of plain PTC conversations where they did before', () => {
   const prompts = readFileSync(new URL('../scripts/snapshots/prompts.md', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
   const piece = title => {
     const start = prompts.indexOf(`<!-- piece: ${title} -->\n`);
@@ -94,8 +95,8 @@ test('Deep PTC prompt pieces stay out of plain PTC conversations where they did 
     const body = prompts.slice(start).split('\n````text\n')[1];
     return body.slice(0, body.indexOf('\n````\n'));
   };
-  for (const name of ['deep-ptc:project-cards', 'deep-ptc:task', 'deep-ptc:conversation-cards', 'deep-ptc:asking']) {
+  for (const name of ['deeper-ptc:project-cards', 'deeper-ptc:task', 'deeper-ptc:conversation-cards', 'deeper-ptc:asking']) {
     assert.equal(piece(`Section ${name} (index) — ptc`), '(empty)', `${name} is not shown to a plain PTC conversation`);
-    assert.notEqual(piece(`Section ${name} (index) — deep-ptc`), '(empty)', `${name} is shown in Deep PTC`);
+    assert.notEqual(piece(`Section ${name} (index) — deeper-ptc`), '(empty)', `${name} is shown in Deeper PTC`);
   }
 });

@@ -19,11 +19,11 @@ async function serverWith(store) {
 }
 
 const upload = async (base, bytes, ext = '.wav') => {
-  const response = await fetch(base + '/deep-ptc/sounds/upload?ext=' + ext, { method: 'POST', body: bytes });
+  const response = await fetch(base + '/deeper-ptc/sounds/upload?ext=' + ext, { method: 'POST', body: bytes });
   return { status: response.status, body: await response.json() };
 };
 const save = async (base, body) => {
-  const response = await fetch(base + '/deep-ptc/sounds/save', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const response = await fetch(base + '/deeper-ptc/sounds/save', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   return { status: response.status, body: await response.json() };
 };
 
@@ -65,7 +65,7 @@ test('the route uploads, saves, streams with ranges and deletes', async () => {
   const store = createSoundStore({ directory });
   const { base, stop } = await serverWith(store);
   try {
-    const listed = await (await fetch(base + '/deep-ptc/sounds/list')).json();
+    const listed = await (await fetch(base + '/deeper-ptc/sounds/list')).json();
     assert.deepEqual(listed.sounds, []);
     assert.equal(listed.limits.maxClipSeconds, MAX_CLIP_SECONDS);
 
@@ -81,20 +81,20 @@ test('the route uploads, saves, streams with ranges and deletes', async () => {
     assert.equal(ok.status, 200);
     assert.equal(ok.body.sound.end, 3.5);
 
-    const full = await fetch(base + '/deep-ptc/sounds/clip/' + id);
+    const full = await fetch(base + '/deeper-ptc/sounds/clip/' + id);
     assert.equal(full.status, 200);
     assert.equal((await full.arrayBuffer()).byteLength, 2048);
-    const part = await fetch(base + '/deep-ptc/sounds/clip/' + id, { headers: { range: 'bytes=10-19' } });
+    const part = await fetch(base + '/deeper-ptc/sounds/clip/' + id, { headers: { range: 'bytes=10-19' } });
     assert.equal(part.status, 206);
     assert.equal((await part.arrayBuffer()).byteLength, 10);
 
-    const renamed = await (await fetch(base + '/deep-ptc/sounds/rename', { method: 'POST', headers: { 'content-type': 'application/json' },
+    const renamed = await (await fetch(base + '/deeper-ptc/sounds/rename', { method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ id, name: '新名字' }) })).json();
     assert.equal(renamed.sound.name, '新名字');
 
-    const removed = await fetch(base + '/deep-ptc/sounds/item/' + id, { method: 'DELETE' });
+    const removed = await fetch(base + '/deeper-ptc/sounds/item/' + id, { method: 'DELETE' });
     assert.equal(removed.status, 200);
-    assert.deepEqual((await (await fetch(base + '/deep-ptc/sounds/list')).json()).sounds, []);
+    assert.deepEqual((await (await fetch(base + '/deeper-ptc/sounds/list')).json()).sounds, []);
   } finally { await stop(); }
 });
 
@@ -106,7 +106,7 @@ test('unsupported formats and discarded uploads leave nothing behind', async () 
     assert.equal((await upload(base, Buffer.from('x'), '.exe')).status, 415);
     const up = await upload(base, Buffer.from('abcd'), '.mp3');
     assert.equal(up.status, 200);
-    const discard = await fetch(base + '/deep-ptc/sounds/discard', { method: 'POST', headers: { 'content-type': 'application/json' },
+    const discard = await fetch(base + '/deeper-ptc/sounds/discard', { method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ id: up.body.id, extension: '.mp3' }) });
     assert.equal((await discard.json()).removed, true);
     assert.deepEqual(readdirSync(join(directory, 'incoming')), []);

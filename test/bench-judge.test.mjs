@@ -34,7 +34,7 @@ test('two runs of the same shape match even when the words differ', () => {
 });
 
 test('a different shape is reported field by field', () => {
-  const asked = ['[tool call] run_code {}', '[sdk call] ask_user {}'];
+  const asked = ['[tool call] run_code {}', '[sdk call] ui_card {"kind":"question","title":"Q"}'];
   const result = compareRuns(writeTurn, asked);
   assert.equal(result.same, false);
   assert.deepEqual(result.differences.map(d => d.field).sort(), ['asked', 'firstTool', 'verified', 'wrote']);

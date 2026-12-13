@@ -30,7 +30,7 @@ function realHome() {
   mkdirSync(join(root, 'outside'), { recursive: true });
   writeFileSync(tgz, '');
   writeFileSync(join(profile, 'package.json'), JSON.stringify({ dependencies: {
-    ui: `link:${slash(join(home, 'local-plugins', 'ui'))}`, pkg: `file:${slash(tgz)}`, 'dsh-deep-ptc-mode': '2.2.0' } }, null, 2));
+    ui: `link:${slash(join(home, 'local-plugins', 'ui'))}`, pkg: `file:${slash(tgz)}`, 'dsh-deeper-ptc': '2.2.0' } }, null, 2));
   writeFileSync(join(profile, 'pnpm-lock.yaml'), [
     'importers:', '  .:', '    dependencies:',
     '      ui:', '        specifier: link:' + slash(join(home, 'local-plugins', 'ui')), '        version: link:../../local-plugins/ui',
@@ -162,13 +162,13 @@ function runningVirtual() {
 test('the panel command starts one virtual DSH, reports its state and stops it', () => {
   const dir = mkdtempSync(join(tmpdir(), 'dpt-state-'));
   const file = join(dir, 'state.json');
-  const ctx = { get: name => name === 'agentPresets' ? { presetForSession: () => 'deep-ptc' } : undefined };
+  const ctx = { get: name => name === 'agentPresets' ? { presetForSession: () => 'deeper-ptc' } : undefined };
   const agent = { session: { id: 's' } };
   const started = [];
   const fake = { connected: true, sent: [], send(message) { this.sent.push(message); }, on() {} };
   const api = createApi({ stateFile: file, spawn: (script, args, opts) => { started.push({ script, args, opts }); return fake; } });
   const run = request => command(ctx, api, agent, JSON.stringify(request));
-  assert.equal(VIRTUAL_COMMAND, 'deep-ptc-virtual-dsh');
+  assert.equal(VIRTUAL_COMMAND, 'deeper-ptc-virtual-dsh');
   assert.match(run({ op: 'status' }).text, /^\[dpt:virtual\] \{"state":"stopped"\}$/u);
   const reply = run({ op: 'start', credentials: false });
   if (reply.kind === 'error') { assert.match(reply.text, /DSH CLI not found/u); return; } // no DSH CLI on this machine
@@ -185,7 +185,7 @@ test('the panel command starts one virtual DSH, reports its state and stops it',
   assert.deepEqual(fake.sent, [{ type: 'stop', keep: false }], 'a clean stop: the launcher removes credentials and its directory');
   writeFileSync(file, JSON.stringify({ state: 'running', pid: 2 ** 30, url: 'http://127.0.0.1:1/' }));
   assert.deepEqual(readStatus(file), { state: 'stopped', error: null }, 'a state whose process is gone reads as stopped');
-  assert.equal(command({ get: () => ({ presetForSession: () => 'ptc' }) }, api, agent, '{"op":"status"}').kind, 'error', 'Deep PTC only');
+  assert.equal(command({ get: () => ({ presetForSession: () => 'ptc' }) }, api, agent, '{"op":"status"}').kind, 'error', 'Deeper PTC only');
 });
 
 // A card store that folds the approval card and answers it like the user would, after a tick.
@@ -244,7 +244,7 @@ test('the virtual_dsh tool adds and removes plugins, edits configuration and rea
   const fake = { connected: true, send(message) { restarts.push(message); }, on() {} };
   // The launcher this host started: a restart is a message to it, never a process kill. Packages are
   // staged inside this test's own folder: the default is the user's real ~/.dsh-virtual.
-  const packages = join(root, '..', 'deep-ptc-packages');
+  const packages = join(root, '..', 'deeper-ptc-packages');
   const api = createApi({ stateFile: file, process: fake, run: async (args, at) => { calls.push({ args, at }); return { status: 0, output: 'ok' }; },
     stage: spec => stagePackage(spec, { root: packages }) });
   // One approval per conversation: the first change asks, later ones do not; a refusal stops it.
@@ -275,7 +275,7 @@ test('the virtual_dsh tool adds and removes plugins, edits configuration and rea
   writeFileSync(pkg, '');
   const added = await tool.execute({ action: 'add_plugin', spec: pkg }, exec);
   const staged = calls[0].args.at(-1);
-  assert.match(staged, /deep-ptc-packages.*my-plugin-1\.0\.0-[0-9a-f]{10}\.tgz$/u, 'a copy with its own name');
+  assert.match(staged, /deeper-ptc-packages.*my-plugin-1\.0\.0-[0-9a-f]{10}\.tgz$/u, 'a copy with its own name');
   assert.ok(staged.startsWith(packages), 'the test never stages into the real ~/.dsh-virtual');
   assert.equal(calls[0].at, root, 'the CLI runs against the virtual home only');
   assert.equal(added.state, 'running');

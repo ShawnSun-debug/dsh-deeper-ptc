@@ -1,20 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { installSubagentInteraction, REPORT_TO_PARENT } from '../lib/interaction/subagent-interaction.mjs';
-import { cardToolDefinition, postClarification, questionToolDefinition } from '../lib/cards/card-tools.mjs';
+import { cardToolDefinition, postClarification } from '../lib/cards/card-tools.mjs';
 import { taskToolDefinition } from '../lib/tasks/task-tool.mjs';
 import { projectToolDefinition } from '../lib/project/project-context.mjs';
 import { LEDGER_EVENT, blankLedger, foldLedger, isWaiting, latestOf, records } from '../lib/interaction/ledger-state.mjs';
-import { answerToolDefinition, parentRuntime, PARENT_SOURCE } from '../lib/interaction/parent-questions.mjs';
+import { parentRuntime, PARENT_SOURCE } from '../lib/interaction/parent-questions.mjs';
 import { applyInteraction } from '../lib/interaction/interaction.mjs';
-import { apply as applyQuestionTool } from '../lib/cards/question-tool.mjs';
 import { outboxRuntime } from '../lib/interaction/outbox.mjs';
 import { isValidInteraction } from '../lib/interaction/sources.mjs';
 import { blankTask, currentVersion, foldTask, taskStatus } from '../lib/tasks/task-state.mjs';
 import { interventionRuntime } from '../lib/interaction/intervention.mjs';
 
-const parent = { id: 'main', session: { id: 'main', header: { agentPreset: 'deep-ptc' } } };
-const child = { id: 'child', session: { id: 'child', header: { agentPreset: 'deep-ptc', parentSession: parent.id, label: 'importer' } } };
+const parent = { id: 'main', session: { id: 'main', header: { agentPreset: 'deeper-ptc' } } };
+const child = { id: 'child', session: { id: 'child', header: { agentPreset: 'deeper-ptc', parentSession: parent.id, label: 'importer' } } };
 
 // A ledger over the real fold, one state per conversation.
 function ledger() {
@@ -33,23 +32,29 @@ function ledger() {
   return { store };
 }
 
-test('a subagent the user is not talking to keeps native questions and approvals away from the user; ask_user goes to its parent', async () => {
+test('a subagent the user is not talking to keeps native questions and approvals away from the user; a question card goes to its parent', async () => {
   const hooks = new Map();
   installSubagentInteraction({ on: (name, listener) => hooks.set(name, listener) });
   const pre = hooks.get('tools/pre-execute');
   const next = () => ({ kind: 'allow' });
-  for (const name of ['ask_user_question', 'ui_card']) {
+  for (const name of ['ask_user_question']) {
     assert.deepEqual(pre({ name, agent: child }, next), { kind: 'deny', reason: REPORT_TO_PARENT });
     assert.deepEqual(pre({ name, agent: parent }, next), { kind: 'allow' });
   }
-  assert.equal(pre({ name: 'ask_user', agent: child }, next).kind, 'allow', 'the tool routes the question to the parent itself');
+  // A display card would land in a conversation the user is not reading; the question kind and the
+  // parent's answers route themselves, so the one card tool stays usable for them.
+  assert.deepEqual(pre({ name: 'ui_card', arguments: { title: 'Results' }, agent: child }, next), { kind: 'deny', reason: REPORT_TO_PARENT });
+  for (const args of [{ kind: 'question', title: 'Q' }, { answering: { agent: 'importer' } }]) {
+    assert.equal(pre({ name: 'ui_card', arguments: args, agent: child }, next).kind, 'allow');
+  }
+  assert.deepEqual(pre({ name: 'ui_card', arguments: { title: 'Results' }, agent: parent }, next), { kind: 'allow' });
   for (const agent of [parent, child]) assert.equal(pre({ name: 'send_message', agent }, next).kind, 'allow');
   assert.equal(pre({ name: 'run_code', arguments: { sandbox_permissions: 'require_escalated' }, agent: child }, next).kind, 'deny');
   const approve = hooks.get('approval/request');
   assert.equal(await approve({ agent: child }, () => assert.fail('child approval reached the UI')), 'rejected');
   assert.equal(await approve({ agent: parent }, async () => 'allowed-once'), 'allowed-once');
   assert.throws(() => hooks.get('user-questions/request')({ agent: child }, () => assert.fail('child question reached the UI')), /parent/u);
-  assert.match(REPORT_TO_PARENT, /ask_user/u);
+  assert.match(REPORT_TO_PARENT, /ui_card.*kind "question"/u);
 });
 
 test('cards for the user, task drafts and project proposals are refused in such a subagent before anything is posted', async () => {
@@ -66,7 +71,7 @@ test('cards for the user, task drafts and project proposals are refused in such 
   assert.equal(store.read(child.session).versions.length, 0);
 });
 
-test('a subagent asks its parent on a question card; its step waits until the parent answers with answer_subagent', async () => {
+test('a subagent asks its parent with the one card tool; its step waits until the parent answers with the same tool', async () => {
   const { store } = ledger();
   const runtime = { store };
   const inbox = { child: [], main: [] };
@@ -77,7 +82,7 @@ test('a subagent asks its parent on a question card; its step waits until the pa
     listDescendants: async root => root === parent.id ? [{ kind: 'child', id: child.id, name: 'importer', depth: 1 }] : [] } : undefined };
   outboxRuntime.notify = async (agent, channel, text, summary, options) => { notices.push({ to: agent.id, channel, text, options }); return 'sent'; };
   try {
-    const asked = await questionToolDefinition(runtime).execute({ title: 'Which fixture?', questions: [
+    const asked = await cardToolDefinition(runtime).execute({ kind: 'question', title: 'Which fixture?', questions: [
       { id: 'dir', prompt: 'Which fixture directory?', options: [{ value: 'small', label: 'Small' }, { value: 'full', label: 'Full' }], recommended: 'small' }] },
     { agent: agents.get(child.id), rootCallId: 'r1' });
     assert.match(asked.next, /parent/u);
@@ -87,12 +92,12 @@ test('a subagent asks its parent on a question card; its step waits until the pa
     assert.equal(notices.length, 1);
     assert.equal(notices[0].to, parent.id, 'the notice goes to the parent, through the outbox');
     assert.match(notices[0].text, /dir \[single\]: Which fixture directory\? Options: small \(Small\), full \(Full\)\. Recommended: small\./u);
-    assert.match(notices[0].text, /answer_subagent/u);
+    assert.match(notices[0].text, /Answer with ui_card: answering \{ agent, card/u);
     assert.match(notices[0].text, /^Your subagent «importer» \(/u, 'the notice names the child as the parent named it');
 
-    const answer = answerToolDefinition(runtime);
-    await assert.rejects(answer.execute({ agent: 'importer', answers: { dir: 'huge' } }, { agent: agents.get(parent.id) }), /not one of the options/u);
-    const done = await answer.execute({ agent: 'importer', answers: { dir: 'full' }, note: 'The full set has the edge cases.' }, { agent: agents.get(parent.id) });
+    const answer = cardToolDefinition(runtime);
+    await assert.rejects(answer.execute({ answering: { agent: 'importer' }, values: { dir: 'huge' } }, { agent: agents.get(parent.id) }), /not one of the options/u);
+    const done = await answer.execute({ answering: { agent: 'importer', note: 'The full set has the edge cases.' }, values: { dir: 'full' } }, { agent: agents.get(parent.id) });
     assert.equal(done.card, asked.id);
     const settled = latestOf(store.read(child.session), asked.id);
     assert.equal(isWaiting(settled), false, 'the answer releases the subagent');
@@ -102,8 +107,8 @@ test('a subagent asks its parent on a question card; its step waits until the pa
     assert.equal(message.source.kind, PARENT_SOURCE);
     assert.equal(isValidInteraction(message), false, 'the parent\'s answer is information, never the user\'s word');
     assert.match(message.content[0].text, /→ Full[\s\S]*edge cases/u);
-    await assert.rejects(answer.execute({ agent: 'importer', answers: { dir: 'full' } }, { agent: agents.get(parent.id) }), /no open question/u);
-    await assert.rejects(answer.execute({ agent: 'stranger', answers: {} }, { agent: agents.get(parent.id) }), /direct subagents/u);
+    await assert.rejects(answer.execute({ answering: { agent: 'importer' }, values: { dir: 'full' } }, { agent: agents.get(parent.id) }), /no open question/u);
+    await assert.rejects(answer.execute({ answering: { agent: 'stranger' } }, { agent: agents.get(parent.id) }), /direct subagents/u);
   } finally {
     Object.assign(parentRuntime, { ctx: prior.ctx });
     outboxRuntime.notify = prior.notify;
@@ -117,9 +122,10 @@ test('the user writing to the subagent settles a question for the parent; a late
   parentRuntime.ctx = { get: name => name === 'agents' ? agents : undefined };
   outboxRuntime.notify = async () => 'sent';
   try {
-    const asked = await questionToolDefinition({ store }).execute({ title: 'Go?', questions: [{ id: 'go', prompt: 'Go?', options: [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }] }] }, { agent: agents.get(child.id) });
+    const card = cardToolDefinition({ store });
+    const asked = await card.execute({ kind: 'question', title: 'Go?', questions: [{ id: 'go', prompt: 'Go?', options: [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }] }] }, { agent: agents.get(child.id) });
     await store.append(child.session, records.phase(latestOf(store.read(child.session), asked.id), 'unanswered', { via: 'message' }));
-    await assert.rejects(answerToolDefinition({ store }).execute({ agent: child.id, card: asked.id, answers: { go: 'yes' } }, { agent: agents.get(parent.id) }), /wrote to this subagent directly/u);
+    await assert.rejects(card.execute({ answering: { agent: child.id, card: asked.id }, values: { go: 'yes' } }, { agent: agents.get(parent.id) }), /wrote to this subagent directly/u);
   } finally {
     Object.assign(parentRuntime, { ctx: prior.ctx });
     outboxRuntime.notify = prior.notify;
@@ -145,7 +151,7 @@ test('assign hands a subagent a confirmed task card: to a running child, or as t
     items: [{ section: 'goal', text: 'Run the importer smoke test' }, { section: 'constraint', text: 'Use the fixture directory' },
       { section: 'acceptance', text: 'Report the row count and exit code' }] };
   assert.deepEqual(await tool.execute(args, { agent: parent, signal }), { child: child.id, messageId: 'message-1', status: 'assigned, confirmed on the child' });
-  assert.match(sent[0], /^\[Deep PTC task assignment\]\nVerify the importer\n- G1 goal: Run the importer smoke test\n- C1 constraint:/u);
+  assert.match(sent[0], /^\[Deeper PTC task assignment\]\nVerify the importer\n- G1 goal: Run the importer smoke test\n- C1 constraint:/u);
   await assert.rejects(tool.execute({ ...args, child: 'grandchild' }, { agent: parent, signal }), /direct continuable/u);
   await assert.rejects(tool.execute({ ...args, items: args.items.slice(1) }, { agent: parent, signal }), /at least one goal/u);
   const { prompt } = await tool.execute({ ...args, child: undefined }, { agent: parent, signal });
@@ -164,9 +170,9 @@ test('assign hands a subagent a confirmed task card: to a running child, or as t
 
 test('task action=report files the user\'s words on the subagent\'s own card as a new confirmed version', async () => {
   let state = { ...blankTask(), delegated: true };
-  state = foldTask(state, { type: 'user/message', seq: 2, surfaceOp: 'append', data: { source: { kind: 'agent-message' }, content: [{ type: 'text', text: '[Deep PTC task assignment]\nImport\n- G1 goal: Import the CSV files' }] } });
+  state = foldTask(state, { type: 'user/message', seq: 2, surfaceOp: 'append', data: { source: { kind: 'agent-message' }, content: [{ type: 'text', text: '[Deeper PTC task assignment]\nImport\n- G1 goal: Import the CSV files' }] } });
   let seq = 10;
-  const api = { enabled: () => true, read: () => state, append: async (_session, record) => { state = foldTask(state, { type: 'plugin:dsh-deep-ptc-mode/task', seq: ++seq, data: record }); } };
+  const api = { enabled: () => true, read: () => state, append: async (_session, record) => { state = foldTask(state, { type: 'plugin:dsh-deeper-ptc/task', seq: ++seq, data: record }); } };
   const reported = [];
   const prior = interventionRuntime.report;
   interventionRuntime.report = async (_session, card) => { reported.push(card); return { reported: 1, words: 1 }; };
@@ -182,7 +188,7 @@ test('task action=report files the user\'s words on the subagent\'s own card as 
   } finally { interventionRuntime.report = prior; }
 });
 
-test('disposing a per-preset question-tool row never clears parentRuntime.ctx for other open conversations', () => {
+test('the parent handle is bound at profile level, so closing a conversation never clears it', () => {
   const prior = parentRuntime.ctx;
   const profileDisposers = [];
   const profileCtx = {
@@ -194,21 +200,63 @@ test('disposing a per-preset question-tool row never clears parentRuntime.ctx fo
   const features = { effective: () => true };
   applyInteraction(profileCtx, { features, watch: () => () => {} });
   assert.equal(parentRuntime.ctx, profileCtx, 'profile-level interaction binds parentRuntime.ctx');
-  const mountRow = () => {
-    const disposers = [];
-    const rowCtx = {
-      tools: { register: () => () => {} },
-      effect: fn => { const off = fn(); if (typeof off === 'function') disposers.push(off); },
-    };
-    applyQuestionTool(rowCtx);
-    return () => { for (const off of disposers) off(); };
-  };
-  const disposeA = mountRow();
-  const disposeB = mountRow();
-  disposeB();
-  assert.equal(parentRuntime.ctx, profileCtx, 'closing one conversation or preset lease leaves parentRuntime.ctx intact');
-  disposeA();
+  // No preset row binds it any more (the question row is gone with its tool), so a closed preset lease
+  // has nothing to clear; the binding ends only with the plugin itself.
   for (const off of profileDisposers) off();
   assert.equal(parentRuntime.ctx, undefined);
   parentRuntime.ctx = prior;
+});
+
+const questionCard = title => ({ kind: 'question', title, questions: [{ id: 'go', prompt: title,
+  options: [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }] }] });
+
+test('an answer that reaches the subagent but whose card cannot be recorded reports both facts, and a retry never delivers twice', async () => {
+  const { store } = ledger();
+  const inbox = { child: [] };
+  const agents = new Map([[parent.id, { ...parent, steer() {} }], [child.id, { ...child, steer: message => inbox.child.push(message) }]]);
+  const prior = { ctx: parentRuntime.ctx, notify: outboxRuntime.notify };
+  parentRuntime.ctx = { get: name => name === 'agents' ? agents : undefined };
+  outboxRuntime.notify = async () => 'sent';
+  try {
+    const asked = await cardToolDefinition({ store }).execute(questionCard('Go?'), { agent: agents.get(child.id) });
+    // A store that reads and posts, but refuses to record: the answer is already out when the record fails.
+    let refuse = true;
+    const failing = { ...store, append: async (session, record) => {
+      if (refuse) throw new Error('the store is offline');
+      return store.append(session, record);
+    } };
+    const answer = cardToolDefinition({ store: failing });
+    const args = { answering: { agent: child.id, card: asked.id }, values: { go: 'yes' } };
+    await assert.rejects(answer.execute(args, { agent: agents.get(parent.id) }), error => {
+      assert.match(error.message, /already in the subagent.s inbox/u, 'the model must know the answer was delivered');
+      assert.match(error.message, /not recorded as answered/u, 'and that the card is still open');
+      assert.match(error.message, /the store is offline/u, 'the cause is kept');
+      return true;
+    });
+    assert.equal(inbox.child.length, 1, 'the answer reached the subagent once');
+    assert.equal(isWaiting(latestOf(store.read(child.session), asked.id)), true, 'the card stays open for the retry');
+    refuse = false;
+    const done = await answer.execute(args, { agent: agents.get(parent.id) });
+    assert.equal(done.card, asked.id);
+    assert.equal(inbox.child.length, 1, 'the retry records the card and does not deliver the answer a second time');
+    assert.equal(isWaiting(latestOf(store.read(child.session), asked.id)), false);
+  } finally {
+    Object.assign(parentRuntime, { ctx: prior.ctx });
+    outboxRuntime.notify = prior.notify;
+  }
+});
+
+test('a parent with no session id owns no child whose header has no parentSession', async () => {
+  const { store } = ledger();
+  const delivered = [];
+  const orphan = { id: 'orphan', session: { id: 'orphan', header: { agentPreset: 'deeper-ptc' } }, steer: message => delivered.push(message) };
+  const nameless = { id: 'nameless', session: { header: { agentPreset: 'deeper-ptc' } }, steer() {} };
+  const prior = parentRuntime.ctx;
+  parentRuntime.ctx = { get: name => name === 'agents' ? new Map([[orphan.id, orphan]]) : undefined };
+  try {
+    await store.post(orphan.session, 'q1', questionCard('Go?'), { to: 'parent' });
+    await assert.rejects(cardToolDefinition({ store }).execute({ answering: { agent: 'orphan' }, values: { go: 'yes' } }, { agent: nameless }), /direct subagents/u);
+    assert.equal(delivered.length, 0, 'nothing reached a child the parent does not own');
+    assert.equal(isWaiting(latestOf(store.read(orphan.session), 'q1')), true, 'the card is untouched');
+  } finally { parentRuntime.ctx = prior; }
 });
