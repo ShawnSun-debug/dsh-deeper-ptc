@@ -1,7 +1,6 @@
 {
   "busyRuntime": "interaction/busy.mjs",
   "directRuntime": "interaction/subagent-direct.mjs",
-  "groupRuntime": "group/group-context.mjs",
   "interventionRuntime": "interaction/intervention.mjs",
   "ledgerRuntime": "interaction/ledger.mjs",
   "outboxRuntime": "interaction/outbox.mjs",
@@ -10,5 +9,6 @@
   "sdkFoldRuntime": "tools/sdk-fold.mjs",
   "sleepRuntime": "sleep/sleep-context.mjs",
   "taskRuntime": "tasks/task-tool.mjs",
-  "virtualRuntime": "creative/virtual-dsh.mjs"
+  "virtualRuntime": "creative/virtual-dsh.mjs",
+  "visibilityRuntime": "skill/feature-skills.mjs"
 }

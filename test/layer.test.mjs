@@ -1,7 +1,14 @@
 // The shared layer pieces (lib/layer.mjs) keep the behaviour each layer had when it wrote them itself.
 import assert from 'node:assert/strict';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 import { bindRuntime, registerProjection, startLayer } from '../lib/core/layer.mjs';
+
+// startLayer records every failure on disk, so a test that makes one fail must not write into the
+// user's own diagnosis log: point DSH_HOME at a throwaway directory for this file.
+process.env.DSH_HOME = mkdtempSync(join(tmpdir(), 'deeper-ptc-layers-'));
 
 function host({ refusals = 0, failApply } = {}) {
   const disposers = [];
@@ -25,8 +32,8 @@ function host({ refusals = 0, failApply } = {}) {
 
 test('startLayer logs the layer\'s own message and never rejects', async () => {
   const failing = host({ failApply: 'no commands service' });
-  await assert.doesNotReject(startLayer(failing.ctx, { name: 'x', apply() {} }, 'Deep PTC: conversation cards are off (%s)'));
-  assert.deepEqual(failing.warnings, [['Deep PTC: conversation cards are off (%s)', 'no commands service']]);
+  await assert.doesNotReject(startLayer(failing.ctx, { name: 'x', apply() {} }, 'Deeper PTC: conversation cards are off (%s)'));
+  assert.deepEqual(failing.warnings, [['Deeper PTC: conversation cards are off (%s)', 'no commands service']]);
   const working = host();
   await startLayer(working.ctx, { name: 'x', apply: () => {} }, 'unused (%s)');
   assert.deepEqual(working.warnings, []);
@@ -53,6 +60,47 @@ test('startLayer hands the host only nothing or a dispose function from apply', 
     await startLayer(ctx, { name: 'x', inject: ['a'], apply }, 'unused (%s)');
     assert.equal(seen, expected);
   }
+});
+
+// A live update re-mounts the plugin while the host is still re-providing its services. Mounting inside
+// ctx.inject(...) is what makes the child context hold them; handing the inject handle back would be an
+// "Invalid effect" that unloads the very layer it was meant to protect.
+test('a layer mounts inside ctx.inject and never hands its handle back', async () => {
+  const mounted = [];
+  const injected = [];
+  const child = { plugin: spec => { mounted.push(spec.name); return { await: async () => undefined }; } };
+  const services = { commands: {}, sessionProjections: {}, tools: {} };
+  const ctx = {
+    logger: { warn() {} },
+    get: name => services[name],
+    inject(names, callback) { injected.push(names); callback(child); return { fork: true }; },
+    plugin() { throw new Error('a layer with services must mount inside ctx.inject'); },
+  };
+  const result = startLayer(ctx, { name: 'x', inject: ['commands'], apply: () => {} }, 'unused (%s)');
+  assert.deepEqual(injected, [['commands']]);
+  assert.deepEqual(mounted, ['x'], 'the plugin is mounted, not just injected');
+  const resolved = await result;
+  assert.ok(resolved === undefined || typeof resolved === 'function', 'the effect is a dispose function or nothing');
+});
+
+// ctx.inject calls back only once its services exist, so at return time the mount has not happened yet.
+// The row in lib/tools/tool-compatibility.mjs chains on the result immediately; handing back undefined
+// threw there, failed that row, and dropped the whole preset to safe mode (no task or project tools).
+test('a layer whose services are still missing hands back a promise, never undefined', async () => {
+  const mounted = [];
+  const child = { plugin: spec => { mounted.push(spec.name); return { await: async () => undefined }; } };
+  let callback;
+  const ctx = {
+    logger: { warn() {} },
+    get: () => undefined,
+    inject(names, run) { callback = run; return { fork: true }; },
+    plugin() { throw new Error('a layer with services mounts inside ctx.inject only'); },
+  };
+  const result = startLayer(ctx, { name: 'late', inject: ['commands'], apply: () => {} }, 'unused (%s)');
+  assert.equal(typeof result?.then, 'function', 'the caller can chain on it right away');
+  callback(child);
+  assert.equal(await result, undefined, 'it settles with no effect, not with the inject handle');
+  assert.deepEqual(mounted, ['late'], 'the deferred mount still happened');
 });
 
 test('registerProjection disposes with the layer, and retries only when asked', async () => {
