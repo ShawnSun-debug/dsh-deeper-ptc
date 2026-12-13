@@ -47,11 +47,11 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/lishize20040802-rgb/dsh-deeper-ptc.git"
+    "url": "git+https://github.com/ShawnSun-debug/dsh-deeper-ptc.git"
   },
-  "homepage": "https://github.com/lishize20040802-rgb/dsh-deeper-ptc#readme",
+  "homepage": "https://github.com/ShawnSun-debug/dsh-deeper-ptc#readme",
   "bugs": {
-    "url": "https://github.com/lishize20040802-rgb/dsh-deeper-ptc/issues"
+    "url": "https://github.com/ShawnSun-debug/dsh-deeper-ptc/issues"
   },
   "files": [
     "cordis.patch.yml",
