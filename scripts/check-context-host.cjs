@@ -1,7 +1,7 @@
 // ELECTRON_RUN_AS_NODE=1, DSH Desktop executable. In-memory sessions and a
 // recording adapter only. No profile, storage, network or real model.
 //
-// Runs Deep PTC's prompt modules in DSH's own AgentLoop and compaction engine and checks that,
+// Runs Deeper PTC's prompt modules in DSH's own AgentLoop and compaction engine and checks that,
 // between compactions, every request extends the previous one (changes are appended, nothing
 // earlier is rewritten), and that a compaction leaves one current copy of each module.
 const { createRequire } = require('node:module');
@@ -65,7 +65,7 @@ async function check() {
     // A system prompt section that turns on mid-conversation, like a feature or deep creative mode.
     let feature = '';
     ctx.systemPrompt.section({ name: 'probe:feature', order: 20000, interpolate: false, text: () => feature });
-    const agent = await ctx.agentLoop.create('modules', { provider: 'mock', model: 'mock' }, { agentPreset: 'deep-ptc', cwd: __dirname });
+    const agent = await ctx.agentLoop.create('modules', { provider: 'mock', model: 'mock' }, { agentPreset: 'deeper-ptc', cwd: __dirname });
     const session = agent.session;
     const chats = () => requests.filter(request => request.purpose !== 'compaction');
     async function step() {
@@ -135,7 +135,7 @@ async function checkGate(ctx, agent, chats, { installGate }, { createOutbox }) {
   installGate(ctx, { awaiting: () => waits, applies: () => true, outbox: createOutbox({ awaiting: () => waits }), pollMs: 20 });
   const before = chats().length;
   waits = true;
-  agent.followup(createUserMessage({ source: { kind: 'deep-ptc-system' }, content: [{ type: 'text', text: 'GATE_NOTICE' }] }));
+  agent.followup(createUserMessage({ source: { kind: 'deeper-ptc-system' }, content: [{ type: 'text', text: 'GATE_NOTICE' }] }));
   await new Promise(resolve => setTimeout(resolve, 300));
   assert.equal(chats().length, before, 'a notice does not reach the model while a card waits');
   agent.followup(createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: 'GATE_USER' }] }));

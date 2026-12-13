@@ -4,7 +4,7 @@
 //                                    data constants, prompt piece names and orders, tools, commands,
 //                                    projection keys and versions, hooks, preset rows, client slots,
 //                                    localStorage keys, data-dpt-* attributes and dpt-* classes.
-//   scripts/snapshots/prompts.md     every prompt piece rendered for a Deep PTC conversation, a Deep PTC
+//   scripts/snapshots/prompts.md     every prompt piece rendered for a Deeper PTC conversation, a Deeper PTC
 //                                    subagent and a plain PTC conversation, the persona, tool
 //                                    descriptions and schemas, and skill bodies.
 //
@@ -108,18 +108,18 @@ const CONFIG = {
   environment: 'auto', wslDistribution: '', shellExecutable: '', pluginLab: false, foregroundSeconds: 30,
   toolCompatibility: true, toolPreferences: [], compactToolCatalog: true, hostPlatform: process.platform,
   presetCompat: true, presetFallback: 'ptc', presetSupport: {}, disabledShellTools: [], toolOverrides: [],
-  conversationCards: true, projectCards: true, taskBrief: true, deepSleep: true, deepGroup: true, mobileCards: true,
+  conversationCards: true, projectCards: true, taskBrief: true, deepSleep: true, mobileCards: true,
   notifySound: true, notifyDone: true, notifyPopup: 'always', notifyVolume: 70, notifyCardSound: 'default',
   notifyDoneSound: 'default', notifyHost: 'client', shellChoices: [], sshClient: '', sshHosts: [],
 };
 const config = new Proxy({}, { get: (_target, key) => ({ get: () => CONFIG[key] }) });
 
 function session(kind, cwd) {
-  const header = { agentPreset: kind === 'ptc' ? 'ptc' : 'deep-ptc', cwd };
+  const header = { agentPreset: kind === 'ptc' ? 'ptc' : 'deeper-ptc', cwd };
   if (kind === 'subagent') Object.assign(header, { parentSession: 'contract-parent', delegationDepth: 1 });
   return { id: 'contract-' + kind, header, cwd };
 }
-const AUDIENCES = ['deep-ptc', 'subagent', 'ptc'];
+const AUDIENCES = ['deeper-ptc', 'subagent', 'ptc'];
 
 async function render(text, agent) {
   if (typeof text === 'string') return text;
@@ -129,7 +129,7 @@ async function render(text, agent) {
 }
 
 // Host modules the layers load while installing. The stand-ins record nothing; they let a layer reach
-// its registrations. Official tool modules become empty plugins, so Deep PTC's wrappers still mount.
+// its registrations. Official tool modules become empty plugins, so Deeper PTC's wrappers still mount.
 const HOST_STUBS = {
   '@deepseek-ai/dsh-session': 'export function appendPluginRecord() {}',
   '@deepseek-ai/dsh-llm': 'export function createUserMessage(message) { return message; }',
@@ -152,7 +152,7 @@ async function installHostStubs() {
 
 async function collect() {
   await installHostStubs();
-  const home = process.env.DEEP_PTC_CONTRACT_HOME;
+  const home = process.env.DEEPER_PTC_CONTRACT_HOME;
   const libUrl = new URL('lib/', root);
   const libFiles = readdirSync(fileURLToPath(libUrl), { recursive: true }).map(name => String(name).replaceAll('\\', '/')).filter(name => name.endsWith('.mjs')).sort();
   const manifest = JSON.parse(readFileSync(new URL('package.json', root), 'utf8'));
@@ -187,7 +187,7 @@ async function collect() {
       const { preset } = deriveDeepPtc(upstream, settingsFor(environment, platform), platform);
       contract.presets[`${platform}/${environment}`] = withoutPersona(preset);
       if (platform === process.platform && environment === 'auto') {
-        const walk = rows => { for (const row of rows ?? []) { if (typeof row?.name === 'string' && row.name.startsWith('dsh-deep-ptc-mode/') && !rowConfigs.has(row.name)) rowConfigs.set(row.name, row.config); if (Array.isArray(row?.config)) walk(row.config); if (Array.isArray(row?.plugins)) walk(row.plugins); } };
+        const walk = rows => { for (const row of rows ?? []) { if (typeof row?.name === 'string' && row.name.startsWith('dsh-deeper-ptc/') && !rowConfigs.has(row.name)) rowConfigs.set(row.name, row.config); if (Array.isArray(row?.config)) walk(row.config); if (Array.isArray(row?.plugins)) walk(row.plugins); } };
         walk(preset.plugins);
       }
     }
@@ -201,7 +201,7 @@ async function collect() {
   await settle();
   const rows = Object.keys(manifest.exports).filter(key => key !== '.' && /^\.\/[\w-]+$/u.test(key) && key !== './client').sort();
   for (const key of rows) {
-    const name = 'dsh-deep-ptc-mode/' + key.slice(2);
+    const name = 'dsh-deeper-ptc/' + key.slice(2);
     const module = await import(new URL(manifest.exports[key], root));
     try { await module.apply?.(standInHost(record, key.slice(2)), rowConfigs.get(name) ?? {}); }
     catch (error) { record.failures.push(`${key.slice(2)}: ${error.message}`); }
@@ -357,7 +357,7 @@ function promptDifferences(recordedText, currentText) {
 }
 
 function runCollector() {
-  const home = mkdtempSync(join(tmpdir(), 'deep-ptc-contract-'));
+  const home = mkdtempSync(join(tmpdir(), 'deeper-ptc-contract-'));
   try {
     // A stand-in DSH CLI inside the empty home: the prompts name the CLI's path, which must not depend
     // on (or reveal) where this machine installed DSH.
@@ -365,7 +365,7 @@ function runCollector() {
     mkdirSync(join(home, 'bin'), { recursive: true });
     writeFileSync(cli, '');
     const env = { ...process.env, HOME: home, USERPROFILE: home, DSH_HOME: join(home, '.dsh'), TEMP: home, TMP: home, TMPDIR: home,
-      DEEP_PTC_NOTICES: 'off', DEEP_PTC_CONTRACT_HOME: home, DSH_DESKTOP_CLI: cli };
+      DEEPER_PTC_NOTICES: 'off', DEEPER_PTC_CONTRACT_HOME: home, DSH_DESKTOP_CLI: cli };
     const result = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--collect'], { env, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, timeout: 120_000, windowsHide: true });
     if (result.status !== 0) throw new Error(`contract collection failed (${result.status ?? result.signal}):\n${result.stderr}`);
     return JSON.parse(result.stdout);

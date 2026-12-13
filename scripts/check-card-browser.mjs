@@ -16,7 +16,7 @@ const browser = await chromium.launch({ channel: process.env.PTC_BROWSER_CHANNEL
 // Register the released client in a small conversation host. Event handling,
 // projection selection, DOM visibility checks and fetches use the real bundle.
 function mount() {
-  const kind = 'deep-ptc-task-brief';
+  const kind = 'deeper-ptc-task-brief';
   let definition, entry, bridge;
   const ctx = {
     uiConversation: { events: { register(d) { if (d.kind === kind) definition = d; } } },
@@ -25,7 +25,7 @@ function mount() {
     remote: { commands: {} }, inject: (_, fn) => fn(ctx),
     slots: { inject: (_, fn) => fn(), register(slot, render) {
       if (slot.key === kind) entry = { slot, render };
-      if (slot.id === 'deep-ptc-session') bridge = render;
+      if (slot.id === 'deeper-ptc-session') bridge = render;
       return () => {};
     } },
   };
@@ -58,8 +58,8 @@ try {
   await page.route('**/*', route => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/') return route.fulfill({ contentType: 'text/html', body: '<main id="root"></main>' });
-    if (path === '/deep-ptc/brief/view') return route.fulfill({ json: { ok: true, view: briefView(state) } });
-    if (path === '/deep-ptc/cards/received') {
+    if (path === '/deeper-ptc/brief/view') return route.fulfill({ json: { ok: true, view: briefView(state) } });
+    if (path === '/deeper-ptc/cards/received') {
       const body = route.request().postDataJSON();
       if (body.viewing) views.push(body.sessionId);
       else receipts.push(body);

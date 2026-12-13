@@ -1,5 +1,5 @@
 // Integration check against a real DSH runtime: official jobs, tool registry, bash tool and local bash
-// executor, with Deep PTC's wrappers and guard. Linux/macOS host; point PTC_RUNTIME_MODULES at the
+// executor, with Deeper PTC's wrappers and guard. Linux/macOS host; point PTC_RUNTIME_MODULES at the
 // runtime's node_modules (for the desktop app: resources/app.asar extracted, dsh/node_modules).
 //   PTC_RUNTIME_MODULES=/path/to/dsh/node_modules node scripts/check-reachability.mjs
 import { registerHooks } from 'node:module';

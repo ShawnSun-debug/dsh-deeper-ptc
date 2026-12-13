@@ -40,7 +40,7 @@ async function scenario(label, { withCommands = true, breakSession = false }) {
   await root.plugin(AgentPresetRegistry, { default: 'probe' });
   if (breakSession) unavailable.add('@deepseek-ai/dsh-session');
   const release = await root.agentPresets.register({ id: 'probe', plugins: [
-    { id: 'tool-compatibility', name: 'dsh-deep-ptc-mode/tool-compatibility', config: { enabled: true } },
+    { id: 'tool-compatibility', name: 'dsh-deeper-ptc/tool-compatibility', config: { enabled: true } },
   ] });
   const inventory = await root.agentPresets.compositionInventory();
   unavailable.clear();
