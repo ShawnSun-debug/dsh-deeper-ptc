@@ -39,7 +39,7 @@ function fixture({ formValue = {} } = {}) {
 
 const textOf = node => typeof node === 'string' ? node : (node.children ?? []).map(textOf).join('');
 const shown = view => JSON.stringify(view.toJSON());
-const assignment = '[Deep PTC task assignment]\nVerify the importer\n- G1 goal: Run the smoke test\n- A1 acceptance: Report the exit code';
+const assignment = '[Deeper PTC task assignment]\nVerify the importer\n- G1 goal: Run the smoke test\n- A1 acceptance: Report the exit code';
 const confirmedTask = (delegated = false) => {
   const state = foldTask({ ...blankTask(), ...delegated ? { delegated: true } : {} }, { type: 'user/message', seq: 3, surfaceOp: 'append',
     data: { source: { kind: 'agent-message' }, content: [{ type: 'text', text: assignment }] } });
@@ -48,7 +48,7 @@ const confirmedTask = (delegated = false) => {
 
 test('the confirmed task docks above the composer as one read-only line that opens its items', async () => {
   const f = fixture();
-  const entry = f.slots.get('conversation.input.dock#deep-ptc-task');
+  const entry = f.slots.get('conversation.input.dock#deeper-ptc-task');
   assert.ok(entry, 'the task sits in the composer dock beside the host plan');
   assert.ok(entry.slot.order > 0 && entry.slot.order < 10, 'between the todo plan and the goal');
   const render = state => React.createElement(entry.render, { ...entry.slot.inject?.('s1'), useProjection: key => key === 'deepPtcTask' ? state : undefined });
@@ -70,7 +70,7 @@ test('the confirmed task docks above the composer as one read-only line that ope
 
 test('the task dock follows the task system switch', async () => {
   const f = fixture({ formValue: { taskSystem: false } });
-  const entry = f.slots.get('conversation.input.dock#deep-ptc-task');
+  const entry = f.slots.get('conversation.input.dock#deeper-ptc-task');
   let view;
   await act(async () => { view = Renderer.create(React.createElement(entry.render, { useProjection: key => key === 'deepPtcTask' ? taskView(confirmedTask()) : undefined })); });
   try { assert.equal(view.toJSON(), null); } finally { await act(async () => view.unmount()); }
@@ -78,7 +78,7 @@ test('the task dock follows the task system switch', async () => {
 
 test('the waiting dock lists every card that waits, names a question for the parent, and opens it in place', async () => {
   const f = fixture();
-  const entry = f.slots.get('conversation.input.dock#deep-ptc-waiting');
+  const entry = f.slots.get('conversation.input.dock#deeper-ptc-waiting');
   assert.ok(entry);
   let state = foldLedger(blankLedger(), { type: 'turn/start', seq: 1, data: { turn: 1 } });
   const question = readQuestionInput({ title: 'Which fixture?', questions: [{ id: 'dir', prompt: 'Which fixture directory?', options: [{ value: 'small', label: 'Small' }, { value: 'full', label: 'Full' }] }] }).card;
@@ -99,12 +99,12 @@ test('the waiting dock lists every card that waits, names a question for the par
 test('display and approval nodes share the chat timeline and settle at the original event sequence', () => {
   const f = fixture();
   for (const [kind, type, first, update] of [
-    ['deep-ptc-task-brief', 'brief', { rev: 1, anchor: 1 }, { rev: 2, anchor: 1 }],
-    ['deep-ptc-cards', 'cards', { op: 'show', rev: 3, group: 'call' }, { op: 'show', rev: 4, group: 'call' }],
-    ['deep-ptc-project-proposals', 'project', { inlineNew: true, proposals: [{ id: 'P1' }] }, null],
+    ['deeper-ptc-task-brief', 'brief', { rev: 1, anchor: 1 }, { rev: 2, anchor: 1 }],
+    ['deeper-ptc-cards', 'cards', { op: 'show', rev: 3, group: 'call' }, { op: 'show', rev: 4, group: 'call' }],
+    ['deeper-ptc-project-proposals', 'project', { inlineNew: true, proposals: [{ id: 'P1' }] }, null],
   ]) {
     const def = f.definitions.get(kind);
-    const event = { type: 'plugin:dsh-deep-ptc-mode/' + type, seq: 12, data: first };
+    const event = { type: 'plugin:dsh-deeper-ptc/' + type, seq: 12, data: first };
     const start = { event, location: { kind: 'session' } };
     const { id } = def.match[event.type](event);
     if (update) assert.equal(def.match[event.type]({ ...event, seq: 21, data: update }).id, id);
@@ -119,7 +119,7 @@ test('display and approval nodes share the chat timeline and settle at the origi
 test('an agent relay renders a read-only assignment and the subagent keeps the host’s input box', async () => {
   const f = fixture();
   assert.equal(f.slots.get('conversation.composer#undefined'), undefined);
-  const definition = f.definitions.get('deep-ptc-assignment');
+  const definition = f.definitions.get('deeper-ptc-assignment');
   const event = { type: 'user/message', seq: 13, data: { source: { kind: 'agent-message' }, content: [
     { type: 'text', text: 'Agent main sent a message: ' },
     { type: 'text', text: assignment },
@@ -129,7 +129,7 @@ test('an agent relay renders a read-only assignment and the subagent keeps the h
   assert.equal(definition.match[event.type]({ ...event, data: { ...event.data, source: { kind: 'user' } } }), null);
   const start = { event, location: { kind: 'session' } };
   const node = definition.buildViewNode({ start, matches: [start], id: match.id, key: 'assignment-13' });
-  const entry = f.slots.get('conversation.chat.node#deep-ptc-assignment');
+  const entry = f.slots.get('conversation.chat.node#deeper-ptc-assignment');
   let view;
   await act(async () => { view = Renderer.create(React.createElement(entry.render, { node })); });
   try {

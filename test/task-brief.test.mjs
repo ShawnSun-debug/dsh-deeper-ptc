@@ -86,7 +86,7 @@ function fakeHost({ failRegister = 0 } = {}) {
   const records = async () => (session, type, data) => fold(session, { type, data });
   function session(id) {
     const log = [];
-    const s = { id, header: { agentPreset: 'deep-ptc' }, surface: { nodes: [] },
+    const s = { id, header: { agentPreset: 'deeper-ptc' }, surface: { nodes: [] },
       eventAt: seq => log.find(event => event.seq === seq),
       append(type, data, opts) {
         const event = { seq: log.length + 1, type, data, ...opts };
@@ -119,7 +119,7 @@ test('a card answer is the user\'s words: the brief can quote the chosen option 
     'These answers settle the card. Continue the work that waited on them; do not ask them again.'].join('\n');
   assert.equal(cardAnswerText(view), '想去哪个城市？：费城\n预算多少？：300 美元以内');
   let state = foldBrief(blankBrief(), { type: 'user/message', seq: 65, surfaceOp: 'append',
-    data: { content: [{ type: 'text', text: view }], source: { kind: 'deep-ptc-card', form: 'notice', summary: '回答 · 周末一日游' } } });
+    data: { content: [{ type: 'text', text: view }], source: { kind: 'deeper-ptc-card', form: 'notice', summary: '回答 · 周末一日游' } } });
   assert.equal(state.messages[0].card, true);
   const { brief, rejected } = applyUpdate(state, { items: [{ section: 'constraint', text: '去费城', quote: '费城' },
     { section: 'constraint', text: '预算 300 美元以内', quote: '300 美元以内' }] }, 1);
