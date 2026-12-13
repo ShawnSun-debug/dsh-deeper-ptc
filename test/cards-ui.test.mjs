@@ -7,7 +7,7 @@ import Renderer, { act } from 'react-test-renderer';
 import { readCardInput } from '../lib/cards/cards.mjs';
 import { CARD_EXAMPLES_REGISTRATION } from '../lib/cards/card-skill.mjs';
 
-function fixture({ commandResult = { ok: true }, prompt = true, fetch } = {}) {
+function fixture({ commandResult = { ok: true }, prompt = true, fetch, dict } = {}) {
   let plugin;
   const slots = new Map();
   const calls = [];
@@ -16,7 +16,7 @@ function fixture({ commandResult = { ok: true }, prompt = true, fetch } = {}) {
     fetch,
     window: { __ModuleLoader__: { load: definition => { plugin = definition.factory(() => React); } } },
   });
-  const ctx = { uiConversation: { events: { register() {} } }, locale: { bind: () => key => key, register() {} }, effect: fn => fn(),
+  const ctx = { uiConversation: { events: { register() {} } }, locale: { bind: () => key => (dict === undefined ? key : dict[key] ?? key), register() {} }, effect: fn => fn(),
     configForms: { get() {}, whileServed: () => () => {} },
     remote: {
       commands: { async execute(...args) { calls.push(args); return commandResult; } },
@@ -26,7 +26,7 @@ function fixture({ commandResult = { ok: true }, prompt = true, fetch } = {}) {
   };
   ctx.inject = (deps, callback) => callback(ctx);
   plugin.apply(ctx);
-  return { cards: slots.get('deep-ptc-cards'), live: slots.get('deep-ptc-cards'), calls, prompts };
+  return { cards: slots.get('deeper-ptc-cards'), live: slots.get('deeper-ptc-cards'), calls, prompts };
 }
 
 // The built-in samples, as the tool would store them.
@@ -113,6 +113,20 @@ test('cards stay in the history: earlier versions render archived, the newest in
   await act(async () => none.unmount());
 });
 
+test('a card closed with its task says why it closed', async () => {
+  const { createDictionaries } = await import('../src/client/i18n.js');
+  const f = fixture({ dict: createDictionaries().zh });
+  const view = await render(f, [
+    { id: 'task', title: '任务卡', subtitle: 's', phase: 'dismissed', dismissed: { reason: 'task-ended', status: 'dropped', seq: 4 } },
+    { id: 'plain', title: '普通卡', subtitle: 's', phase: 'dismissed' }]);
+  try {
+    const text = JSON.stringify(view.toJSON());
+    assert.ok(text.includes('已关闭 · 任务卡 · 任务已结束 · dropped'), text);
+    assert.ok(text.includes('已关闭 · 普通卡'), text);
+    assert.ok(!text.includes('普通卡 · 任务已结束'), 'a card the user closed carries no task reason');
+  } finally { await act(async () => view.unmount()); }
+});
+
 test('a question card collects every answer and sends it as one command', async () => {
   const f = fixture();
   const question = { id: 'deploy', kind: 'question', title: '选择部署方案', subtitle: '决定下一步', phase: 'open', questions: [
@@ -129,7 +143,7 @@ test('a question card collects every answer and sends it as one command', async 
     await act(async () => view.root.find(node => node.type === 'textarea').props.onChange({ target: { value: '周五前' } }));
     assert.equal(submit().props.disabled, false);
     await act(async () => view.root.find(node => node.type === 'form').props.onSubmit({ preventDefault() {} }));
-    const payload = JSON.parse(f.calls.at(-1)[1].slice('/deep-ptc-card-act '.length));
+    const payload = JSON.parse(f.calls.at(-1)[1].slice('/deeper-ptc-card-act '.length));
     assert.deepEqual(payload, { codedReceipt: true, sessionId: 'session-A', via: 'chat', id: 'deploy', action: 'answer', rev: 1, answers: { plan: 'vps', extra: ['bak'], note: '周五前' } });
     assert.equal(f.prompts.length, 0, 'the server hands the decision to the model; the client sends no chat message (decision 11)');
   } finally { await act(async () => view.unmount()); }
@@ -156,7 +170,7 @@ test('every option question offers 其他 and sends the written answer', async (
     await act(async () => view.root.find(node => node.type === 'textarea').props.onChange({ target: { value: '自建机房' } }));
     assert.equal(submit().props.disabled, false, 'the written answer completes the question');
     await act(async () => view.root.find(node => node.type === 'form').props.onSubmit({ preventDefault() {} }));
-    const payload = JSON.parse(f.calls.at(-1)[1].slice('/deep-ptc-card-act '.length));
+    const payload = JSON.parse(f.calls.at(-1)[1].slice('/deeper-ptc-card-act '.length));
     assert.deepEqual(payload.answers, { plan: { custom: '自建机房' } });
     assert.equal(f.prompts.length, 0, 'the server hands the decision to the model; the client sends no chat message (decision 11)');
   } finally { await act(async () => view.unmount()); }
@@ -180,7 +194,7 @@ test('a choice and a reply button send the pick to the command, which tells the 
     assert.deepEqual(options.map(node => node.props['aria-checked']), [false, true, false, false], 'the recommended option is preselected, then 其他');
     await act(async () => options[2].props.onClick());
     await act(async () => button(view, '用这个方案').props.onClick());
-    assert.equal(f.calls.at(-1)[1], '/deep-ptc-card-act {"id":"deploy-plan","action":"act","rev":1,"key":"go","values":{"plan":"k8s"},"sessionId":"session-A","via":"chat","codedReceipt":true}');
+    assert.equal(f.calls.at(-1)[1], '/deeper-ptc-card-act {"id":"deploy-plan","action":"act","rev":1,"key":"go","values":{"plan":"k8s"},"sessionId":"session-A","via":"chat","codedReceipt":true}');
     assert.equal(f.prompts.length, 0, 'the server hands the decision to the model; the client sends no chat message (decision 11)');
   } finally { await act(async () => view.unmount()); }
 });
@@ -197,7 +211,7 @@ test('a choice no command reads takes a written answer through 其他', async ()
     await act(async () => radios[2].props.onClick());
     await act(async () => view.root.find(node => node.type === 'textarea').props.onChange({ target: { value: '自建机房' } }));
     await act(async () => button(view, '确认').props.onClick());
-    const payload = JSON.parse(f.calls.at(-1)[1].slice('/deep-ptc-card-act '.length));
+    const payload = JSON.parse(f.calls.at(-1)[1].slice('/deeper-ptc-card-act '.length));
     assert.deepEqual(payload.values, { region: '自建机房' });
     assert.equal(f.prompts.length, 0, 'the server hands the decision to the model; the client sends no chat message (decision 11)');
   } finally { await act(async () => view.unmount()); }
@@ -230,7 +244,7 @@ test('multiple choice, fields and missing values', async () => {
     await act(async () => boxes[1].props.onClick());
     assert.equal(button(view, '升级').props.disabled, false);
     await act(async () => button(view, '设定').props.onClick());
-    assert.deepEqual(JSON.parse(f.calls.at(-1)[1].slice('/deep-ptc-card-act '.length)).values, { time: '07:45', deps: ['a', 'b'] });
+    assert.deepEqual(JSON.parse(f.calls.at(-1)[1].slice('/deeper-ptc-card-act '.length)).values, { time: '07:45', deps: ['a', 'b'] });
     assert.equal(f.prompts.length, 0, 'the server hands the decision to the model; the client sends no chat message (decision 11)');
   } finally { await act(async () => view.unmount()); }
 });
@@ -298,7 +312,7 @@ test('cards posted mid-turn show at their transcript position immediately', asyn
   const mount = async state => {
     let view;
     await act(async () => { view = Renderer.create(React.createElement(f.live.render, { ...f.live.slot.inject('session-A'), node: { data: { anchor: '1' } },
-      useProjection: key => key === 'deepPtcCards' ? state : key === 'agentPreset' ? 'deep-ptc' : undefined })); });
+      useProjection: key => key === 'deepPtcCards' ? state : key === 'agentPreset' ? 'deeper-ptc' : undefined })); });
     return view;
   };
   const running = await mount({ ...stateOf([question, display]), ended: 0 });
@@ -325,7 +339,7 @@ test('a brief clarification accepts a free interpretation without choosing one o
     await act(async () => view.root.findAllByProps({ role: 'radio' }).at(-1).props.onClick());
     await act(async () => view.root.findByType('textarea').props.onChange({ target: { value: 'Checked rows across pages' } }));
     await act(async () => view.root.findByType('form').props.onSubmit({ preventDefault() {} }));
-    assert.deepEqual(JSON.parse(f.calls.at(-1)[1].slice('/deep-ptc-card-act '.length)).answers, { scope: { custom: 'Checked rows across pages' } });
+    assert.deepEqual(JSON.parse(f.calls.at(-1)[1].slice('/deeper-ptc-card-act '.length)).answers, { scope: { custom: 'Checked rows across pages' } });
   } finally { await act(async () => view.unmount()); }
 });
 
