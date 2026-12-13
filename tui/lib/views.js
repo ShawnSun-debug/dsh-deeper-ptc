@@ -1,4 +1,4 @@
-// Pure views of the Deep PTC projections for the terminal: no host service, no React.
+// Pure views of the Deeper PTC projections for the terminal: no host service, no React.
 //
 // The TUI adapter reads the same session projections the web client reads (task, project, cards,
 // sleep, skills) and turns them into one small, stable snapshot per session so the

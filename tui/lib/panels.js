@@ -7,7 +7,7 @@
 import { SECTION_LABEL } from './views.js';
 
 const PANEL_ICON = { task: '◆', project: '▤', skills: '✦', status: '●' };
-const PANEL_TITLE = { task: 'Deep PTC', project: '项目卡', skills: '技能', status: 'PTC 状态' };
+const PANEL_TITLE = { task: 'Deeper PTC', project: '项目卡', skills: '技能', status: 'PTC 状态' };
 const SECTION_ORDER = ['goal', 'constraint', 'acceptance', 'context'];
 const KIND_LABEL = { question: '提问', 'task-ask': '任务提问', 'task-confirm': '任务确认', 'task-adjust': '任务调整', 'sleep-confirm': '深睡确认', card: '卡片' };
 
@@ -37,7 +37,7 @@ function waitingLines(view) {
 export function taskMarkdown(view) {
   const task = view?.task;
   if (!task || !task.available || task.status === 'none') {
-    return ['**Deep PTC**', '', '没有任务卡。', '', '在 Deep PTC 会话里发一条任务，模型会先提问、整理任务卡，你确认后才开始改动。', ...waitingLines(view)].join('\n');
+    return ['**Deeper PTC**', '', '没有任务卡。', '', '在 Deeper PTC 会话里发一条任务，模型会先提问、整理任务卡，你确认后才开始改动。', ...waitingLines(view)].join('\n');
   }
   const lines = ['**' + (task.title || '本次任务') + '**'];
   lines.push(task.label + (task.version ? ' · v' + task.version : '') + (task.delegated ? ' · 主代理分配' : '')
@@ -62,7 +62,7 @@ export function taskMarkdown(view) {
 }
 
 export function projectMarkdown(view) {
-  if (!view || !view.project?.available) return '**项目卡**\n\n没有读到项目卡（这个工作区还没有 PROJECT-CARDS.md，或 Deep PTC 未启用）。';
+  if (!view || !view.project?.available) return '**项目卡**\n\n没有读到项目卡（这个工作区还没有 PROJECT-CARDS.md，或 Deeper PTC 未启用）。';
   const project = view.project;
   const lines = ['**项目卡**', project.exists ? project.path : '尚未创建（' + (project.path || '未知路径') + '）'];
   if (project.cards.length === 0) lines.push('', '还没有卡片。');
@@ -79,7 +79,7 @@ export function projectMarkdown(view) {
 }
 
 export function skillsMarkdown(view) {
-  if (!view || !view.skills?.available) return '**技能**\n\n没有读到技能状态（Deep PTC 未启用或还没有压缩过）。';
+  if (!view || !view.skills?.available) return '**技能**\n\n没有读到技能状态（Deeper PTC 未启用或还没有压缩过）。';
   const skills = view.skills;
   const lines = ['**技能**', '阶段：' + (skills.phase || '空闲') + ' · 已加载 ' + skills.skills.length];
   if (skills.skills.length === 0) lines.push('', '当前上下文没有加载插件技能。');
@@ -98,7 +98,7 @@ export function statusMarkdown(view) {
     const phase = { off: '关闭', idle: '已开启，等任务卡确认后启动', running: '运行中', done: '本轮已完成' }[view.sleep.phase] ?? view.sleep.phase;
     lines.push(phase + (view.sleep.phase === 'running' ? ' · 最多 ' + view.sleep.rounds + ' 轮' : ''));
     if (view.sleep.ended === 'void') lines.push('你发了消息，上次运行已结束；重新确认任务卡后可再次开始。');
-  } else lines.push('不可用（Deep PTC 未启用）');
+  } else lines.push('不可用（Deeper PTC 未启用）');
   lines.push('', '### 余额');
   lines.push(view.balance?.note ?? '余额查询在 2.7.4 起已下线');
   lines.push('', '### 等待项');
@@ -120,7 +120,7 @@ export function createPanels(ctx, config, runtime) {
   let panels;
   try { panels = ctx.get('tuiPanels', false); } catch { panels = undefined; }
   if (panels === undefined || typeof panels.register !== 'function') {
-    try { ctx.logger?.warn?.('Deep PTC TUI: tuiPanels is not available; side panels are off'); } catch { /* no logger */ }
+    try { ctx.logger?.warn?.('Deeper PTC TUI: tuiPanels is not available; side panels are off'); } catch { /* no logger */ }
     return () => {};
   }
   const disposers = [];
@@ -135,7 +135,7 @@ export function createPanels(ctx, config, runtime) {
       });
       if (typeof dispose === 'function') disposers.push(dispose);
     } catch (error) {
-      try { ctx.logger?.warn?.('Deep PTC TUI: panel %s was refused (%s)', id, error?.message ?? error); } catch { /* no logger */ }
+      try { ctx.logger?.warn?.('Deeper PTC TUI: panel %s was refused (%s)', id, error?.message ?? error); } catch { /* no logger */ }
     }
   }
   return () => { for (const dispose of disposers.reverse()) { try { dispose(); } catch { /* already gone */ } } };
@@ -157,7 +157,7 @@ function makePanel(id, runtime) {
         if (input === 'c') { event.preventDefault(); runtime.hooks.change?.(); return; }
         if (input === 'p') { event.preventDefault(); runtime.hooks.project?.(); return; }
         if (input === 'a') { event.preventDefault(); runtime.hooks.card?.(); return; }
-        if (input === '?') { event.preventDefault(); runtime.toast('Deep PTC：a 处理等待的卡 · c 逐条选择调整 · p 项目卡提案'); return; }
+        if (input === '?') { event.preventDefault(); runtime.toast('Deeper PTC：a 处理等待的卡 · c 逐条选择调整 · p 项目卡提案'); return; }
       });
     }, [focused, visible, host, sessionId]);
 

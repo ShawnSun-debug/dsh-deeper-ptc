@@ -1,6 +1,6 @@
-// dsh-deep-ptc-tui — the terminal parallel of dsh-deep-ptc-mode.
+// dsh-deeper-ptc-tui — the terminal parallel of dsh-deeper-ptc.
 //
-// Same kernel, different surface: the core row (dsh-deep-ptc-mode with surface: tui) provides the
+// Same kernel, different surface: the core row (dsh-deeper-ptc with surface: tui) provides the
 // tools, projections, commands and the task/project/card state; this plugin draws that state in
 // dsh-TUI with four side panels, managed dialogs, a full-screen adjustment card and a status line.
 //
@@ -15,7 +15,7 @@ import { createChangeScene } from './scene-change.js';
 import { installStatus } from './status.js';
 import { installCommands } from './commands.js';
 
-export const name = 'deep-ptc-tui';
+export const name = 'deeper-ptc-tui';
 
 export const Config = z.object({
   // Per-panel switches; every key defaults to on.
@@ -73,5 +73,5 @@ export function apply(ctx, config = {}) {
     }
     commands();
     runtime.dispose();
-  }, 'Deep PTC TUI: terminal surface');
+  }, 'Deeper PTC TUI: terminal surface');
 }

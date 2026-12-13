@@ -116,7 +116,7 @@ test('a question card is answered in the ledger format, with "其他" as free te
   const { dialogs, actions } = dialogHarness(waitingView(card), [
     options => { assert.match(options[0].label, /推荐/u); return 'v:full'; }, '边界情况多', 'other', '都要']);
   await dialogs.pump();
-  assert.deepEqual(actions, [['deep-ptc-card-act', { id: 'q1', rev: 3, sessionId: 's1', via: 'tui', action: 'answer',
+  assert.deepEqual(actions, [['deeper-ptc-card-act', { id: 'q1', rev: 3, sessionId: 's1', via: 'tui', action: 'answer',
     answers: { dir: 'full', why: '边界情况多', more: { custom: '都要' } } }]]);
 });
 

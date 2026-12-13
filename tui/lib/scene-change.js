@@ -27,7 +27,7 @@ export function createChangeScene(ctx, config, runtime) {
   let scenes;
   try { scenes = ctx.get('tuiScenes', false); } catch { scenes = undefined; }
   if (scenes === undefined || typeof scenes.register !== 'function') {
-    try { ctx.logger?.warn?.('Deep PTC TUI: tuiScenes is not available; the adjustment card falls back to the dialog'); } catch { /* no logger */ }
+    try { ctx.logger?.warn?.('Deeper PTC TUI: tuiScenes is not available; the adjustment card falls back to the dialog'); } catch { /* no logger */ }
     return { dispose() {} };
   }
   const component = function ChangeScene(props) {
@@ -39,7 +39,7 @@ export function createChangeScene(ctx, config, runtime) {
     const [ticked, setTicked] = React.useState(() => new Set(rows.map(row => row.key)));
     React.useEffect(() => { runtime.setSceneOpen(true); return () => { runtime.setSceneOpen(false); }; }, []);
     const send = async answers => {
-      await runtime.action('deep-ptc-card-act', { id: card.id, rev: card.rev, ...(runtime.active ? { sessionId: runtime.active } : {}), via: 'tui', action: 'answer', answers });
+      await runtime.action('deeper-ptc-card-act', { id: card.id, rev: card.rev, ...(runtime.active ? { sessionId: runtime.active } : {}), via: 'tui', action: 'answer', answers });
       close();
     };
     ui.useInput((input, key) => {
@@ -47,7 +47,7 @@ export function createChangeScene(ctx, config, runtime) {
       if (!card) return;
       if (key.return) {
         const answers = adjustAnswer(card, ticked);
-        if (answers === undefined) { runtime.toast('Deep PTC：至少保留一行，或按 x 不采用'); return; }
+        if (answers === undefined) { runtime.toast('Deeper PTC：至少保留一行，或按 x 不采用'); return; }
         void send(answers);
         return;
       }
@@ -61,7 +61,7 @@ export function createChangeScene(ctx, config, runtime) {
     });
     if (!card) {
       return React.createElement(ui.Box, { flexDirection: 'column', padding: 1 },
-        React.createElement(ui.Text, { bold: true }, 'Deep PTC · 调整任务卡'),
+        React.createElement(ui.Text, { bold: true }, 'Deeper PTC · 调整任务卡'),
         React.createElement(ui.Text, null, '没有等待处理的调整卡（可能已经在别处处理）。'),
         React.createElement(ui.Text, { dimColor: true }, 'Esc 返回'));
     }
@@ -76,7 +76,7 @@ export function createChangeScene(ctx, config, runtime) {
     });
     const reasons = rows.filter(row => row.because).map(row => '· ' + (row.id ?? row.key) + '：' + cut(row.because, 80));
     return React.createElement(ui.Box, { flexDirection: 'column', padding: 1 },
-      React.createElement(ui.Text, { bold: true }, 'Deep PTC · ' + (card.blocked ? '有条目无法完成' : '调整任务卡') + ' · ' + cut(card.title, 60)),
+      React.createElement(ui.Text, { bold: true }, 'Deeper PTC · ' + (card.blocked ? '有条目无法完成' : '调整任务卡') + ' · ' + cut(card.title, 60)),
       React.createElement(ui.Text, null, card.reason || '按下面的更改更新任务卡吗？'),
       React.createElement(ui.Text, { dimColor: true }, '空格勾选/取消 · ↑↓ 移动 · 回车应用勾选的行 · x 不采用 · Esc 关闭（卡片继续等待）'),
       React.createElement(ui.Box, { flexDirection: 'column', marginTop: 1 }, ...body),
@@ -85,9 +85,9 @@ export function createChangeScene(ctx, config, runtime) {
   };
   let dispose;
   try {
-    dispose = scenes.register({ id: 'deep-ptc-change', title: 'Deep PTC 调整卡', component });
+    dispose = scenes.register({ id: 'deeper-ptc-change', title: 'Deeper PTC 调整卡', component });
   } catch (error) {
-    try { ctx.logger?.warn?.('Deep PTC TUI: the adjustment scene was refused (%s)', error?.message ?? error); } catch { /* no logger */ }
+    try { ctx.logger?.warn?.('Deeper PTC TUI: the adjustment scene was refused (%s)', error?.message ?? error); } catch { /* no logger */ }
     dispose = undefined;
   }
   return { dispose() { try { dispose?.(); } catch { /* already gone */ } } };

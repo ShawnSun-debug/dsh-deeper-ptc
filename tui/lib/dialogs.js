@@ -1,6 +1,6 @@
 // The terminal cards. The web client draws them inline; the TUI draws the same decisions with the
 // host's managed dialogs (select / confirm / input), one at a time, oldest waiting card first, and
-// answers through the one card command (deep-ptc-card-act) with via=tui, exactly like the web card.
+// answers through the one card command (deeper-ptc-card-act) with via=tui, exactly like the web card.
 // Every kind the ledger holds is covered: display cards with buttons, question cards, the task cards
 // (ask, confirm, adjust) and the deep sleep confirmation. A card waits however long the user takes.
 //
@@ -52,12 +52,12 @@ export function createDialogs(ctx, config, runtime) {
     let answer;
     try {
       answer = await service.select({ title: pending.question ? cut(pending.question) : '批准提案「' + cut(pending.title, 60) + '」吗？', options });
-    } catch (error) { runtime.toast('Deep PTC：提案卡打开失败（' + (error?.message ?? error) + '）'); return false; }
+    } catch (error) { runtime.toast('Deeper PTC：提案卡打开失败（' + (error?.message ?? error) + '）'); return false; }
     if (answer === undefined) { dismiss(signature); return false; }
-    if (answer === 'merge') await runtime.action('deep-ptc-project', { op: 'rebase', proposal: pending.id, serverNotice: true });
-    else if (answer === 'reject') await runtime.action('deep-ptc-project', { op: 'reject', proposal: pending.id, serverNotice: true });
-    else if (answer === 'yes') await runtime.action('deep-ptc-project', { op: 'approve', proposal: pending.id, serverNotice: true });
-    else if (typeof answer === 'string' && answer.startsWith('v:')) await runtime.action('deep-ptc-project', { op: 'approve', proposal: pending.id, choice: answer.slice(2), serverNotice: true });
+    if (answer === 'merge') await runtime.action('deeper-ptc-project', { op: 'rebase', proposal: pending.id, serverNotice: true });
+    else if (answer === 'reject') await runtime.action('deeper-ptc-project', { op: 'reject', proposal: pending.id, serverNotice: true });
+    else if (answer === 'yes') await runtime.action('deeper-ptc-project', { op: 'approve', proposal: pending.id, serverNotice: true });
+    else if (typeof answer === 'string' && answer.startsWith('v:')) await runtime.action('deeper-ptc-project', { op: 'approve', proposal: pending.id, choice: answer.slice(2), serverNotice: true });
     return true;
   }
 
@@ -113,7 +113,7 @@ export function createDialogs(ctx, config, runtime) {
   // where it came from and never lands in another conversation.
   const answeredHere = () => (runtime.active ? { sessionId: runtime.active, via: 'tui' } : { via: 'tui' });
 
-  const answer = (version, answers) => runtime.action('deep-ptc-card-act', { id: version.id, rev: version.rev, ...answeredHere(), action: 'answer', answers });
+  const answer = (version, answers) => runtime.action('deeper-ptc-card-act', { id: version.id, rev: version.rev, ...answeredHere(), action: 'answer', answers });
 
   async function questions(version) {
     const answers = {};
@@ -148,8 +148,8 @@ export function createDialogs(ctx, config, runtime) {
     const picked = await select((version.blocked ? '有条目无法完成：' : '调整任务卡：') + cut(version.reason || version.title, 50) + (summary ? ' · ' + summary : ''), options);
     if (picked === undefined) return false;
     if (picked === 'rows') {
-      if (runtime.openScene('deep-ptc-change')) return true;
-      runtime.toast('Deep PTC：逐条选择的场景不可用，请在面板上全部应用或不采用');
+      if (runtime.openScene('deeper-ptc-change')) return true;
+      runtime.toast('Deeper PTC：逐条选择的场景不可用，请在面板上全部应用或不采用');
       return false;
     }
     if (picked === 'apply') { await answer(version, { decision: 'apply' }); return true; }
@@ -192,8 +192,8 @@ export function createDialogs(ctx, config, runtime) {
       key = await select('选择操作', version.actions.map(action => ({ id: String(action.id), label: cut(action.label, 60) })));
       if (key === undefined) return false;
     }
-    if (key === undefined) { runtime.toast('Deep PTC：这张卡在终端里没有可执行的操作'); return false; }
-    await runtime.action('deep-ptc-card-act', { id: version.id, rev: version.rev, ...answeredHere(), action: 'act', key, values });
+    if (key === undefined) { runtime.toast('Deeper PTC：这张卡在终端里没有可执行的操作'); return false; }
+    await runtime.action('deeper-ptc-card-act', { id: version.id, rev: version.rev, ...answeredHere(), action: 'act', key, values });
     return true;
   }
 
@@ -215,9 +215,9 @@ export function createDialogs(ctx, config, runtime) {
   // The newest waiting adjustment card, opened row by row in the full-screen scene.
   async function change() {
     const version = runtime.view?.cards?.waiting?.find(card => card.kind === 'task-adjust' && !card.toParent);
-    if (!version) { runtime.toast('Deep PTC：没有等待处理的调整卡'); return false; }
-    if (runtime.openScene('deep-ptc-change')) return true;
-    runtime.toast('Deep PTC：调整卡场景不可用');
+    if (!version) { runtime.toast('Deeper PTC：没有等待处理的调整卡'); return false; }
+    if (runtime.openScene('deeper-ptc-change')) return true;
+    runtime.toast('Deeper PTC：调整卡场景不可用');
     return false;
   }
 
@@ -229,7 +229,7 @@ export function createDialogs(ctx, config, runtime) {
       if (await proposal()) return;
       if (await card()) return;
     } catch (error) {
-      runtime.toast('Deep PTC：卡片处理失败（' + (error?.message ?? error) + '）');
+      runtime.toast('Deeper PTC：卡片处理失败（' + (error?.message ?? error) + '）');
     } finally {
       running = false;
     }

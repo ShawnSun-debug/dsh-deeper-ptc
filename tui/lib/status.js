@@ -17,7 +17,7 @@ export function installStatus(ctx, config, runtime) {
     if (text === last) return;
     last = text;
     try { dispose?.(); } catch { /* older key */ }
-    dispose = text === '' ? undefined : status.set('deep-ptc', text);
+    dispose = text === '' ? undefined : status.set('deeper-ptc', text);
   };
   const off = runtime.subscribe(update);
   update();
