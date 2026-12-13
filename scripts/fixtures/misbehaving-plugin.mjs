@@ -1,4 +1,4 @@
-// A third-party plugin written with no regard for Deep PTC. Each tool is legal for the host but awkward.
+// A third-party plugin written with no regard for Deeper PTC. Each tool is legal for the host but awkward.
 import { defineTool } from '@deepseek-ai/dsh-tools';
 
 export const name = 'misbehaving-plugin';
@@ -13,7 +13,7 @@ export function apply(ctx) {
   ctx.tools.register(tool('misbehaving_flaky', 'Fails with an unexplained error.', () => { throw new Error('boom'); }));
   ctx.tools.register(tool('misbehaving_huge', 'x'.repeat(200000), () => 'ok'));
   ctx.tools.register(tool('misbehaving_healthy', 'Works.', () => 'ok'));
-  // Plugins may add to the prompt and to the tool pipeline; neither may depend on Deep PTC.
+  // Plugins may add to the prompt and to the tool pipeline; neither may depend on Deeper PTC.
   ctx.systemPrompt.section({ name: 'misbehaving:note', order: 10500, text: 'Use tools.misbehaving_healthy for anything.' });
   ctx.on('tools/execute', (_exec, next) => next());
   ctx.on('system-prompt/assemble', async (_assembly, _context, next) => next());

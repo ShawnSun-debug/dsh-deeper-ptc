@@ -1,4 +1,4 @@
-// A live update keeps modules of the previous version in memory while a Deep PTC conversation is open:
+// A live update keeps modules of the previous version in memory while a Deeper PTC conversation is open:
 // the new entry then links against them. Every name imported from a file that already existed in an
 // earlier release must therefore exist in that release too; new names belong in new files.
 //

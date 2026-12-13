@@ -35,9 +35,9 @@ function resolveRows(rows, unresolved, resolved) {
   for (const row of rows) {
     if (row.group === true) { resolveRows(row.config, unresolved, resolved); continue; }
     if (typeof row.name !== 'string') continue;
-    // Deep PTC rows load the official module their config names (`upstream`, or `base` for the
+    // Deeper PTC rows load the official module their config names (`upstream`, or `base` for the
     // mapped executor); those official names must resolve like any inherited row.
-    const names = row.name.startsWith('dsh-deep-ptc-mode/')
+    const names = row.name.startsWith('dsh-deeper-ptc/')
       ? [row.config?.upstream, row.config?.base].filter(name => typeof name === 'string')
       : row.name.startsWith('cordis:') ? [] : [row.name];
     for (const name of names) {
@@ -67,7 +67,7 @@ function resolveRows(rows, unresolved, resolved) {
     JSON.parse(require('node:fs').readFileSync(path.join(stage, 'lib/preset/preset.json'), 'utf8')),
     { environment, wslDistribution: process.env.PTC_WSL_DISTRIBUTION || '' }, 'win32');
 
-  assert.equal(derived.preset.id, 'deep-ptc');
+  assert.equal(derived.preset.id, 'deeper-ptc');
   assert.ok(derived.preset.plugins.length >= official.preset.plugins.length - 1,
     'derived preset keeps the official rows');
   assert.equal(JSON.stringify(derived.preset.plugins).includes('dsh-tool-subagent-control/list-agents'), false,

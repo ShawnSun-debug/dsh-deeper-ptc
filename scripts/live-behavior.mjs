@@ -22,8 +22,8 @@ export async function runBehaviorCases(ctx, presets, root, { createUserMessage }
       writeFileSync(path.join(cwd, 'PROJECT-CARDS.md'), serializeDoc(doc));
     }
     const { agent, dispose } = await ctx.agents.create({ sessionId: 'evaluation-' + id,
-      meta: { cwd, agentPreset: 'deep-ptc' }, agentOptions: { provider: 'deepseek-account', model: 'deepseek-flash', reasoningEffort: 'high' },
-      setup: async agentCtx => { await presets.mount(agentCtx, 'deep-ptc'); } });
+      meta: { cwd, agentPreset: 'deeper-ptc' }, agentOptions: { provider: 'deepseek-account', model: 'deepseek-flash', reasoningEffort: 'high' },
+      setup: async agentCtx => { await presets.mount(agentCtx, 'deeper-ptc'); } });
     const started = Date.now();
     const texts = [], calls = [];
     let reason, timeout = false;

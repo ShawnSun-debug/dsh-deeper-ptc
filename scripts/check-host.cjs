@@ -178,16 +178,16 @@ registerHooks({ resolve(specifier, context, next) {
   }
   const registryFiber = rootContext.plugin(TestPresetRegistry);
   await registryFiber;
-  await rootContext.loader.create({ id: 'deep-ptc-settings', name: 'dsh-deep-ptc-mode', config: { environment: 'wsl', wslDistribution: distribution } });
+  await rootContext.loader.create({ id: 'deeper-ptc-settings', name: 'dsh-deeper-ptc', config: { environment: 'wsl', wslDistribution: distribution } });
   await rootContext.loader.await();
   assert.equal(registered.at(-1).plugins.find(row => row.id === 'execution').config[0].config.environment, 'wsl');
   const updated = new Promise(resolve => { nextRegistration = resolve; });
-  await rootContext.loader.update('deep-ptc-settings', { id: 'deep-ptc-settings', name: 'dsh-deep-ptc-mode', config: { environment: 'powershell', wslDistribution: 'Ubuntu' } });
+  await rootContext.loader.update('deeper-ptc-settings', { id: 'deeper-ptc-settings', name: 'dsh-deeper-ptc', config: { environment: 'powershell', wslDistribution: 'Ubuntu' } });
   await updated;
   assert.equal(registered.at(-1).plugins.find(row => row.id === 'execution').config[0].name, '@deepseek-ai/dsh-pwsh-sandbox');
   assert.equal(registered[0].plugins.find(row => row.id === 'execution').config[0].config.environment, 'wsl');
   console.log('Real loader volatile settings update and retained definition: passed');
-  await rootContext.loader.remove('deep-ptc-settings');
+  await rootContext.loader.remove('deeper-ptc-settings');
   await rootContext.loader.await();
   await registryFiber.dispose();
   class TestProjections extends Service {

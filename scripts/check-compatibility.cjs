@@ -96,7 +96,7 @@ const local = name => import(pathToFileURL(path.join(__dirname, '..', 'lib', nam
   })).results[0].result;
   const context = async scope => {
     const assembly = await root.systemPrompt.assemble({ scope, ...scope === agent ? { toolSet: step } : {} });
-    return assembly.contexts.find(row => row.name === 'deep-ptc:tool-recovery')?.text ?? '';
+    return assembly.contexts.find(row => row.name === 'deeper-ptc:tool-recovery')?.text ?? '';
   };
   const rootOfficial = await run('deep_ptc_tools', { action: 'search', query: 'working directory' });
   assert.equal(rootOfficial.value.layer, 'official', 'a root official tool is not presented as an extension');
@@ -127,7 +127,7 @@ const local = name => import(pathToFileURL(path.join(__dirname, '..', 'lib', nam
   const retry = await run('extension_fetch', { target: 'https://example.test/' });
   assert.equal(retry.isError, true);
   assert.equal(extensionCalls, 1, 'failed tools must not execute again');
-  const reset = await root.commands.execute(agent, '/deep-ptc-reset-tools', [], controller.signal);
+  const reset = await root.commands.execute(agent, '/deeper-ptc-reset-tools', [], controller.signal);
   assert.equal(reset.result.kind, 'success');
   assert.doesNotMatch(await context(agent), /Quarantined/);
   const releaseGuard = root.tools.guard(exec => exec.name === 'extension_fetch' ? 'test guard denial without a code' : undefined);
@@ -191,7 +191,7 @@ const local = name => import(pathToFileURL(path.join(__dirname, '..', 'lib', nam
   step.dispose();
   removeExtension();
   await observer.dispose();
-  assert.equal((await root.systemPrompt.assemble({ scope: agent })).contexts.some(row => row.name === 'deep-ptc:tool-recovery'), false);
+  assert.equal((await root.systemPrompt.assemble({ scope: agent })).contexts.some(row => row.name === 'deeper-ptc:tool-recovery'), false);
   console.log('Actual DSH pipeline: provider failure -> scoped recovery guidance -> official web_fetch: passed');
   console.log('Persistent quarantine, user reset, official conditions, schemas, policy denial, session isolation, no replay and disposal: passed');
   for (const fiber of fibers.reverse()) await fiber.dispose();
