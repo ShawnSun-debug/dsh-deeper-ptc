@@ -1,4 +1,4 @@
-# Deep PTC 测试报告 / Test report
+# Deeper PTC 测试报告 / Test report
 
 ## 2.8.8 · 2026-12-12
 
@@ -15,7 +15,7 @@
 
 回归用例覆盖同一卡片并发回答、延迟返回的状态、停止期间 CLI 尚未启动、无响应的 Codex 握手、会话释放、通知正文与队列、权限冲突、项目版本冲突和技能配置损坏。模拟 8 次会话切换并卸载后，8 条推送连接均已关闭。
 
-实机目录探测读到 Codex 9 个模型、Antigravity 8 个模型。在隔离的 DSH rc.5 Web 实例安装 2.8.8 候选包，运行 scripts/smoke-deep-group.mjs，通过 CLI 列表、创建 Deep PTC 会话、唤醒 Codex、经 MCP 调用 deep_group_read_state、返回四个成员标识和休眠。未运行可选的审批写入步骤，未实测 Claude，也未进行桌面视觉验收。平台参数测试不能代替 macOS 和 Linux 真机测试。
+实机目录探测读到 Codex 9 个模型、Antigravity 8 个模型。在隔离的 DSH rc.5 Web 实例安装 2.8.8 候选包，运行 scripts/smoke-deep-group.mjs，通过 CLI 列表、创建 Deeper PTC 会话、唤醒 Codex、经 MCP 调用 deep_group_read_state、返回四个成员标识和休眠。未运行可选的审批写入步骤，未实测 Claude，也未进行桌面视觉验收。平台参数测试不能代替 macOS 和 Linux 真机测试。
 
 ## 2.8.7 · 2026-12-11
 
@@ -43,12 +43,12 @@
   - `test/layer.test.mjs`（1 项）：`startLayer` 只把清理函数交给宿主，对象、字符串等返回值被丢弃。
   - `test/deep-group-codex.test.mjs`（5 项）：Deep Group 核心层 `apply` 不返回对象且 manager 保持绑定；Electron 宿主才给 MCP 传 `ELECTRON_RUN_AS_NODE`；只批准 `deep_group` 的 MCP 工具请求；Codex runner 回应批准请求并按工具名记录 MCP 调用；宿主记录函数同步返回时 Codex 回合正常完成。
 - **检查**：`npm run check` 通过（记录 2.8.6 热更新导出与契约快照）；`npm run check:tui` 通过；TUI 测试 10 项在临时副本（以 junction 解析主包）中全部通过（仓库内 `npm run test:tui` 的 runtime 测试仍因包名自引用无法解析而失败，与 2.8.5 相同的既有环境问题）。
-- **虚拟 DSH 实测**：隔离的 rc.5 Web 实例（独立 DSH_HOME / HOME，不触碰本机 DSH）由真实宿主加载插件；先复现 2.8.5 的 `clis: []`（核心层 apply 后被卸载），修复后：探测到 Codex（MSIX 桌面版 `codex.exe`）、Claude、Antigravity；在深度 PTC 会话中唤醒 Codex，第一轮经 MCP 调用 `deep_group_read_state` 返回四个成员，第二轮在同一线程里经 `deep_group_send_card` 给 DSH 发出提醒卡并复述上一轮内容。另以 DeepSeek Harness.exe（`ELECTRON_RUN_AS_NODE`）运行 runner + 真实桥：修复前 Codex 回复 NO-MCP、桥零调用，修复后桥收到 `readState`。
+- **虚拟 DSH 实测**：隔离的 rc.5 Web 实例（独立 DSH_HOME / HOME，不触碰本机 DSH）由真实宿主加载插件；先复现 2.8.5 的 `clis: []`（核心层 apply 后被卸载），修复后：探测到 Codex（MSIX 桌面版 `codex.exe`）、Claude、Antigravity；在Deeper PTC 会话中唤醒 Codex，第一轮经 MCP 调用 `deep_group_read_state` 返回四个成员，第二轮在同一线程里经 `deep_group_send_card` 给 DSH 发出提醒卡并复述上一轮内容。另以 DeepSeek Harness.exe（`ELECTRON_RUN_AS_NODE`）运行 runner + 真实桥：修复前 Codex 回复 NO-MCP、桥零调用，修复后桥收到 `readState`。
 - **未做 / 边界**：Claude 与 Antigravity 未实测（本次只改 Codex 路径与公共层）；未在本机 DSH 桌面版上安装验证（等发布后由用户更新）。
 
 - **Unit tests**: all 527 main tests passed on Windows (Node 24, 0 skipped, 6 new, each first confirmed to fail on the 2.8.5 code): 1 in `test/layer.test.mjs` (`startLayer` hands the host only a dispose function and drops objects, strings and other results) and 5 in `test/deep-group-codex.test.mjs` (the Deep Group core layer's apply resolves to nothing and keeps the manager bound; `ELECTRON_RUN_AS_NODE` is passed to MCP only on an Electron host; only `deep_group` MCP tool requests are approved; the Codex runner answers the approval and records MCP calls by tool name; a Codex turn completes when the host record writer returns nothing).
 - **Checks**: `npm run check` passed (2.8.6 live-update exports and contract snapshots recorded); `npm run check:tui` passed; the 10 TUI tests passed in a scratch copy with the main package junctioned in (inside the repo `npm run test:tui` still fails on the runtime test because the package self-reference does not resolve, the same pre-existing environment issue as 2.8.5).
-- **Virtual-DSH live run**: an isolated rc.5 web instance (own DSH_HOME / HOME, the local DSH untouched) loaded the plugin through the real host. It first reproduced 2.8.5's `clis: []` (the core layer unloaded after apply); after the fix it detected Codex (the MSIX desktop `codex.exe`), Claude and Antigravity; in a Deep PTC conversation Codex was woken, its first turn called `deep_group_read_state` over MCP and listed the four members, and its second turn, on the same thread, sent DSH a reminder card via `deep_group_send_card` and recalled the first turn. The runner with a real bridge under DeepSeek Harness.exe (`ELECTRON_RUN_AS_NODE`) answered NO-MCP with zero bridge calls before the fix and reached `readState` after it.
+- **Virtual-DSH live run**: an isolated rc.5 web instance (own DSH_HOME / HOME, the local DSH untouched) loaded the plugin through the real host. It first reproduced 2.8.5's `clis: []` (the core layer unloaded after apply); after the fix it detected Codex (the MSIX desktop `codex.exe`), Claude and Antigravity; in a Deeper PTC conversation Codex was woken, its first turn called `deep_group_read_state` over MCP and listed the four members, and its second turn, on the same thread, sent DSH a reminder card via `deep_group_send_card` and recalled the first turn. The runner with a real bridge under DeepSeek Harness.exe (`ELECTRON_RUN_AS_NODE`) answered NO-MCP with zero bridge calls before the fix and reached `readState` after it.
 - **Not done / boundaries**: Claude and Antigravity were not real-run (only the Codex path and the shared layer changed); not installed on the local DSH desktop app (the user updates after release).
 
 ## 2.8.5 · 2026-12-11
@@ -104,7 +104,7 @@
 - **TUI**：2.8.2-tui 的 10 项测试（以本地主包链接运行，测后移除链接）与 manifest 检查通过。
 - **隔离的 DSH 0.2.2-rc.5**（独立 DSH_HOME 与 HOME，不碰本机 DSH；脚本模型按固定剧本出招）：
   - 任务流程：建条目（带原话）→ 确认卡在网页上等待、这一轮停在闸门上（input-required）、侧栏标「待回答」→ 在网页上点「确认任务卡」放行 → 进度与交工验收 → 归档为 T1。
-  - 子代理流程：task assign 派任务 → 子代理 ask_user 变成发给主代理的内部问题卡（`[Deep PTC · subagent]` 提醒）→ answer_subagent 作答 → 子代理收到 `[Deep PTC · parent answer]`、记进度并交工（「检查完成：全量目录齐全，没有缺文件。」）→ 主代理收到结束通知。子代理结束后再 answer_subagent 被拒（「Choose one of your direct subagents that is running」）。
+  - 子代理流程：task assign 派任务 → 子代理 ask_user 变成发给主代理的内部问题卡（`[Deeper PTC · subagent]` 提醒）→ answer_subagent 作答 → 子代理收到 `[Deeper PTC · parent answer]`、记进度并交工（「检查完成：全量目录齐全，没有缺文件。」）→ 主代理收到结束通知。子代理结束后再 answer_subagent 被拒（「Choose one of your direct subagents that is running」）。
   - 插件共存：与 dsh-mobile-plugin、dsh-context、3 个作图、3 个办公文档、1 个金融、4 个搜索与浏览器插件同装，结果见 [COMPATIBILITY.md](COMPATIBILITY.md)。启动日志无错误；72 个工具无重名；任务流程与子代理流程照常；网页在桌面宽度和 375 像素宽度下卡片不变形、不错位。
 - **发现并修正**：主代理收到的子代理提问只写了会话 id，没写子代理名字；现在从宿主的子代理目录读出名字（读不到时退回子代理自己的标签），已加测试。
 - **未复现的一次异常**：装完插件后首次启动、dsh-mobile-plugin 正在后台自我更新时，有一个会话的程序里没有 `tools.task`；重启后没再出现，未复现。
@@ -115,7 +115,7 @@
 - **TUI**: the 10 tests of 2.8.2-tui (run against the local main package through a temporary link, removed afterwards) and the manifest check passed.
 - **Isolated DSH 0.2.2-rc.5** (own DSH_HOME and HOME, the local DSH untouched; a scripted model plays a fixed script):
   - Task flow: items filed with quotes → the confirmation card waits in the web UI while the turn stops at the gate (input-required) and the sidebar shows 待回答 → clicking 确认任务卡 releases it → progress and verified completion → archived as T1.
-  - Subagent flow: task assign → the subagent's ask_user becomes an internal question card for its parent (a `[Deep PTC · subagent]` notice) → answer_subagent → the subagent receives `[Deep PTC · parent answer]`, records progress and completes → the parent receives the settled notice. A later answer_subagent to the finished subagent is refused.
+  - Subagent flow: task assign → the subagent's ask_user becomes an internal question card for its parent (a `[Deeper PTC · subagent]` notice) → answer_subagent → the subagent receives `[Deeper PTC · parent answer]`, records progress and completes → the parent receives the settled notice. A later answer_subagent to the finished subagent is refused.
   - Plugin coexistence with dsh-mobile-plugin, dsh-context and 11 drawing, office, finance, search and browser plugins: see [COMPATIBILITY.md](COMPATIBILITY.md). No boot errors, 72 tools without name clashes, both flows unchanged, and cards intact at desktop width and at 375 px.
 - **Found and fixed**: the parent's notice of a subagent question named only the session id; it now reads the subagent's name from the host's catalog (falling back to the subagent's own label), with a test.
 - **One unreproduced failure**: on the first boot after installing the plugins, while dsh-mobile-plugin updated itself in the background, one session's program had no `tools.task`; it did not recur after a restart.
@@ -125,12 +125,12 @@
 
 - 主包新增 8 项回归：哪些消息算用户操作；后台任务唤醒在卡片未答时被挂起且消息保留，由用户消息、卡片回答、中止或关闭放行；用户消息、后续步骤、子代理、其他预设、已答卡片不挂起；展示卡或关闭卡片功能时不挂起；不带来源的卡片命令被拒并记录。
 - Windows（Node 24）主包 577 项测试全部通过（0 跳过）；TUI 包 8 项测试（以本地主包链接运行）与 manifest 检查通过；win32 npm run check 通过（重录 contract 与提示词快照，唯一提示词差异是提问卡规则末尾追加的一句）。
-- 隔离的 DSH 0.2.2-rc.5 实例（独立 DSH_HOME 与 HOME，不碰本机 DSH）冒烟：Deep PTC 会话正常创建，普通回合约 0.1 秒结束未被挂起；不带来源的 /deep-ptc-card-act 返回「只有用户本人能处理这张卡」，带来源的返回正常的未知卡片错误；启动日志无警告。
+- 隔离的 DSH 0.2.2-rc.5 实例（独立 DSH_HOME 与 HOME，不碰本机 DSH）冒烟：Deeper PTC 会话正常创建，普通回合约 0.1 秒结束未被挂起；不带来源的 /deeper-ptc-card-act 返回「只有用户本人能处理这张卡」，带来源的返回正常的未知卡片错误；启动日志无警告。
 - 未做：真实模型下的长时挂起实测与 TUI 实机复测（TUI 代码本版未改）；rc.5 的 pre-step 拒绝会丢失已领取的消息，所以挂起采用在 pre-step 中等待而不是拒绝。
 
 - 8 new main regressions: which messages count as user operations; a job wakeup is held while a card waits, its messages kept, and released by a user message, a card answer, abort or dispose; no hold for a user message, a later step, a subagent, another preset or an answered card; no hold for a display card or with cards off; a card command without a surface is refused and logged.
 - Windows (Node 24): all 577 main tests passed (0 skipped); the TUI package's 8 tests (run against the local main package) and its manifest check passed; npm run check passed on win32 (contract and prompt snapshots re-recorded; the only prompt difference is the line appended to the question-card guidance).
-- Isolated DSH 0.2.2-rc.5 (own DSH_HOME and HOME, the local DSH untouched): the Deep PTC session starts, an ordinary turn ends in about 0.1 s without being held, /deep-ptc-card-act without a surface returns "Only the user can settle this card" while one with a surface returns the normal unknown-card error, and the boot log has no warnings.
+- Isolated DSH 0.2.2-rc.5 (own DSH_HOME and HOME, the local DSH untouched): the Deeper PTC session starts, an ordinary turn ends in about 0.1 s without being held, /deeper-ptc-card-act without a surface returns "Only the user can settle this card" while one with a surface returns the normal unknown-card error, and the boot log has no warnings.
 - Not done: no long hold under a real model and no real-TTY rerun (the TUI code is unchanged). On rc.5 a pre-step rejection loses the claimed messages, so the hold waits inside pre-step instead of rejecting.
 
 ## 2.8.0 · 2026-12-07
@@ -152,7 +152,7 @@
 
 ## 2.7.8 · 2026-12-06
 
-- 主包新增 7 项回归：监听模块只对真实用户消息（source.kind=user，且不是重写）结算，卡片回答与非 Deep PTC 会话不触发；卡片新增 `unanswered` 终止阶段，`archivedReason` 与客户端都判为不可再操作；任务卡审阅结算 `reviewSettled`，下一轮审阅记录按 rev 清除；更换卡 `unanswered` 撤回提案、不可再 apply；深度创造仅桌面/网页（creativeLabEnabled 按 surface 关闭，TUI 组合不装配预设行与工具）。TUI 新增 1 项视图测试（`reviewSettled` 透传，待确认项保留给重问）。
+- 主包新增 7 项回归：监听模块只对真实用户消息（source.kind=user，且不是重写）结算，卡片回答与非 Deeper PTC 会话不触发；卡片新增 `unanswered` 终止阶段，`archivedReason` 与客户端都判为不可再操作；任务卡审阅结算 `reviewSettled`，下一轮审阅记录按 rev 清除；更换卡 `unanswered` 撤回提案、不可再 apply；深度创造仅桌面/网页（creativeLabEnabled 按 surface 关闭，TUI 组合不装配预设行与工具）。TUI 新增 1 项视图测试（`reviewSettled` 透传，待确认项保留给重问）。
 - WSL 560 项测试 559 通过、1 跳过；Windows 本地副本 560 项全部通过（0 跳过）；TUI 包 8 项纯逻辑测试通过；win32 npm run check 通过（重录 2.7.8 contract）。
 - 虚拟 DSH 真实模型验证（DeepSeek-V4.1-Flash，2.7.8 包）：ask_user 发出「导出用 PDF 还是 Word？」并等待；不点卡片直接发「我改主意了，用 Markdown」后，旧卡显示「未回答」、三个选项全部 disabled，消息标记「已注入上下文」；模型据此重新整理并重问。
 - 真实 TTY（dsh-TUI 0.20.2 + 2.7.8/2.7.8-tui 内核）：模型用 ask_user 发卡后，原生对话框出现「PDF / Word」选项；Esc 关掉旧卡并输入「我改主意了，用 Markdown」，模型收到补充后重问（第二轮对话框出现新的导出选项），旧卡不再弹出；侧栏状态行显示 PTC 0/0。TUI 精简后不再装配深度创造行/工具，状态面板与 tui/README 无虚拟 DSH 段。
@@ -166,8 +166,8 @@
 
 On WSL (Linux, Node 24) the main package's 553 tests ran, 552 passed and 1 skipped. A new #73 regression proves a detached or unwritable mirror target no longer fails the current project-card command; the old code threw for both. The TUI package adds 7 pure tests (brief/project/card views, the composed waiting count, runtime snapshot reference stability for useSyncExternalStore, and receipt/toast/scene fallbacks without host services) and its manifest precheck passes. The two parallel versions (normal 2.7.7 and TUI-only 2.7.7-tui) were installed through the real path (dsh plugin --profile dsh-tui add with pnpm hoisted), which lifts the main and TUI packages to the profile top level. All 553 main tests passed on a Windows-local copy (0 skipped; under WSL 552 of 553 passed with 1 skipped), and npm run check passed on win32 after re-recording the 2.7.7 contract. Real-TTY verification is reported below; the \wsl.localhost share adds 9p I/O latency that breaks the timing assertions, so the Windows run uses a D: local copy.
 
-- 真实 TTY（WSL + dsh-TUI 0.20.2 + 两个包，/preset deep-ptc）：四个侧栏面板注册并渲染（Deep PTC 任务卡、项目卡、技能、PTC 状态；余额显示「2.7.4 起已下线」，技能为只读说明，状态显示深睡与虚拟 DSH 的 TUI 说明）；提示框上方状态行显示「PTC 0/1 · 待处理 1」；模型通过 run_code 调用 task_brief 建卡（G1/A1），原生审阅对话框显示「将「…」列入本次任务吗？/按此设置/不设置/其他」，回车确认后任务卡 rev 2、状态行更新；同一会话第二轮让模型调用 task_brief change 撤销 G1，全屏更换卡显示「Deep PTC · 撤销任务 · …」「[x] − A1 …」「空格勾选/取消 · ↑↓ 移动 · 回车确认 · Esc 关闭」，回车提交后任务卡 rev 5、G1 与 A1 撤销，模型收到「撤销已确认生效…你确认了这张变更卡里的依赖行」。侧栏面板在会话与全屏场景之间保持打开。
-- 未覆盖：项目提案对话框、ask_user 与通用卡的 TTY 实际作答（一次 run_code 同时调用 task_brief 与 project_cards 时，脚本只答了任务卡审阅，项目提案对话框 15 秒内无人作答，导致该次 run_code 失败；这是脚本未答卡，不是对话框逻辑；项目提案与通用卡的入口有待逐项 TTY 验证）；任务卡完成归档后的最终卡；深睡开关（面板只读）；虚拟 DSH（TUI 版按设计不加载）；TUI 文本条目渲染（TUI renderer 只接受 plugin/event 形状，Deep PTC 记录类型不匹配；卡片以面板/对话框呈现）。
+- 真实 TTY（WSL + dsh-TUI 0.20.2 + 两个包，/preset deeper-ptc）：四个侧栏面板注册并渲染（Deeper PTC 任务卡、项目卡、技能、PTC 状态；余额显示「2.7.4 起已下线」，技能为只读说明，状态显示深睡与虚拟 DSH 的 TUI 说明）；提示框上方状态行显示「PTC 0/1 · 待处理 1」；模型通过 run_code 调用 task_brief 建卡（G1/A1），原生审阅对话框显示「将「…」列入本次任务吗？/按此设置/不设置/其他」，回车确认后任务卡 rev 2、状态行更新；同一会话第二轮让模型调用 task_brief change 撤销 G1，全屏更换卡显示「Deeper PTC · 撤销任务 · …」「[x] − A1 …」「空格勾选/取消 · ↑↓ 移动 · 回车确认 · Esc 关闭」，回车提交后任务卡 rev 5、G1 与 A1 撤销，模型收到「撤销已确认生效…你确认了这张变更卡里的依赖行」。侧栏面板在会话与全屏场景之间保持打开。
+- 未覆盖：项目提案对话框、ask_user 与通用卡的 TTY 实际作答（一次 run_code 同时调用 task_brief 与 project_cards 时，脚本只答了任务卡审阅，项目提案对话框 15 秒内无人作答，导致该次 run_code 失败；这是脚本未答卡，不是对话框逻辑；项目提案与通用卡的入口有待逐项 TTY 验证）；任务卡完成归档后的最终卡；深睡开关（面板只读）；虚拟 DSH（TUI 版按设计不加载）；TUI 文本条目渲染（TUI renderer 只接受 plugin/event 形状，Deeper PTC 记录类型不匹配；卡片以面板/对话框呈现）。
 - Windows 本地副本 553 项测试全部通过（0 跳过；WSL 下 553 项 552 通过、1 跳过），win32 npm run check（contract 已按 2.7.7 重新 record）通过。
 - 9p 共享路径说明：在 \wsl.localhost 上直接跑 Windows 测试时，apply 的首次文件访问会被 9p 延迟放大，startup-hang 的 1 秒断言与 resolve 保持断言会误报；同一代码在 D: 本地副本全部通过。发布验证使用本地副本。
 
@@ -224,53 +224,53 @@ All 520 tests passed on Windows with Node 24. The table compares copies of the p
 
 ## 2.7.3 · 2026-12-03
 
-[2.7.3 发布记录 / Release archive](https://github.com/lishize20040802-rgb/dsh-deep-ptc-mode/blob/v2.7.3/TEST_REPORT.md)
+[2.7.3 发布记录 / Release archive](https://github.com/lishize20040802-rgb/dsh-deeper-ptc/blob/v2.7.3/TEST_REPORT.md)
 
 ## 2.7.2 · 2026-12-03
 
-- **一次弹卡失败不再让整个对话永久失败（issue #69）**：等待拆成「送达（有界 15 秒）+ 决定（无界）」；客户端渲染出卡片后回执 POST /deep-ptc/cards/received，收不到回执就以错误结束本步；投影缺失时卡片按节点自带记录渲染只读兜底卡并可刷新（GET /deep-ptc/brief/view）；任务卡保存后回读校验；每类卡片单独注册；卡片送达计数泄漏时 60 秒后忽略。没有 Web 视图连接时保持原有无界等待。
+- **一次弹卡失败不再让整个对话永久失败（issue #69）**：等待拆成「送达（有界 15 秒）+ 决定（无界）」；客户端渲染出卡片后回执 POST /deeper-ptc/cards/received，收不到回执就以错误结束本步；投影缺失时卡片按节点自带记录渲染只读兜底卡并可刷新（GET /deeper-ptc/brief/view）；任务卡保存后回读校验；每类卡片单独注册；卡片送达计数泄漏时 60 秒后忽略。没有 Web 视图连接时保持原有无界等待。
 - **测试**：513 项（512 通过、1 跳过），新增 13 项回归，覆盖未送达限时结束、送达后无界、别的卡回执不放行、无 Web 视图保持原语义、泄漏计数不再阻塞、同会话一次失败后下一张恢复、两条新路由、投影缺失时的兜底渲染。
 - **检查**：构建检查（scripts/build-client.mjs --check）、live-update 检查（scripts/check-live-update.mjs）与 scripts/check.mjs 通过；scripts/contract.mjs 在本机仅剩平台差异（快照按 win32 记录，本机是 linux；干净 HEAD 同样报这三项），词典快照已补齐本次三条新文案。
-- **虚拟 DSH**：候选包 2.7.2 在虚拟 DSH 中加载成功；Deep PTC 会话里任务卡与 ui_card 均能弹出、作答、模型继续，没有出现 15 秒「未送达」误判。
+- **虚拟 DSH**：候选包 2.7.2 在虚拟 DSH 中加载成功；Deeper PTC 会话里任务卡与 ui_card 均能弹出、作答、模型继续，没有出现 15 秒「未送达」误判。
 - **未做到**：虚拟 DSH 里没能人为造出「卡片不挂载」的端到端场景（客户端总会挂载并回执），所以「未送达」路径是模块级回归，不是端到端注入。活动 profile 未安装。
 
-- **One missed card no longer kills the conversation (issue #69)**: a wait is split into delivery (bounded, 15 seconds) and decision (unbounded); the conversation view reports a drawn card with POST /deep-ptc/cards/received, and a turn without that receipt ends instead of hanging; a missing projection renders a read-only card from the record on the node, with GET /deep-ptc/brief/view to refresh; a saved task brief is read back; each card kind registers on its own; a leaked delivery count is ignored after 60 seconds. With no web view connected the old unbounded wait stays.
+- **One missed card no longer kills the conversation (issue #69)**: a wait is split into delivery (bounded, 15 seconds) and decision (unbounded); the conversation view reports a drawn card with POST /deeper-ptc/cards/received, and a turn without that receipt ends instead of hanging; a missing projection renders a read-only card from the record on the node, with GET /deeper-ptc/brief/view to refresh; a saved task brief is read back; each card kind registers on its own; a leaked delivery count is ignored after 60 seconds. With no web view connected the old unbounded wait stays.
 - **Tests**: 513 (512 passed, 1 skipped) with 13 new regressions covering the bounded wait without a receipt, unbounded after one, another card's receipt not releasing it, no web view keeping the old semantics, a leaked delivery no longer blocking, one failure then recovery in the same session, the two new routes, and the fallback render.
 - **Checks**: the build check, the live-update check and scripts/check.mjs passed; scripts/contract.mjs reports only the platform difference on this machine (the snapshot was recorded on win32, this host is linux; a clean HEAD reports the same three lines), and the dictionary snapshot now carries the three new strings.
-- **Virtual DSH**: the 2.7.2 candidate loaded; a Deep PTC conversation posted a task card and a ui_card, answered both, and continued, with no premature 15-second "not delivered" error.
+- **Virtual DSH**: the 2.7.2 candidate loaded; a Deeper PTC conversation posted a task card and a ui_card, answered both, and continued, with no premature 15-second "not delivered" error.
 - **Not covered**: the virtual DSH could not be made to drop a card (the client always mounts and reports it), so the "not delivered" path is a module-level regression rather than an end-to-end injection. Not installed into the active profile.
 
 ## 2.7.1 · 2026-12-02
 
-- **点「去 DSH 处理」会进入对应会话**：以前弹窗只启动第二个 DSH 实例，靠单实例机制把窗口带到前台，没有携带会话 id。现在弹窗点击后先用 Win32 把 DSH 窗口恢复到前台，再把 sessionId 交给宿主；宿主通过插件自己的 SSE 路由（/deep-ptc/notices/open）送到网页端，网页端调用 uiWorkspace.openSession 切到该会话。点击后弹窗立即收起自己，卡片仍在 DSH 里。
+- **点「去 DSH 处理」会进入对应会话**：以前弹窗只启动第二个 DSH 实例，靠单实例机制把窗口带到前台，没有携带会话 id。现在弹窗点击后先用 Win32 把 DSH 窗口恢复到前台，再把 sessionId 交给宿主；宿主通过插件自己的 SSE 路由（/deeper-ptc/notices/open）送到网页端，网页端调用 uiWorkspace.openSession 切到该会话。点击后弹窗立即收起自己，卡片仍在 DSH 里。
 - **多会话提醒自下而上堆叠**：每个会话一个窗口；最多同时显示前 3 个会话，第 4 个会话起不再展开详情，而是显示一张汇总卡「当前超过3个会话需要回答，请前往dsh处理」，点击置顶 DSH 并打开最近一个等待会话。关闭前 3 个中的一个后，第 4 个会话的卡片会自动补位；再出现新会话时汇总卡重新出现。
 - **一轮任务完成也会弹出提醒卡**：显示「任务完成」或「任务失败」与会话名，点击进入对应会话；完成卡单独一组、最多 1 张，不占等待回答卡的最多 3 个名额，并在用户关闭或该会话出现新活动时收起。
 - **测试**：新增通知打开通道、路由、客户端桥接、完成卡展示与收起、完成/汇总点击事件等回归；499 项测试（498 通过、1 跳过）与 npm run check 通过。离线 WPF 弹窗测试验证 4 个会话 + 完成卡时只出现前 3 个会话窗 + 汇总窗 + 完成窗，位置自下而上不重叠，汇总文案逐字正确；真实 DSH 窗口置顶测试通过。活动 profile 未安装。
-- **虚拟 DSH**：候选包 2.7.1 在虚拟 DSH 中加载成功，Deep PTC 会话回复 ok；启动日志没有本插件报错（宿主原有的 0.2.0 工具插件版本不兼容与 webhook 缺失停用与本次改动无关）。虚拟 DSH 是 Web 版，桌面原生通知与窗口置顶无法在那里验证。
+- **虚拟 DSH**：候选包 2.7.1 在虚拟 DSH 中加载成功，Deeper PTC 会话回复 ok；启动日志没有本插件报错（宿主原有的 0.2.0 工具插件版本不兼容与 webhook 缺失停用与本次改动无关）。虚拟 DSH 是 Web 版，桌面原生通知与窗口置顶无法在那里验证。
 
-- **"Continue in DSH" now opens the right conversation**: the notice used to start a second DSH instance and rely on single-instance focusing; it carried no session id. The click now restores the DSH window with Win32 and hands the session id to the host, which publishes it on the plugin's own SSE route (/deep-ptc/notices/open); the web client calls uiWorkspace.openSession and switches to that conversation. The notice hides itself at once; the card stays in DSH.
+- **"Continue in DSH" now opens the right conversation**: the notice used to start a second DSH instance and rely on single-instance focusing; it carried no session id. The click now restores the DSH window with Win32 and hands the session id to the host, which publishes it on the plugin's own SSE route (/deeper-ptc/notices/open); the web client calls uiWorkspace.openSession and switches to that conversation. The notice hides itself at once; the card stays in DSH.
 - **Several waiting conversations stack upward**: one window per conversation, up to three conversation windows; from the fourth conversation on, details are replaced by one summary card ("More than 3 conversations need an answer. Continue in DSH.") that brings DSH to the front and opens the latest waiting conversation. When one of the first three closes, the fourth conversation's card takes its place; a new conversation brings the summary back.
 - **A finished turn also shows a notice**: "Task finished" or "Task failed" with the conversation name; clicking opens that conversation. Done notices are a separate group of at most one, do not use the three waiting slots, and close when the user hides them or the conversation sees new activity.
 - **Tests**: new regressions cover the notice opener, its SSE route, the client bridge, done-notice display and closing, and the concrete click events for done and summary cards; 499 tests (498 passed, 1 skipped) and npm run check passed. The offline WPF notice test showed three conversation windows plus the summary and done windows for four conversations, stacked bottom-up without overlap and with the exact summary text; bringing the real DSH window to the front passed. Not installed into the active profile.
-- **Virtual DSH**: the 2.7.1 candidate loaded and a Deep PTC conversation answered ok; the startup log had no error from this plugin (the host's existing disabled 0.2.0 tool plugins and the missing webhook are unrelated). The virtual DSH is the web app, so desktop native notices and window activation cannot be tested there.
+- **Virtual DSH**: the 2.7.1 candidate loaded and a Deeper PTC conversation answered ok; the startup log had no error from this plugin (the host's existing disabled 0.2.0 tool plugins and the missing webhook are unrelated). The virtual DSH is the web app, so desktop native notices and window activation cannot be tested there.
 
 ## 2.7.0 · 2026-12-02
 
 - Windows、Node 24：490 项测试与 npm run check 通过；完整测试连续 8 轮全部通过。新增回归：契约快照比对与提示词快照、运行时共享对象固定在原文件、子目录的热更新检查、中英词典键一致、客户端与服务端名称一致、插件路由在 Web 服务晚挂载时仍注册、原子写在 Windows 瞬时锁下重试、定时器与记录写入的同步拒绝（其中 #49 定时器、深度睡眠写入与钩子归属三项在旧代码上失败）、项目卡片存储测试不再依赖临时目录之外有没有 PROJECT-CARDS.md。
 - 与 2.6.9 对照：同一份契约脚本分别在 2.6.9 与本版上运行，注册项、导出常量、派生预设、客户端插槽与词典一致；英文化之前提示词逐字相同，英文化只改动九个内置 Skill 正文。拆分出的每个文件都核对过：原文件导入过的名字在新文件中均已导入。
 - 测试隔离：完整测试前后对比 ~/.dsh/storages 与 ~/.dsh-virtual 的文件清单与修改时间，无任何变化。
-- 虚拟 DSH（2.7.0 候选，--no-credentials）：插件加载无 Deep PTC 相关警告或错误；模式选择器显示「深度 PTC 模式」；设置 → 深度 PTC 的三个分区渲染；新建 Deep PTC 会话后出现胶囊与「特点卡片」页，侧边面板显示执行环境、深度睡眠、深度创造、特点卡片与作用范围、子代理、后台任务、输出文件、SSH 与工具状态；打开深度创造模式返回「Deep creative mode is on in this conversation.」，虚拟 DSH 状态命令成功；客户端控制台从加载起无报错。提示音路由修复前在该环境返回 404，修复由回归测试覆盖。
-- 未覆盖：真实模型的行为验收（live-behavior）需要登录，未运行；在已打开 Deep PTC 对话的桌面版里实际热更新未演练，热更新只做了导出名与共享对象位置的静态检查。
+- 虚拟 DSH（2.7.0 候选，--no-credentials）：插件加载无 Deeper PTC 相关警告或错误；模式选择器显示「Deeper PTC 模式」；设置 → Deeper PTC 的三个分区渲染；新建 Deeper PTC 会话后出现胶囊与「特点卡片」页，侧边面板显示执行环境、深度睡眠、深度创造、特点卡片与作用范围、子代理、后台任务、输出文件、SSH 与工具状态；打开深度创造模式返回「Deep creative mode is on in this conversation.」，虚拟 DSH 状态命令成功；客户端控制台从加载起无报错。提示音路由修复前在该环境返回 404，修复由回归测试覆盖。
+- 未覆盖：真实模型的行为验收（live-behavior）需要登录，未运行；在已打开 Deeper PTC 对话的桌面版里实际热更新未演练，热更新只做了导出名与共享对象位置的静态检查。
 
 - Windows and Node 24: 490 tests and npm run check passed; the full suite passed 8 runs in a row. New regressions: the contract and prompt snapshots, runtime bridges pinned to their files, live-update checks across subfolders, zh/en dictionary parity, client/server name parity, plugin routes registering when the web server mounts late, the atomic-write retry under a transient Windows lock, and synchronous refusals in timers and record writes (the #49 timer, deep sleep writes and hook ownership fail on the old code), and the project-card store test no longer depending on PROJECT-CARDS.md outside its temp folder.
 - Against 2.6.9: one contract script run on 2.6.9 and on this version gives the same registrations, exported constants, derived presets, client slots and dictionaries; before the English step the prompts were identical word for word, and the English step changed only the nine bundled skill bodies. Every split file was checked for names its original imported that it uses without importing.
 - Test isolation: listings of ~/.dsh/storages and ~/.dsh-virtual with modification times before and after a full test run are identical.
-- Virtual DSH (2.7.0 candidate, --no-credentials): no Deep PTC warning or error at load; the mode picker shows the Deep PTC label; Settings → Deep PTC renders its three modules; a new Deep PTC conversation shows the capsule and the project-cards view, and the side panel shows environment, deep sleep, deep creative mode, project cards with scope, subagents, jobs, output files, SSH and tool state; turning deep creative mode on returned "Deep creative mode is on in this conversation." and the virtual DSH status command succeeded; no client console errors from load on. The sound route answered 404 there before its fix, which a regression test covers.
-- Not covered: the real-model behavior run (live-behavior) needs a signed-in account and was not run; a live update inside a desktop app with an open Deep PTC conversation was not rehearsed — live updates were checked statically (exported names and bridge locations).
+- Virtual DSH (2.7.0 candidate, --no-credentials): no Deeper PTC warning or error at load; the mode picker shows the Deeper PTC label; Settings → Deeper PTC renders its three modules; a new Deeper PTC conversation shows the capsule and the project-cards view, and the side panel shows environment, deep sleep, deep creative mode, project cards with scope, subagents, jobs, output files, SSH and tool state; turning deep creative mode on returned "Deep creative mode is on in this conversation." and the virtual DSH status command succeeded; no client console errors from load on. The sound route answered 404 there before its fix, which a regression test covers.
+- Not covered: the real-model behavior run (live-behavior) needs a signed-in account and was not run; a live update inside a desktop app with an open Deeper PTC conversation was not rehearsed — live updates were checked statically (exported names and bridge locations).
 
 ## 2.6.9 · 2026-12-02
 
-- Windows、Node 24：468 项测试（467 通过、1 跳过）与 npm run check 通过。新增回归覆盖：两个 Deep PTC 会话独立开关、子代理与非 Deep PTC 会话拒绝、创造工具目录过滤与直接调用守卫、项目卡提示词/工具/命令/面板只对 Deep PTC、投影注册重试。面板测试确认开关发送 /deep-ptc-creative，且不再写 profile 表单；子代理状态隐藏开关。
+- Windows、Node 24：468 项测试（467 通过、1 跳过）与 npm run check 通过。新增回归覆盖：两个 Deeper PTC 会话独立开关、子代理与非 Deeper PTC 会话拒绝、创造工具目录过滤与直接调用守卫、项目卡提示词/工具/命令/面板只对 Deeper PTC、投影注册重试。面板测试确认开关发送 /deeper-ptc-creative，且不再写 profile 表单；子代理状态隐藏开关。
 - 虚拟 DSH（2.6.9 候选，2.6.9 预设行）：会话 C 点击「深度创造模式」后开关 checked，投影缓存为 on:true；会话 D 新建后为 on:false；C 调用 deep_ptc_tools 搜 cordis 返回 2 条（cordis_inspect_list/query），D 返回 0；C 从系统上下文读到项目卡 R1，standard 会话 E 回答没有，且 E 的界面没有「特点卡片」页。开关切换没有重建预设或中断会话。子代理开关隐藏由面板单测覆盖，虚拟 DSH 未另建子代理。
 - 会话归属审计（2.6.9）：
 
@@ -283,15 +283,15 @@ All 520 tests passed on Windows with Node 24. The table compares copies of the p
 | 工具状态 | 每会话投影 deepPtcTools | 重载/停用只改当前会话的工具状态 |
 | 深度创造模式 | 每会话投影 deepPtcCreative | 2.6.9 新增；C/D 交叉实测；工具目录与执行守卫读同一状态；子代理不显示开关 |
 | 虚拟 DSH | 单实例进程，访问与额度按会话 | 只在创造模式开启的会话可用；额度存在会话自己的状态里 |
-| 项目卡片 | 工作区文件 PROJECT-CARDS.md + 每会话投影 deepPtcProject | 文件按工作区根解析；提示词、工具、命令、侧栏页只对 Deep PTC；同工作区其他模式不可见 |
+| 项目卡片 | 工作区文件 PROJECT-CARDS.md + 每会话投影 deepPtcProject | 文件按工作区根解析；提示词、工具、命令、侧栏页只对 Deeper PTC；同工作区其他模式不可见 |
 | 项目卡访问范围 | 每会话投影 deepPtcProject | 父/子/同级文件夹选择存在会话记录里，2.6.6 回归覆盖 |
 | 子代理交互 | 会话投影 / 每会话记录 | 子代理任务卡、直聊与开关按会话 |
-| 预设 revision | 每会话固定 | 创造开关不再触发预设重建；创造工具行常驻 Deep PTC 预设 |
+| 预设 revision | 每会话固定 | 创造开关不再触发预设重建；创造工具行常驻 Deeper PTC 预设 |
 | profile 偏好 | profile 级，按设计保留 | 执行环境/shell、通知、工具兼容与偏好、紧凑目录、skill 可见性、功能开关（深睡眠/卡片） |
 
-- 结论：2.6.9 前确认的运行态跨会话泄漏只有深度创造模式与项目卡提示词，均已修复；其余运行态本来就有会话投影。项目卡是工作区文件，通用文件工具仍可直接读取 PROJECT-CARDS.md，插件只保证提示词、工具、命令与侧栏页不对非 Deep PTC 会话开放。未安装到活动 profile。
+- 结论：2.6.9 前确认的运行态跨会话泄漏只有深度创造模式与项目卡提示词，均已修复；其余运行态本来就有会话投影。项目卡是工作区文件，通用文件工具仍可直接读取 PROJECT-CARDS.md，插件只保证提示词、工具、命令与侧栏页不对非 Deeper PTC 会话开放。未安装到活动 profile。
 
-- Windows and Node 24: 468 tests (467 passed, 1 skipped) and npm run check passed. New regressions cover two Deep PTC conversations with independent switches, refusal for subagents and non-Deep-PTC conversations, creative tool-catalog filtering and the direct-call guard, project cards limited to Deep PTC in prompt/tool/command/panel, and projection-registration retry. Panel tests confirm the switch sends /deep-ptc-creative and no longer writes profile forms; subagent state hides the switch.
+- Windows and Node 24: 468 tests (467 passed, 1 skipped) and npm run check passed. New regressions cover two Deeper PTC conversations with independent switches, refusal for subagents and non-Deep-PTC conversations, creative tool-catalog filtering and the direct-call guard, project cards limited to Deeper PTC in prompt/tool/command/panel, and projection-registration retry. Panel tests confirm the switch sends /deeper-ptc-creative and no longer writes profile forms; subagent state hides the switch.
 - Virtual DSH (2.6.9 candidate, 2.6.9 preset row): conversation C clicked Deep creative mode and the switch became checked with on:true in the projection cache; new conversation D was on:false; C's deep_ptc_tools search for cordis returned 2 entries (cordis_inspect_list/query), D returned 0; C read project-card R1 from its system context, standard conversation E answered no and its UI had no project-card page. Toggling did not rebuild the preset or interrupt the conversation. Subagent hiding is covered by the panel unit test; no separate subagent was created in the virtual DSH.
 - Audit conclusion: before 2.6.9, the runtime state that crossed conversations was deep creative mode and the project-card prompt; both are fixed. The other runtime features already used session projections. Project cards are a workspace file and general file tools can still read PROJECT-CARDS.md; the plugin only keeps the prompt, tool, command and side-panel page away from non-Deep-PTC conversations. Not installed into the active profile.
 
@@ -320,15 +320,15 @@ All 520 tests passed on Windows with Node 24. The table compares copies of the p
 ## 2.6.6 · 2026-12-01
 
 - Windows、Node 24：455 项测试与 npm run check 通过。新增 9 项（其中两项在去掉对应修复后失败）：被占序号的下一题重新发出、晚到卡片的二次检查，以及关系树的范围与关系、读取规则（本工作区始终可读、子文件夹默认可读与排除、「父文件夹默认不访问子文件夹」）、访问记录校验与折叠、关联卡片只读且总量有上限、同一工作区两个会话各自的选择与 project_cards read、面板关系树的展开与保存、提问卡等待时的会话列表提示点。
-- 虚拟 DSH（2.6.6 候选，不带凭据）实测：注册 top、top/app、top/app/child、top/app/child/deep、top/lib 五个工作区；在 app 的深度 PTC 会话里，「访问权限」显示 top（父文件夹）、app（本工作区，勾选且不可取消）、child（子文件夹，默认勾选）、lib（同级文件夹），摘要为「本工作区 + 2 个」；勾选 lib 后变为 + 3 个，打开「父文件夹默认不访问子文件夹的特点卡片」后 child 取消、变为 + 1 个；刷新页面后选择保留；同一工作区新开的第二个会话仍是默认的 + 2 个；展开 child 后显示 deep（更深的子文件夹，默认勾选）；控制台无错误，聊天中不出现命令行。
+- 虚拟 DSH（2.6.6 候选，不带凭据）实测：注册 top、top/app、top/app/child、top/app/child/deep、top/lib 五个工作区；在 app 的Deeper PTC 会话里，「访问权限」显示 top（父文件夹）、app（本工作区，勾选且不可取消）、child（子文件夹，默认勾选）、lib（同级文件夹），摘要为「本工作区 + 2 个」；勾选 lib 后变为 + 3 个，打开「父文件夹默认不访问子文件夹的特点卡片」后 child 取消、变为 + 1 个；刷新页面后选择保留；同一工作区新开的第二个会话仍是默认的 + 2 个；展开 child 后显示 deep（更深的子文件夹，默认勾选）；控制台无错误，聊天中不出现命令行。
 - 弹窗兜底实测：用真实的 popup.ps1 显示一张内容无法绘制的卡片（进度条比例为非数字），完整渲染在第 159 行抛错后改显示简版提示，未回报 hide，进程正常退出。
-- 会话列表提示点按宿主源码核对（会话列表只按待处理交互的 kind 显示「等待回答」，宿主的提问与审批优先级为 0，深度 PTC 用 -1）；虚拟 DSH 不带凭据无法让模型发卡片，未做端到端实测。
+- 会话列表提示点按宿主源码核对（会话列表只按待处理交互的 kind 显示「等待回答」，宿主的提问与审批优先级为 0，Deeper PTC 用 -1）；虚拟 DSH 不带凭据无法让模型发卡片，未做端到端实测。
 - 未安装到活动 profile。
 
 - Windows and Node 24: 455 tests and npm run check passed. Nine regressions added (two of them fail without their fix): re-posting a next question whose number was taken, the second look for a late card, and the family's scope and relations, the reading rule (own workspace always, nested by default and excludable, the "parent doesn't read children" switch), access record validation and folding, read-only linked cards with a total bound, two conversations of one workspace with their own choice plus project_cards read, the panel tree's expansion and saving, and the session-list dot while a question card waits.
-- Virtual DSH (2.6.6 candidate, no credentials): with workspaces top, top/app, top/app/child, top/app/child/deep and top/lib registered, the Access tree of a Deep PTC conversation in app showed top (parent), app (this workspace, ticked and locked), child (child, ticked by default) and lib (sibling), summarised as "This workspace + 2". Ticking lib made it + 3; turning on "Parent folders don't read child folders' cards by default" unticked child, giving + 1; the choice survived a page reload; a second conversation in the same workspace still showed the default + 2; expanding child showed deep (deeper child, ticked by default). No console errors, and no command rows in the chat.
+- Virtual DSH (2.6.6 candidate, no credentials): with workspaces top, top/app, top/app/child, top/app/child/deep and top/lib registered, the Access tree of a Deeper PTC conversation in app showed top (parent), app (this workspace, ticked and locked), child (child, ticked by default) and lib (sibling), summarised as "This workspace + 2". Ticking lib made it + 3; turning on "Parent folders don't read child folders' cards by default" unticked child, giving + 1; the choice survived a page reload; a second conversation in the same workspace still showed the default + 2; expanding child showed deep (deeper child, ticked by default). No console errors, and no command rows in the chat.
 - Notice fallback, run for real: popup.ps1 was given a card it cannot draw (a non-numeric meter share); the full render threw at line 159, the minimal notice was shown instead, no hide was reported, and the process exited cleanly.
-- The session-list dot was checked against the host source (the list shows "waiting for an answer" from the pending interaction's kind; host questions and approvals rank 0, Deep PTC ranks -1). Without credentials the virtual DSH cannot make the model post a card, so it was not tested end to end.
+- The session-list dot was checked against the host source (the list shows "waiting for an answer" from the pending interaction's kind; host questions and approvals rank 0, Deeper PTC ranks -1). Without credentials the virtual DSH cannot make the model post a card, so it was not tested end to end.
 - Not installed into the active profile.
 
 ## 2.6.5 · 2026-12-01
@@ -404,11 +404,11 @@ All 520 tests passed on Windows with Node 24. The table compares copies of the p
 ## 2.5.8 · 2026-11-26
 
 - Windows、Node 24：421 项测试（420 通过、1 跳过）与 npm run check 通过。新增 1 项设置页布局回归：设置根容器 width:100% / min-width:0 / minmax(0,1fr)，skill 行允许收缩，介绍 white-space:normal + overflow-wrap:anywhere，右侧面板的 nowrap 仍只作用于侧栏。
-- 虚拟 DSH（2.5.8 候选）实测：打开设置 → 深度 PTC，在 1280×860 的界面里截图；设置页无横向滚动条，skill 介绍完整换行（如 deep-ptc-dsh-plugin-dev 的介绍分成三行），开关与筛选框都在容器内。启动时唯一警告是宿主自带 dsh-webhook 缺包，与本插件无关。
+- 虚拟 DSH（2.5.8 候选）实测：打开设置 → Deeper PTC，在 1280×860 的界面里截图；设置页无横向滚动条，skill 介绍完整换行（如 deeper-ptc-dsh-plugin-dev 的介绍分成三行），开关与筛选框都在容器内。启动时唯一警告是宿主自带 dsh-webhook 缺包，与本插件无关。
 - 未安装到活动 profile；2.5.8 只发布到 GitHub 与 npm。
 
 - Windows and Node 24: 421 tests (420 passed, 1 skipped) and npm run check passed. One new settings-layout regression: the settings root uses width:100% / min-width:0 / minmax(0,1fr), skill rows may shrink, descriptions use white-space:normal + overflow-wrap:anywhere, and the side panel's nowrap stays scoped to the side panel.
-- Virtual DSH (2.5.8 candidate): opened Settings → Deep PTC and screenshotted at 1280×860; there is no horizontal scrollbar, skill descriptions wrap fully (for example deep-ptc-dsh-plugin-dev takes three lines), and every switch and the filter stay inside the container. The only startup warning was the host's own missing dsh-webhook package, unrelated to this plugin.
+- Virtual DSH (2.5.8 candidate): opened Settings → Deeper PTC and screenshotted at 1280×860; there is no horizontal scrollbar, skill descriptions wrap fully (for example deeper-ptc-dsh-plugin-dev takes three lines), and every switch and the filter stay inside the container. The only startup warning was the host's own missing dsh-webhook package, unrelated to this plugin.
 - Not installed into the active profile; 2.5.8 was published to GitHub and npm only.
 
 ## 2.5.7 · 2026-11-26
@@ -427,12 +427,12 @@ All 520 tests passed on Windows with Node 24. The table compares copies of the p
 
 - Windows、Node 24：416 项测试（415 通过、1 跳过）与 npm run check 通过。新增 13 项：目录过滤与转义、隐藏项拒绝加载、目录替换与 /手势显式加载、store 校验与去重、设置页开关与保存、路由列表/保存/边界、工具 schema 形状、本地渲染器。
 - 本轮验证修掉三个真实问题：工具输出 schema 改用 PTC 支持的 required 数组；webServer 晚于插件挂载时等待服务出现再注册路由；skill store 每次读文件，设置页改动立即对运行中的会话生效。
-- 在虚拟 DSH（2.5.6 构建）实测：初始模型目录 24 个 skill；在设置页关闭 deep-ptc-dsh-operations 后，新会话目录变为 23、skill 工具加载报 hidden by the Deep PTC skill settings；恢复后回到 24 且加载成功。设置页逐项开关正常渲染。
+- 在虚拟 DSH（2.5.6 构建）实测：初始模型目录 24 个 skill；在设置页关闭 deeper-ptc-dsh-operations 后，新会话目录变为 23、skill 工具加载报 hidden by the Deeper PTC skill settings；恢复后回到 24 且加载成功。设置页逐项开关正常渲染。
 - 未安装到活动 profile；2.5.6 只发布到 GitHub 与 npm。
 
 - Windows and Node 24: 416 tests (415 passed, 1 skipped) and npm run check passed. Thirteen new tests: catalog filtering and escaping, refusing a hidden load, catalog replacement and explicit /gesture loading, store validation and de-duplication, the settings switch and save, the route list/save/edges, the tool schema shape, and the local renderer.
 - Three real defects were fixed while verifying: the tool output schema now uses the required array form PTC supports; the route waits for webServer instead of registering during apply; and the skill store reads the file each time so a settings change applies to a running conversation.
-- In a virtual DSH (2.5.6 build): the initial model catalog held 24 skills; turning off deep-ptc-dsh-operations in settings made a new session show 23 and the skill tool refuse the name with "hidden by the Deep PTC skill settings"; restoring it brought back 24 and the load succeeded. The per-skill switches rendered correctly.
+- In a virtual DSH (2.5.6 build): the initial model catalog held 24 skills; turning off deeper-ptc-dsh-operations in settings made a new session show 23 and the skill tool refuse the name with "hidden by the Deeper PTC skill settings"; restoring it brought back 24 and the load succeeded. The per-skill switches rendered correctly.
 - Not installed into the active profile; 2.5.6 was published to GitHub and npm only.
 
 ## 2.5.5 · 2026-11-26
@@ -456,12 +456,12 @@ All 520 tests passed on Windows with Node 24. The table compares copies of the p
 ## 2.5.3 · 2026-11-25
 
 - Windows、Node 24：391 项测试（390 通过、1 跳过）和 `npm run check` 通过。新增覆盖：深度睡眠状态机（开关、确认、调整、重开、续开）、批次卡片一次性投递、确认卡启动与拒绝、运行中新消息重开、开关关闭暂停/再开续跑、提示词分区；面板新增深度睡眠开关的渲染与命令调用。
-- 检查脚本新增两条防回归断言：预设里每个 Deep PTC 行都必须在 `lib/` 有同名模块、并在 `package.json` 的 exports 白名单里（缺一即整预设退回安全模式）。
+- 检查脚本新增两条防回归断言：预设里每个 Deeper PTC 行都必须在 `lib/` 有同名模块、并在 `package.json` 的 exports 白名单里（缺一即整预设退回安全模式）。
 - 在虚拟 DSH（DSH 0.2.2-rc.5，DSH 桌面端同版本宿主）用真实模型实测：插件按 2.5.3 加载，预设不再退安全模式（deep_sleep、task_brief、project_cards、ask_user 四个工具都在）；侧边栏「深度睡眠」开关连续开关四次，状态都正确；打开后模型把 4 个问题拆成 2 张卡（第 1/2、2/2 张），全部作答后模型一次性收到合并回答；确认卡渲染目标/版式/排序/说明来源/验收/交付六行摘要，点「满意，开始」后宿主创建 goal（界面出现「进行中的目标」），模型自行写完 目录.md、逐条自检、把验收标为 1/1 并结束运行，过程中没有再问过用户；深度睡眠开启期间任务卡不再逐条要求确认。
 - 未在真机验证：Windows 桌面弹窗；跨多轮的长时间续跑（本次任务在一轮内完成，续跑机制由宿主 goal-round-driver 提供并有单元测试覆盖）；运行中关掉再打开续跑（单元测试覆盖，界面只验证了开关本身）。
 
 - Windows and Node 24: 391 tests (390 passed, 1 skipped) and `npm run check` passed. New coverage: the deep sleep state machine (switch, confirm, revise, reopen, resume), one-shot delivery of a multi-card batch, the confirmation card starting or refusing the run, a message during the run reopening the brief, the switch pausing and resuming the run, and the prompt sections; the panel test renders the new switch and calls its command.
-- The checks gained two regressions: every Deep PTC preset row must have a matching module in `lib/` and an entry in the package's exports map (one missing either falls the whole preset back to safe mode).
+- The checks gained two regressions: every Deeper PTC preset row must have a matching module in `lib/` and an entry in the package's exports map (one missing either falls the whole preset back to safe mode).
 - In a virtual DSH (DSH 0.2.2-rc.5, the same host version as the desktop app) with a real model: the plugin loaded as 2.5.3 and the preset no longer fell back to safe mode (deep_sleep, task_brief, project_cards and ask_user were all present); the side-panel switch went on and off four times with the right state each time; turning it on made the model split four questions into two cards (Card 1/2 and 2/2), and the answers reached it once, together, after the last card; the confirmation card rendered the six summary rows (goal, format, order, description source, acceptance, deliverable), and pressing "satisfied, start" created the host goal (the UI showed the running objective); the model then wrote 目录.md, checked it line by line, marked acceptance 1/1 and ended the run without asking anything; while the mode was on the task brief was filed without item-by-item confirmation.
 - Not verified on a real device: the Windows desktop notice; a long run across many rounds (this task finished in one); pausing and resuming a live run from the switch (covered by unit tests).
 
@@ -530,7 +530,7 @@ All 520 tests passed on Windows with Node 24. The table compares copies of the p
 ## 2.2.0 · 2026-11-20
 
 - Windows、Node 24，296 项自动化测试通过。客户端构建一致性和 10 种环境组合通过检查。
-- 真实 DSH 0.2.2-rc.1 分别以普通深度 PTC 和深度创造模式加载。六篇新增 Skill 的正文和示例可读取，创造工具按开关挂载。
+- 真实 DSH 0.2.2-rc.1 分别以普通Deeper PTC 和深度创造模式加载。六篇新增 Skill 的正文和示例可读取，创造工具按开关挂载。
 - 两个独立 Web 预览并行运行，一个测试插件使所在进程以退出码 37 终止后，另一实例仍返回 HTTP 200。Chrome 加载了打包插件的客户端。
 - 科学图表生成器的 SVG、CSV 和结果卡片使用同一组数据；办公生成器的 Excel 与 Word 汇总值一致。前端示例在 Chrome 验证了延迟响应、错误恢复和窄屏布局。此次验证未测真实模型的汇报频率。
 
@@ -580,8 +580,8 @@ Windows、Node 24 与 DSH 0.2.2-rc.1，263 项自动化测试通过。隔离宿�
 
 ## 历史记录 / Earlier releases
 
-> 1.9.5 启动与特效性能：210 项自动化测试及结构检查通过。新增覆盖：宿主服务永不就绪时 apply() 立即返回；预设仍在后台发布；深度 PTC 的 resolve 会等到首次发布完成，其他预设不等待；两个深度 PTC 会话之间切换时特效属性不被摘除；特效样式不包含宿主配色变量、字体、全站控件规则或通配元素规则。在本地 DSH 0.2.2-rc.1 测试 profile 中：启动正常，预设注册；开启特效时宿主变量（背景、文字、字体）与关闭时一致；4 个深度 PTC 会话之间切换，特效属性翻转 0 次。浏览器窗格处于隐藏状态，页面不渲染，因此未测量切换耗时。
-> Version 1.9.5 startup and effects performance: 210 tests and structural checks pass. New coverage: apply() returns at once when host services never become ready; the preset still publishes in the background; a Deep PTC resolve waits for the first publication while other presets do not; switching between two Deep PTC conversations never removes the effects attribute; the effects stylesheet contains no host colour tokens, fonts, page-wide control rules or universal rules. In a local DSH 0.2.2-rc.1 test profile, boot succeeded and the preset registered; host background, label and font variables were identical with effects on and off; moving among four Deep PTC conversations flipped the effects attribute 0 times. The browser pane was hidden, so the page did not render and switch timing was not measured.
+> 1.9.5 启动与特效性能：210 项自动化测试及结构检查通过。新增覆盖：宿主服务永不就绪时 apply() 立即返回；预设仍在后台发布；Deeper PTC 的 resolve 会等到首次发布完成，其他预设不等待；两个Deeper PTC 会话之间切换时特效属性不被摘除；特效样式不包含宿主配色变量、字体、全站控件规则或通配元素规则。在本地 DSH 0.2.2-rc.1 测试 profile 中：启动正常，预设注册；开启特效时宿主变量（背景、文字、字体）与关闭时一致；4 个Deeper PTC 会话之间切换，特效属性翻转 0 次。浏览器窗格处于隐藏状态，页面不渲染，因此未测量切换耗时。
+> Version 1.9.5 startup and effects performance: 210 tests and structural checks pass. New coverage: apply() returns at once when host services never become ready; the preset still publishes in the background; a Deeper PTC resolve waits for the first publication while other presets do not; switching between two Deeper PTC conversations never removes the effects attribute; the effects stylesheet contains no host colour tokens, fonts, page-wide control rules or universal rules. In a local DSH 0.2.2-rc.1 test profile, boot succeeded and the preset registered; host background, label and font variables were identical with effects on and off; moving among four Deeper PTC conversations flipped the effects attribute 0 times. The browser pane was hidden, so the page did not render and switch timing was not measured.
 
 > 1.9.4 胶囊位置与面板宽度：205 项自动化测试及结构检查通过。新增覆盖：默认位置、dsh-claude-style 下胶囊移入工具栏且两处胶囊控制同一面板、隐藏后右侧栏引导出现并可打开面板、位置偏好持久化、左边缘拖动/方向键/双击调整宽度及上下限、右下角挂件留白。在本地 DSH 0.2.2-rc.1 测试 profile 中实测：拖动后面板由 280px 变为 482px，对话区边距同步，宽度被记住；用 claude-style 的页面标记模拟时，胶囊与模型选择器、发送按钮同处一行；窄屏浮动面板保留拖动边缘；客户端无本插件报错。未与 dsh-claude-style、dsh-whale-widget 实际同装运行；10 个界面插件为发布包静态核对，见 [协作说明](COMPATIBILITY.md)。
 > Version 1.9.4 capsule position and panel width: 205 tests and structural checks pass, covering default placement, the toolbar capsule beside dsh-claude-style controlling the same panel, the sidebar guide entry when hidden, remembered placement, edge drag/keys/double-click resizing with bounds, and the corner-widget inset. In a local DSH 0.2.2-rc.1 test profile, dragging widened the panel from 280px to 482px with the conversation margin following and the width remembered; with dsh-claude-style's page marker simulated, the capsule shared the toolbar row with the model selector and send button; the floating panel kept its resize edge; no client errors from this plugin. dsh-claude-style and dsh-whale-widget were not installed alongside; the ten UI plugins were reviewed statically from their published packages.
@@ -590,13 +590,13 @@ Windows、Node 24 与 DSH 0.2.2-rc.1，263 项自动化测试通过。隔离宿�
 > Version 1.9.3 UI changes: 201 tests and structural checks pass. Output-opening coverage includes folded entries, owning sessions, path encodings, the older viewer API and failure recovery. The actual DSH Desktop 0.2.2-rc.2 file-address parser correctly decodes four path cases generated by the current panel opener. Subagent rows retain indicators and accessible state labels, with only the name and right-aligned duration visible. No full-window visual review was performed.
 
 > 2026-11-12 插件协作验证：已发布包的实际注册代码在隔离服务上下文中注册 DrawAI 0.4.6 的 19 个工具、归藏设计 0.1.4 的 2 个工具和 Agentero host 0.1.8 的 5 个工具。使用桌面宿主 0.2.2-rc.2 的实际参数校验器及 TypeScript / Python SDK 渲染器，26 个工具的发现和选用路径通过。7 条技能全文读取通过；DrawAI 临时文件的读→改→回读、SVG 导出及旧 revision 拒写通过。修复前连续三次旧 revision 拒写会误隔离改图工具；通用分类修复后文件保持不变、工具仍可用，最新 revision 写入通过。新增两项回归测试，全部 199 项通过。context 为源码接口核对。完整来源、版本和未验证项目见 [协作说明](COMPATIBILITY.md)。未做浏览器/模型/外部 CLI/视频端到端验证。
-> Plugin workflow verification: 26 actual published tool definitions passed isolated registration, host 0.2.2-rc.2 schema validation, Deep PTC selection and both host SDK renderers. Seven skill contents, DrawAI read/edit/readback and SVG export passed. Three stale-revision rejections reproduced incorrect quarantine before the generic conflict-classification fix; afterwards safe rejection and a fresh-revision write passed. All 199 tests pass, including two new regressions. Context received source review. See the linked report for versions and limits; no browser, model, external CLI or video end-to-end test was performed.
+> Plugin workflow verification: 26 actual published tool definitions passed isolated registration, host 0.2.2-rc.2 schema validation, Deeper PTC selection and both host SDK renderers. Seven skill contents, DrawAI read/edit/readback and SVG export passed. Three stale-revision rejections reproduced incorrect quarantine before the generic conflict-classification fix; afterwards safe rejection and a fresh-revision write passed. All 199 tests pass, including two new regressions. Context received source review. See the linked report for versions and limits; no browser, model, external CLI or video end-to-end test was performed.
 
-> 2026-11-12 的本地修订通过 197 项自动化测试。新增覆盖独立侧边面板的收起、缩放和原生侧栏全屏避让，空白会话选择 Deep PTC 后的工具门禁与 Skill 投影，以及通用 SSH / DSH Go 资料复制。本机 DSH Desktop 0.2.2-rc.2 的实际选择方法允许空白会话切换，并拒绝首轮已开始后的切换。新布局尚未做整窗目视验证，也未连接真实 SSH 主机或手机。
+> 2026-11-12 的本地修订通过 197 项自动化测试。新增覆盖独立侧边面板的收起、缩放和原生侧栏全屏避让，空白会话选择 Deeper PTC 后的工具门禁与 Skill 投影，以及通用 SSH / DSH Go 资料复制。本机 DSH Desktop 0.2.2-rc.2 的实际选择方法允许空白会话切换，并拒绝首轮已开始后的切换。新布局尚未做整窗目视验证，也未连接真实 SSH 主机或手机。
 > The local revision on 2026-11-12 passes 197 tests, including side-panel collapse, resizing and fullscreen avoidance, command gates and skill state after blank-session selection, and SSH / DSH Go information copying. The installed DSH Desktop 0.2.2-rc.2 selection method accepts blank-session changes and refuses them once a turn has started. The new layout has no full-window visual check, and no real SSH host or phone was connected.
 
-> 1.9.0 在 Windows 和 Node 24 上通过 191 项自动化测试，新增输出文件与 SSH 记录、应用商店 PowerShell 识别、安全模式判定、右侧栏页签和设置页。另在隔离的测试 profile 中启动 DSH 0.2.2-rc.1 Web 界面实测：设置左导航只有一个「Agent 预设」并新增「深度 PTC」页；模式选择器显示本地化名称与当前环境；右侧栏引导页列出「深度 PTC」，页签内容完整；胶囊位于输入区停靠位，点击可展开已收起的右侧栏；右侧栏全屏时胶囊被遮住，不再悬浮；客户端无本插件报错。未在测试中发送消息，因此输出文件与 SSH 记录的实际写入只由自动化测试覆盖。下方保留 1.7.3 的桌面实测记录。
-> Version 1.9.0 passes 191 automated tests on Windows and Node 24, adding output-file and SSH activity, Microsoft Store PowerShell discovery, safe-mode diagnosis, the right sidebar tab and the settings page. A DSH 0.2.2-rc.1 Web UI run in an isolated test profile confirmed one Agent presets entry plus the new Deep PTC page in settings, the localized preset label with its environment, the Deep PTC tab on the right sidebar guide with complete content, the capsule in the composer dock opening a collapsed sidebar, the capsule covered rather than floating over a fullscreen sidebar, and no client errors from this plugin. No message was sent, so recorded outputs and SSH activity are covered by automated tests only. The desktop audits below document 1.7.3.
+> 1.9.0 在 Windows 和 Node 24 上通过 191 项自动化测试，新增输出文件与 SSH 记录、应用商店 PowerShell 识别、安全模式判定、右侧栏页签和设置页。另在隔离的测试 profile 中启动 DSH 0.2.2-rc.1 Web 界面实测：设置左导航只有一个「Agent 预设」并新增「Deeper PTC」页；模式选择器显示本地化名称与当前环境；右侧栏引导页列出「Deeper PTC」，页签内容完整；胶囊位于输入区停靠位，点击可展开已收起的右侧栏；右侧栏全屏时胶囊被遮住，不再悬浮；客户端无本插件报错。未在测试中发送消息，因此输出文件与 SSH 记录的实际写入只由自动化测试覆盖。下方保留 1.7.3 的桌面实测记录。
+> Version 1.9.0 passes 191 automated tests on Windows and Node 24, adding output-file and SSH activity, Microsoft Store PowerShell discovery, safe-mode diagnosis, the right sidebar tab and the settings page. A DSH 0.2.2-rc.1 Web UI run in an isolated test profile confirmed one Agent presets entry plus the new Deeper PTC page in settings, the localized preset label with its environment, the Deeper PTC tab on the right sidebar guide with complete content, the capsule in the composer dock opening a collapsed sidebar, the capsule covered rather than floating over a fullscreen sidebar, and no client errors from this plugin. No message was sent, so recorded outputs and SSH activity are covered by automated tests only. The desktop audits below document 1.7.3.
 
 日期 / Date: 2026-11-05。测试宿主：Windows 桌面 DSH 0.2.2-rc.1 + WSL Ubuntu、Node 24。此版本是测试样本，运行时不据此固定工具清单。
 
