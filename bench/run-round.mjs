@@ -71,7 +71,7 @@ export async function runRound(options) {
       const prepared = spawnSync(process.execPath, [PREPARE, task.id, workspace], { encoding: 'utf8' });
       if (prepared.status !== 0) throw new Error(`prepare ${task.id} failed: ${prepared.stderr || prepared.stdout}`);
       const started = new Date();
-      const result = await chat(client, { message: task.message, preset: 'deep-ptc', cwd: workspace, waitSeconds });
+      const result = await chat(client, { message: task.message, preset: 'deeper-ptc', cwd: workspace, waitSeconds });
       let cancelled = false;
       if (result.outcome === 'timeout') {
         try { await cancel(client, result.session); cancelled = true; } catch { /* the turn already ended */ }

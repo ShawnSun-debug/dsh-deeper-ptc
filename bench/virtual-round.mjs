@@ -29,8 +29,8 @@ const sleep = ms => new Promise(done => setTimeout(done, ms));
 export function applySwitches(text, switches) {
   const tree = yaml.load(text);
   if (!Array.isArray(tree)) throw new Error('the profile config is not a list');
-  const row = tree.find(entry => entry?.id === 'deep-ptc-settings');
-  if (!row) throw new Error('the profile config has no deep-ptc-settings row');
+  const row = tree.find(entry => entry?.id === 'deeper-ptc-settings');
+  if (!row) throw new Error('the profile config has no deeper-ptc-settings row');
   row.config = { ...(row.config ?? {}), ...switches };
   return yaml.dump(tree, { lineWidth: -1 });
 }
@@ -98,7 +98,7 @@ async function main() {
     say(`home: ${root}`);
     const configPath = join(root, '.dsh', 'profiles', PROFILE, 'cordis.patch.yml');
     writeFileSync(configPath, applySwitches(readFileSync(configPath, 'utf8'), switches));
-    const row = yaml.load(readFileSync(configPath, 'utf8')).find(entry => entry?.id === 'deep-ptc-settings');
+    const row = yaml.load(readFileSync(configPath, 'utf8')).find(entry => entry?.id === 'deeper-ptc-settings');
     say(`switches: ${JSON.stringify(row?.config)}`);
     // The switch only reaches a session through the host's boot config, so restart before any chat.
     const firstChild = status.childPid;
