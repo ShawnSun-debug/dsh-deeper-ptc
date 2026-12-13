@@ -1,10 +1,10 @@
-// The terminal side's runtime: read the shared Deep PTC projections for the active session, call the
+// The terminal side's runtime: read the shared Deeper PTC projections for the active session, call the
 // shared host commands, and report card delivery exactly as the web view does.
 //
 // Everything here runs in the TUI host process; the TUI plugin is the terminal face of the same
 // kernel the normal package installs. Nothing is written to the session log from here.
 
-import { presenceBridge } from 'dsh-deep-ptc-mode/presence';
+import { presenceBridge } from 'dsh-deeper-ptc/presence';
 import { composeView, KEYS, SECTION_LABEL } from './views.js';
 
 const REFRESH_MS = 40;
@@ -116,14 +116,14 @@ export function createRuntime(ctx, options = {}) {
     setUiContext(context) { uiCtx = context; },
     async action(command, payload) {
       const agent = (() => { try { return ctx.get('agents', false)?.get?.(active); } catch { return undefined; } })();
-      if (agent === undefined) { toast('Deep PTC：当前会话不可用'); return undefined; }
+      if (agent === undefined) { toast('Deeper PTC：当前会话不可用'); return undefined; }
       const commands = (() => { try { return ctx.get('commands', false); } catch { return undefined; } })();
-      if (typeof commands?.execute !== 'function') { toast('Deep PTC：命令服务不可用'); return undefined; }
+      if (typeof commands?.execute !== 'function') { toast('Deeper PTC：命令服务不可用'); return undefined; }
       try {
         const execution = await commands.execute(agent, '/' + command + ' ' + JSON.stringify(payload), [], new AbortController().signal);
         return execution?.result;
       } catch (error) {
-        toast('Deep PTC：' + (error?.message ?? String(error)));
+        toast('Deeper PTC：' + (error?.message ?? String(error)));
         return undefined;
       } finally { schedule(); }
     },

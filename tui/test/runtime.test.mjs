@@ -34,7 +34,7 @@ test('the runtime reports receipts and toasts without host services', () => {
   try {
     assert.equal(runtime.receipt('card:q1:1'), false);
     assert.equal(runtime.toast('hello'), false);
-    assert.equal(runtime.openScene('deep-ptc-change'), false);
+    assert.equal(runtime.openScene('deeper-ptc-change'), false);
     runtime.setActive('s');
     runtime.refresh();
     assert.equal(runtime.view.sessionId, 's');
