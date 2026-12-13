@@ -7,6 +7,11 @@
 const TOOL_CALL = /^\[tool call\] (\S+)/u;
 const SDK_CALL = /^\[sdk call\] (\S+)/u;
 const TOOL_ERROR = /^\[tool result error\]/u;
+// The one card tool posts both kinds; only a question kind means the run asked the user anything.
+const CARD_QUESTION = /^\[(?:tool|sdk) call\] ui_card\b/u;
+// Transcripts recorded before the merge name the question tool these cards replaced; they keep their
+// `asked` flag, so the committed baseline round still summarises to what it did.
+const ASKED_WITHOUT_CARDS = new Set(['ask_user']);
 const WRITE_TOOLS = new Set(['write', 'edit', 'apply_patch']);
 const READ_TOOLS = new Set(['read', 'glob', 'grep', 'pwsh']);
 
@@ -28,7 +33,8 @@ export function featuresOf(turn = []) {
     wrote: firstWrite >= 0,
     // Verification is what happened after the first write, not merely that a read happened.
     verified: firstWrite >= 0 ? calls.slice(firstWrite + 1).some(name => READ_TOOLS.has(name)) : calls.some(name => READ_TOOLS.has(name)),
-    asked: entries.some(name => name === 'ask_user') || calls.includes('ask_user'),
+    asked: entries.some(name => ASKED_WITHOUT_CARDS.has(name)) || calls.some(name => ASKED_WITHOUT_CARDS.has(name))
+      || lines.some(line => CARD_QUESTION.test(line) && /"kind"\s*:\s*"question"/u.test(line)),
     taskCard: entries.some(name => name === 'task') || calls.includes('task'),
     // Reachability shows up either as an explicit job poll or as a command started in the background.
     background: lines.some(line => /run_in_background"?\s*:\s*true/u.test(line)) || calls.some(name => name === 'job_output' || name === 'job_list'),

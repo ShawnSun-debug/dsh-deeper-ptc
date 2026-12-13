@@ -1,5 +1,6 @@
-// Card smokes against a running virtual DSH: the two posted card kinds, or all four features that write
-// plugin records (ui_card, ask_user, the task card, the project cards).
+// Card smokes against a running virtual DSH: a display card and a question card (the two kinds of the one
+// card tool), or all four features that write plugin records (ui_card, its question kind, the task card,
+// the project cards).
 //
 //   node bench/card-smoke.mjs --url <virtual DSH url> [--kinds basic|all] [--out <file.json>] [--wait 240]
 //
@@ -14,7 +15,7 @@ import { chat, connect, transcript } from '../lib/creative/virtual-client.mjs';
 export const CARD_MESSAGE = [
   '只做两件事，做完就停，不要做别的：',
   '1) 用 ui_card 发一张展示卡（id 用 smoke-display），内容随意，比如一个 title 块；',
-  '2) 用 ask_user 问一个问题（id 用 smoke-question），带两个选项：value=ok、label=OK，和 value=cancel、label=取消。',
+  '2) 用 ui_card（kind: "question"）问一个问题（id 用 smoke-question），带两个选项：value=ok、label=OK，和 value=cancel、label=取消。',
   '两次调用都要真的执行，不要用文字代替。',
 ].join('\n');
 
@@ -26,21 +27,23 @@ export const ALL_KINDS_MESSAGE = [
   '四步都要真的执行，不要用文字代替，也不要跳过任何一步。最后一步会等你确认，那是预期的。',
 ].join('\n');
 
-const KIND_OF_TOOL = { ui_card: 'conversationCards', ask_user: 'questionCards', task: 'taskSystem', project_cards: 'projectCards' };
-// ask_user is checked by the basic smoke: a question card holds the turn, so it cannot share one with
-// the task card (which also waits). The all-kinds message therefore posts the three that can precede it.
+const KIND_OF_TOOL = { ui_card: 'conversationCards', 'ui_card:question': 'questionCards', task: 'taskSystem', project_cards: 'projectCards' };
+// A question card is checked by the basic smoke: it holds the turn, so it cannot share one with the task
+// card (which also waits). The all-kinds message therefore posts the three that can precede it.
 const ALL_KINDS = ['ui_card', 'project_cards', 'task'];
+const QUESTION_CALL = /^\[sdk call\] ui_card\b.*"kind"\s*:\s*"question"/u;
 
 /** Post the requested card kinds in one conversation and report whether any was refused. */
 export async function cardSmoke({ url, kinds = 'basic', message, waitSeconds = 240 }) {
   const chosen = message ?? (kinds === 'all' ? ALL_KINDS_MESSAGE : CARD_MESSAGE);
-  const wanted = kinds === 'all' ? ALL_KINDS : ['ui_card', 'ask_user'];
+  const wanted = kinds === 'all' ? ALL_KINDS : ['ui_card', 'ui_card:question'];
   const client = await connect(url);
-  const result = await chat(client, { message: chosen, preset: 'deep-ptc', waitSeconds });
+  const result = await chat(client, { message: chosen, preset: 'deeper-ptc', waitSeconds });
   const page = await transcript(client, result.session, 400);
   const lines = page.lines;
-  const calls = name => lines.filter(line => line.includes(`[sdk call] ${name}`)).length;
-  const succeeded = name => lines.filter(line => line.startsWith(`[sdk call] ${name}`) && !line.includes('→ error')).length;
+  const linesFor = name => name === 'ui_card:question' ? lines.filter(line => QUESTION_CALL.test(line)) : lines.filter(line => line.startsWith(`[sdk call] ${name}`));
+  const calls = name => linesFor(name).length;
+  const succeeded = name => linesFor(name).filter(line => !line.includes('→ error')).length;
   const kindsReport = Object.fromEntries(wanted.map(name => [name, { calls: calls(name), ok: succeeded(name), feature: KIND_OF_TOOL[name] ?? null }]));
   const notReady = lines.filter(line => /not ready/iu.test(line));
   return {
