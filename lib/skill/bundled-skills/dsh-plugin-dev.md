@@ -38,7 +38,7 @@ Facts and pitfalls for writing or changing a DSH plugin (server modules and the 
 
 ## Testing a development build
 
-Work on a development checkout separate from any directory the active profile watches. Pack the built candidate and use the isolated DSH preview described by the Deep PTC plugin lab. Check its startup log, inspect the target service or slot, and exercise the changed action. Restart the preview with a new build for server changes. A web preview covers the web client; desktop-only bridges require separate desktop verification.
+Work on a development checkout separate from any directory the active profile watches. Pack the built candidate and use the isolated DSH preview described by the Deeper PTC plugin lab. Check its startup log, inspect the target service or slot, and exercise the changed action. Restart the preview with a new build for server changes. A web preview covers the web client; desktop-only bridges require separate desktop verification.
 
 ## Before you ship
 - Unit-test folds, prompt texts and schemas; render client components with react-test-renderer; then verify the changed behavior once in the real app. Clean up test files and records you created in the user's workspaces.

@@ -56,7 +56,7 @@ function setup({ skills = [], hidden = [], owner = true, snapshot, session, read
       async snapshot() { return snapshot === undefined ? { skills, complete: true } : snapshot(); },
     },
     workingDirectory: { ensure: async () => '/work' },
-    get(name) { return name === 'agentPresets' ? { presetForSession: () => 'deep-ptc' } : undefined; },
+    get(name) { return name === 'agentPresets' ? { presetForSession: () => 'deeper-ptc' } : undefined; },
   };
   installSkillManager(ctx, helpers(), { store });
   const log = session ?? sessionLog();
@@ -124,7 +124,7 @@ test('the skill tool loads a visible skill and refuses a hidden or user-only one
   const loaded = await tool.execute({ name: 'dsh-doc' }, { agent: host.agent, signal: undefined });
   assert.equal(loaded.name, 'dsh-doc');
   assert.equal(loaded.content, '# doc');
-  await assert.rejects(tool.execute({ name: 'secret-notes' }, { agent: host.agent }), /hidden by the Deep PTC skill settings/u);
+  await assert.rejects(tool.execute({ name: 'secret-notes' }, { agent: host.agent }), /hidden by the Deeper PTC skill settings/u);
   await assert.rejects(tool.execute({ name: 'user-only' }, { agent: host.agent }), /not available for model invocation/u);
   await assert.rejects(tool.execute({ name: 'missing' }, { agent: host.agent }), /unknown or no longer available/u);
   await assert.rejects(tool.execute({ name: 'Bad Name' }, { agent: host.agent }), /invalid skill name/u);
@@ -231,10 +231,10 @@ test('a partial discovery keeps the last complete list for the settings page', a
 test('the store keeps hidden names and a validated known list', () => {
   const directory = temporary();
   const store = createSkillStore({ directory });
-  store.setHidden('deep-ptc-cards', true);
+  store.setHidden('deeper-ptc-cards', true);
   store.setHidden('dsh-doc', true);
   store.setHidden('dsh-doc', false);
-  assert.deepEqual(store.hidden(), ['deep-ptc-cards']);
+  assert.deepEqual(store.hidden(), ['deeper-ptc-cards']);
   store.remember([
     { name: 'a-skill', description: 'A', source: 'user-dsh', provider: 'p', modelInvocable: true },
     { name: 'a-skill', description: 'duplicate' },
@@ -243,7 +243,7 @@ test('the store keeps hidden names and a validated known list', () => {
   ]);
   assert.deepEqual(store.known().map(row => row.name), ['a-skill', 'b-skill']);
   const again = createSkillStore({ directory });
-  assert.deepEqual(again.hidden(), ['deep-ptc-cards']);
+  assert.deepEqual(again.hidden(), ['deeper-ptc-cards']);
   assert.equal(again.known().length, 2);
   assert.equal(again.known()[1].modelInvocable, false);
 });
@@ -255,7 +255,7 @@ test('stored values never carry junk', () => {
   assert.equal(value.known[0].modelInvocable, false);
 });
 test('the local renderer matches the host frame and the name grammar', () => {
-  assert.equal(isSkillName('deep-ptc-cards'), true);
+  assert.equal(isSkillName('deeper-ptc-cards'), true);
   assert.equal(isSkillName('Bad Name'), false);
   assert.equal(isSkillName('has_underscore'), false);
   assert.equal(isModelInvocable({ invocation: { modelInvocable: true } }), true);

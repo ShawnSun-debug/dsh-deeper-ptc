@@ -19,12 +19,12 @@ function fixture() {
   };
   ctx.inject = (deps, callback) => callback(ctx);
   plugin.apply(ctx);
-  const skill = slots.get('deep-ptc-skills');
+  const skill = slots.get('deeper-ptc-skills');
   assert.ok(skill, 'skill card slot registered');
   return { skill, slots, calls };
 }
 
-const viewOf = state => key => key === 'agentPreset' ? 'deep-ptc' : key === 'deepPtcSkills' ? state : undefined;
+const viewOf = state => key => key === 'agentPreset' ? 'deeper-ptc' : key === 'deepPtcSkills' ? state : undefined;
 
 // The card asks only while a compaction waits for the answer.
 const cardState = (open = true) => ({ v: 1, turn: 2, phase: 'idle', decision: open ? { id: 'c1', open: true } : null, skills: [
@@ -38,12 +38,12 @@ async function render(f, props) {
   return view;
 }
 
-const payload = call => JSON.parse(call[1].slice('/deep-ptc-skill-state '.length));
+const payload = call => JSON.parse(call[1].slice('/deeper-ptc-skill-state '.length));
 
 test('the skill card sits in the input dock and shows only while a compaction asks', async () => {
   const f = fixture();
   assert.equal(f.skill.slot.name, 'conversation.input.dock');
-  assert.equal(f.slots.has('deep-ptc-skill-tail'), false, 'no card at the end of each turn');
+  assert.equal(f.slots.has('deeper-ptc-skill-tail'), false, 'no card at the end of each turn');
   const injected = f.skill.slot.inject('session-A');
   const asking = await render(f, { ...injected, useProjection: viewOf(cardState()) });
   assert.match(JSON.stringify(asking.toJSON()), /Create Office files\./u);
@@ -71,7 +71,7 @@ test('skill card renders descriptions, a closing summary, switches and the confi
   await act(async () => { switches[0].props.onClick(); });
   const call = f.calls.at(-1);
   assert.equal(call[0], 'session-A');
-  assert.match(call[1], /^\/deep-ptc-skill-state /u);
+  assert.match(call[1], /^\/deeper-ptc-skill-state /u);
   assert.deepEqual(payload(call), { action: 'set', name: 'office', enabled: false });
   assert.equal(call[2].length, 0);
   const confirm = view.root.findAllByType('button').find(node => node.props.children === 'skillConfirm');
@@ -111,7 +111,7 @@ test('the card can appear after the projection becomes available without changin
   const f = fixture();
   const injected = f.skill.slot.inject('session-D');
   let state;
-  const projection = key => key === 'agentPreset' ? 'deep-ptc' : key === 'deepPtcSkills' ? state : undefined;
+  const projection = key => key === 'agentPreset' ? 'deeper-ptc' : key === 'deepPtcSkills' ? state : undefined;
   const props = { ...injected, useProjection: projection };
   const view = await render(f, props);
   assert.equal(view.toJSON(), null);
@@ -142,7 +142,7 @@ test('the card is empty without skills, and a broken projection is not hidden as
   assert.equal(view.toJSON(), null);
   await act(async () => view.unmount());
   const throwing = key => {
-    if (key === 'agentPreset') return 'deep-ptc';
+    if (key === 'agentPreset') return 'deeper-ptc';
     if (key === 'deepPtcSkills') throw new Error('unavailable');
     return undefined;
   };
@@ -151,7 +151,7 @@ test('the card is empty without skills, and a broken projection is not hidden as
 
 test('the session bridge renders nothing visible and reads only the preset for other modes', async () => {
   const f = fixture();
-  const bridge = f.slots.get('deep-ptc-session');
+  const bridge = f.slots.get('deeper-ptc-session');
   assert.equal(bridge.slot.name, 'conversation.session.header.actions');
   let sessionsRead = false;
   let view;
@@ -167,7 +167,7 @@ test('the session bridge renders nothing visible and reads only the preset for o
 
 test('a failing bridge leaves the conversation header intact', async () => {
   const f = fixture();
-  const bridge = f.slots.get('deep-ptc-session');
+  const bridge = f.slots.get('deeper-ptc-session');
   const warn = console.warn;
   const error = console.error;
   console.warn = () => {};
@@ -175,7 +175,7 @@ test('a failing bridge leaves the conversation header intact', async () => {
   try {
     let view;
     await act(async () => { view = Renderer.create(React.createElement(bridge.render, { sessionId: 'deep',
-      useProjection: () => 'deep-ptc', useSessionStatus: () => { throw new Error('status unavailable'); } })); });
+      useProjection: () => 'deeper-ptc', useSessionStatus: () => { throw new Error('status unavailable'); } })); });
     assert.equal(view.toJSON(), null);
     await act(async () => view.unmount());
   } finally {
@@ -186,25 +186,25 @@ test('a failing bridge leaves the conversation header intact', async () => {
 
 test('a skill switch leaves no command row in the conversation, but a failed switch is still shown', async () => {
   const f = fixture();
-  const row = f.slots.get('deep-ptc-skill-state');
+  const row = f.slots.get('deeper-ptc-skill-state');
   assert.equal(row.slot.name, 'conversation.chat.commandview');
   let view;
   await act(async () => { view = Renderer.create(React.createElement(row.render, {
-    node: { name: 'deep-ptc-skill-state', outcome: { kind: 'success', text: 'Skill card updated' } } })); });
+    node: { name: 'deeper-ptc-skill-state', outcome: { kind: 'success', text: 'Skill card updated' } } })); });
   const hidden = view.toJSON();
   assert.equal(hidden.props.hidden, true);
-  assert.equal(hidden.props['data-dpt-hidden-command'], 'deep-ptc-skill-state');
+  assert.equal(hidden.props['data-dpt-hidden-command'], 'deeper-ptc-skill-state');
   assert.doesNotMatch(JSON.stringify(hidden), /Skill card updated/u);
-  await act(async () => view.update(React.createElement(row.render, { node: { name: 'deep-ptc-skill-state', outcome: null } })));
+  await act(async () => view.update(React.createElement(row.render, { node: { name: 'deeper-ptc-skill-state', outcome: null } })));
   assert.equal(view.toJSON().props.hidden, true, 'a running switch is not shown either');
   await act(async () => view.update(React.createElement(row.render, {
-    node: { name: 'deep-ptc-skill-state', outcome: { kind: 'error', text: 'No conversation is active' } } })));
+    node: { name: 'deeper-ptc-skill-state', outcome: { kind: 'error', text: 'No conversation is active' } } })));
   assert.match(JSON.stringify(view.toJSON()), /No conversation is active/u);
   await act(async () => view.unmount());
-  assert.equal(f.slots.has('deep-ptc-reset-tools'), false, 'the explicit reset keeps its host row');
+  assert.equal(f.slots.has('deeper-ptc-reset-tools'), false, 'the explicit reset keeps its host row');
 });
 
-test('Deep PTC skills show their summary in the display language; other skills keep the catalog text', async () => {
+test('Deeper PTC skills show their summary in the display language; other skills keep the catalog text', async () => {
   let plugin;
   let dictionaries;
   const slots = new Map();
@@ -216,9 +216,9 @@ test('Deep PTC skills show their summary in the display language; other skills k
     slots: { inject: (name, callback) => callback(), register: (slot, render) => { slots.set(slot.id ?? slot.key, { slot, render }); } } };
   ctx.inject = (deps, callback) => callback(ctx);
   plugin.apply(ctx);
-  const skill = slots.get('deep-ptc-skills');
+  const skill = slots.get('deeper-ptc-skills');
   const state = { v: 1, turn: 2, phase: 'idle', decision: { id: 'c1', open: true }, skills: [
-    { name: 'deep-ptc-windows-wsl', description: 'Work across Windows and WSL: path mapping…', enabled: true, loadedTurn: 2 },
+    { name: 'deeper-ptc-windows-wsl', description: 'Work across Windows and WSL: path mapping…', enabled: true, loadedTurn: 2 },
     { name: 'office', description: 'Create Office files.', enabled: true, loadedTurn: 2 }] };
   for (const [language, expected] of [['zh', /Windows 与 WSL 双环境/u], ['en', /Windows and WSL: path mapping and non-ASCII paths/u]]) {
     const t = key => dictionaries[language][key] ?? key;

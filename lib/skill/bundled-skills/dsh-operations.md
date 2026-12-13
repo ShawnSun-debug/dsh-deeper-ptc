@@ -1,14 +1,14 @@
-# Navigating Deep PTC and DSH
+# Navigating Deeper PTC and DSH
 
 When the user asks how to use DeepSeek Harness, first tell apart what they want to operate: the current conversation, the user interface, or a plugin. The tools in a conversation are what the current SDK declares; interface locations and supported settings follow the installed host version.
 
 - Features or the interface: first look for `dsh-doc` in the skill catalog and read the relevant section when it is available. Without the documentation, check only the command help or the installed version's declarations this operation involves. Say which version a conclusion applies to.
 - The CLI: `dsh --help` for profiles (host configuration combinations) and how to start them, `dsh plugin --help` for plugin package management. Confirm the user's target profile first. Web and desktop can have separate plugin lists.
-- Tools and skills: in Deep PTC use `deep_ptc_tools` with `search` / `skills` to find capabilities, and read the body with the returned `loadWith`. When the user asks about a third-party capability that is not loaded, the current conversation's catalog is what counts.
+- Tools and skills: in Deeper PTC use `deep_ptc_tools` with `search` / `skills` to find capabilities, and read the body with the returned `loadWith`. When the user asks about a third-party capability that is not loaded, the current conversation's catalog is what counts.
 - Three kinds of state: this task's goals, constraints and acceptance are on the task card (`task`; it replaces DSH's goal while the task system is on); long-term project conventions are in the project cards; the running and finished state of current jobs is in the side panel and `job_output`. When something depends on the user's decision, pick the tool by the current question-card switch.
-- Card details: blocks and buttons in `deep-ptc-cards`, development templates in `deep-ptc-card-examples`, long-term conventions, proposals and rollback in `deep-ptc-project-cards`. Load the one you need when you need it.
-- The current Deep PTC: the side panel lists the execution environment and jobs; the tool catalog gives this conversation's capabilities. A setting saved successfully and a running conversation using the new preset are two different things; verify new preset capabilities in a new conversation.
-- Plugin development: deep creative mode can be turned on from the side panel. For host details the official documentation does not cover (prompt cache cost, the SDK schema subset, slot render timing, testing the desktop app) read `deep-ptc-dsh-plugin-dev`; for testing a change in a virtual DSH read `deep-ptc-virtual-dsh-testing`. In a new conversation read the host's `cordis-plugin-development`; for editing a preset find `editing-cordis-compositions`, check YAML with `cordis-composition-reference`, and design tool descriptions with `agent-experience`. Check the actual interfaces you use through Cordis Inspect; mount a development build in a separate test instance. Installing or enabling a plugin in the real desktop app is a separate operation.
+- Card details: blocks and buttons in `deeper-ptc-cards`, development templates in `deeper-ptc-card-examples`, long-term conventions, proposals and rollback in `deeper-ptc-project-cards`. Load the one you need when you need it.
+- The current Deeper PTC: the side panel lists the execution environment and jobs; the tool catalog gives this conversation's capabilities. A setting saved successfully and a running conversation using the new preset are two different things; verify new preset capabilities in a new conversation.
+- Plugin development: deep creative mode can be turned on from the side panel. For host details the official documentation does not cover (prompt cache cost, the SDK schema subset, slot render timing, testing the desktop app) read `deeper-ptc-dsh-plugin-dev`; for testing a change in a virtual DSH read `deeper-ptc-virtual-dsh-testing`. In a new conversation read the host's `cordis-plugin-development`; for editing a preset find `editing-cordis-compositions`, check YAML with `cordis-composition-reference`, and design tool descriptions with `agent-experience`. Check the actual interfaces you use through Cordis Inspect; mount a development build in a separate test instance. Installing or enabling a plugin in the real desktop app is a separate operation.
 - When troubleshooting, record the triggering action, the host and plugin versions, the target profile and the first relevant error. Read the specific component's diagnostics first; do not bring the whole conversation history or account files into context.
 
 ### Cards: which wait for the user and which do not
@@ -19,7 +19,7 @@ A card is shown to the user as soon as it is posted and stays in the conversatio
 
 | What you need | What to use | After posting |
 | --- | --- | --- |
-| Information or a decision the user must provide before you continue | an `ask_user` question card (single choice, multiple choice or text; mark the recommended option) | Post it last; your next step starts with the answer |
+| Information or a decision the user must provide before you continue | a `ui_card` question card (`kind: "question"`: single choice, multiple choice or text; mark the recommended option) | Post it last; your next step starts with the answer |
 | The user chooses among results you show | `ui_card` with a `choice` block and a button with `reply` | Same as above: wait for the choice |
 | Show results, progress or status | `ui_card` display blocks, no buttons | Keep working |
 | A safe action the user may trigger later (stop a service, rerun) | `ui_card` with a `run` button, plus `keep` when needed | Waits like a question until the first action or the close |

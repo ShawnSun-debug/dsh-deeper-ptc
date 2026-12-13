@@ -65,15 +65,15 @@ test('the disabled marker removes a released result and all-off controls every r
   assert.equal(applySkillCommand(second, 'not-json'), undefined);
 });
 
-test('the projection activates only for a Deep PTC header', () => {
-  assert.equal(blankSkillState({ agentPreset: 'deep-ptc' }).active, true);
+test('the projection activates only for a Deeper PTC header', () => {
+  assert.equal(blankSkillState({ agentPreset: 'deeper-ptc' }).active, true);
   assert.equal(blankSkillState({ agentPreset: 'standard' }).active, false);
   assert.equal(blankSkillState().active, true);
 });
 
 test('a blank-session preset selection activates and deactivates the skill projection', () => {
   let state = blankSkillState({ agentPreset: 'standard' });
-  state = foldSkillState(state, { type: 'agent-preset/selected', data: { agentPreset: 'deep-ptc' } });
+  state = foldSkillState(state, { type: 'agent-preset/selected', data: { agentPreset: 'deeper-ptc' } });
   state = foldSkillState(state, turnStart(1));
   state = foldSkillState(state, skill);
   assert.equal(state.active, true);
@@ -129,7 +129,7 @@ test('replacement keeps every tool-result identity field and changes only conten
   assert.equal(replacement.callId, 'call-1');
   assert.equal(replacement.name, 'skill');
   assert.equal(replacement.message.role, 'tool');
-  assert.match(replacement.message.content[0].text, /^\[deep-ptc-skill-disabled\]/u);
+  assert.match(replacement.message.content[0].text, /^\[deeper-ptc-skill-disabled\]/u);
   assert.doesNotMatch(JSON.stringify(replacement), /secret body/u);
 });
 

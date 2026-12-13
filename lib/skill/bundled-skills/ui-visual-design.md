@@ -1,6 +1,6 @@
 # Interface visual design
 
-For new pages, redesigns, "make it look nicer", color, type and spacing that do not fit together, and light and dark themes that disagree. For interaction states (submitting, failed, stale requests) see `deep-ptc-frontend-design`; load `deep-ptc-local-web-testing` when you need to check in a browser.
+For new pages, redesigns, "make it look nicer", color, type and spacing that do not fit together, and light and dark themes that disagree. For interaction states (submitting, failed, stale requests) see `deeper-ptc-frontend-design`; load `deeper-ptc-local-web-testing` when you need to check in a browser.
 
 ## Read the existing design system first
 

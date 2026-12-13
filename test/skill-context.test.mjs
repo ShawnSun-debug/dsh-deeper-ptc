@@ -12,7 +12,7 @@ function setup({ rows, events, deepPtc = true }) {
   const log = new Map(events.map(event => [event.seq, event]));
   const calls = [];
   const session = {
-    id: 's1', header: { agentPreset: deepPtc ? 'deep-ptc' : 'standard' }, surface: { nodes: events.map(event => event.seq) },
+    id: 's1', header: { agentPreset: deepPtc ? 'deeper-ptc' : 'standard' }, surface: { nodes: events.map(event => event.seq) },
     eventAt: seq => log.get(seq),
     append(type, data, opts) {
       const seq = 100 + calls.length;
@@ -20,7 +20,7 @@ function setup({ rows, events, deepPtc = true }) {
       return { seq };
     },
   };
-  let state = { ...blankSkillState({ agentPreset: 'deep-ptc' }), skills: rows };
+  let state = { ...blankSkillState({ agentPreset: 'deeper-ptc' }), skills: rows };
   const saved = [];
   const projection = { stateOf: () => state };
   const save = (_session, next) => { saved.push(next); state = next; };
