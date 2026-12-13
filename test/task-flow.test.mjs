@@ -2,7 +2,7 @@
 // demote → keep → adjust → progress → complete; then continuation, deep sleep and the feature tree.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LEDGER_EVENT, blankLedger, foldLedger, isWaiting, latestOf, records as ledgerRecords } from '../lib/interaction/ledger-state.mjs';
+import { ANSWERED, LEDGER_EVENT, blankLedger, foldLedger, isWaiting, latestOf, records as ledgerRecords } from '../lib/interaction/ledger-state.mjs';
 import { act, ledgerRuntime } from '../lib/interaction/ledger.mjs';
 import { CARD_SOURCE, CHANNELS, SYSTEM_SOURCE } from '../lib/interaction/sources.mjs';
 import { TASK_EVENT, blankTask, currentVersion, foldTask, records, taskStatus } from '../lib/tasks/task-state.mjs';
@@ -17,7 +17,7 @@ import { unfiledText } from '../lib/tasks/task-text.mjs';
 import { settingsOf } from '../lib/core/settings.mjs';
 import { FEATURES, featureTree } from '../lib/core/features.mjs';
 
-const session = { id: 's1', header: { agentPreset: 'deep-ptc' } };
+const session = { id: 's1', header: { agentPreset: 'deeper-ptc' } };
 
 // One conversation log: every event goes through both folds, in order.
 function conversation() {
@@ -134,6 +134,10 @@ test('an adjustment that drops the task closes it; a stale adjustment is refused
     await c.answer(drop.card, { decision: 'apply' });
     assert.equal(taskStatus(c.task()), 'dropped');
     assert.equal(currentVersion(c.task()), undefined);
+    assert.equal(c.task().closed.card, drop.card, 'the close names the card the user decided from');
+    const decided = latestOf(c.cards(), drop.card);
+    assert.equal(decided.phase, ANSWERED, 'the card the user decided from records its own answer');
+    assert.equal(decided.dismissed, undefined, 'the task close leaves no reason beside that answer');
   } finally { restore(); }
 });
 
@@ -144,7 +148,7 @@ test('a card answer never demotes the task card; the user\'s chat message does, 
   fold({ type: TASK_EVENT, data: records.confirm([{ id: 'G1', section: 'goal', text: 'x' }], 'new') });
   fold({ type: 'user/message', data: { content: [{ type: 'text', text: '[Card answer] ok' }], source: { kind: CARD_SOURCE } } });
   assert.equal(taskStatus(state), 'confirmed');
-  fold({ type: 'user/message', data: { content: [{ type: 'text', text: '[Deep PTC · continue] round' }], source: { kind: SYSTEM_SOURCE, channel: CHANNELS.continue } } });
+  fold({ type: 'user/message', data: { content: [{ type: 'text', text: '[Deeper PTC · continue] round' }], source: { kind: SYSTEM_SOURCE, channel: CHANNELS.continue } } });
   assert.equal(state.rounds, 1, 'a continuation round counts against the cap');
   fold({ type: 'turn/end', data: { reason: { kind: 'aborted', reason: { kind: 'user' } } } });
   assert.equal(state.paused, true);
@@ -305,11 +309,12 @@ test('deep sleep aligns its task version on mid-run adjustment and respects the 
   try {
     const pre = hooks.get('tools/pre-execute');
     const allow = () => ({ kind: 'allow' });
-    assert.equal(pre({ name: 'ask_user', agent: { session } }, allow).kind, 'deny');
+    assert.equal(pre({ name: 'ui_card', arguments: { kind: 'question', title: 'Q' }, agent: { session } }, allow).kind, 'deny');
+    assert.equal(pre({ name: 'ui_card', arguments: { title: '结果', subtitle: '跑完了' }, agent: { session } }, allow).kind, 'allow', 'a display card still reports progress mid-run');
     assert.ok(sections[0].text({ agent: { session } }).length > 0);
     assert.ok(contexts[0].text({ agent: { session } }).length > 0);
     enabled = false;
-    assert.equal(pre({ name: 'ask_user', agent: { session } }, allow).kind, 'allow', 'disabling deepSleep immediately stops blocking questions');
+    assert.equal(pre({ name: 'ui_card', arguments: { kind: 'question', title: 'Q' }, agent: { session } }, allow).kind, 'allow', 'disabling deepSleep immediately stops blocking questions');
     assert.equal(sections[0].text({ agent: { session } }), '', 'disabling deepSleep hides SLEEP_RULES');
     assert.equal(contexts[0].text({ agent: { session } }), '', 'disabling deepSleep hides deep-sleep state');
   } finally {
