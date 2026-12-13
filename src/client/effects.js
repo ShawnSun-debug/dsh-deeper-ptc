@@ -1,4 +1,4 @@
-// The visual effects: the refined look and its motion while a Deep PTC conversation is on screen,
+// The visual effects: the refined look and its motion while a Deeper PTC conversation is on screen,
 // the effects switch (remembered per browser, off by default beside appearance plugins), the busy
 // glow, the transcript entrance and the composer sparks, and the diagnostics the settings page copies.
 // Every rule is scoped by body[data-dpt-ui]; the stylesheet itself is styles.js.
@@ -28,7 +28,7 @@ export function createEffects({ PLUGIN, COMPOSER, BUBBLE, SESSIONS }) {
 
   const effectListeners = new Set();
 
-  const getEffects = () => effectsChoice ?? appearancePlugin() === undefined;
+  const getEffects = () => effectsChoice ?? false;
 
   const getEffectsChoice = () => effectsChoice;
 
@@ -56,7 +56,7 @@ export function createEffects({ PLUGIN, COMPOSER, BUBBLE, SESSIONS }) {
 
   const BUSY = { on: false, was: false, timer: 0 };
 
-  // How long the effects stay on after the last Deep PTC conversation leaves the screen. A page
+  // How long the effects stay on after the last Deeper PTC conversation leaves the screen. A page
   // switch is not a decision: the state is re-read after the grace before anything is torn down.
   const OFF_GRACE_MS = 400;
 
@@ -87,7 +87,7 @@ export function createEffects({ PLUGIN, COMPOSER, BUBBLE, SESSIONS }) {
     }
     const wanted = () => {
       const current = SESSIONS.current();
-      return { current, on: getEffects() && current?.preset === 'deep-ptc' && !refinedPresent() };
+      return { current, on: getEffects() && current?.preset === 'deeper-ptc' && !refinedPresent() };
     };
     let painted;
     const render = ({ current, on }) => {
@@ -99,7 +99,7 @@ export function createEffects({ PLUGIN, COMPOSER, BUBBLE, SESSIONS }) {
       BUSY.on = on && (current?.busy === true || SESSIONS.working.get(current?.id) === true);
       applyBusy();
       if (on && !stopVisuals) {
-        const cleanups = [watchSurfaces(), watchFx()];
+        const cleanups = [watchSurfaces()];
         stopVisuals = () => cleanups.reverse().forEach(cleanup => cleanup());
       } else if (!on) disableVisuals();
     };
@@ -114,7 +114,7 @@ export function createEffects({ PLUGIN, COMPOSER, BUBBLE, SESSIONS }) {
       render(next);
     };
     // A conversation switch unmounts one header bridge and mounts the next. Session changes settle at
-    // the end of the current task, and switching off waits a moment longer, so moving between Deep PTC
+    // the end of the current task, and switching off waits a moment longer, so moving between Deeper PTC
     // conversations never removes and re-adds the effects (#17).
     let queued = false;
     const settle = () => {
@@ -248,123 +248,6 @@ export function createEffects({ PLUGIN, COMPOSER, BUBBLE, SESSIONS }) {
     };
   }
 
-  // Send burst, completion sparkle and embers while the agent works. The canvas covers only the
-  // composer and the space above it where the sparks rise, at no more than 1.5 device pixels per
-  // CSS pixel, and the frame loop stops whenever nothing moves or the window is hidden.
-  function watchFx() {
-    if (typeof document === 'undefined' || typeof requestAnimationFrame === 'undefined' || typeof MutationObserver === 'undefined'
-      || window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches === true) return () => {};
-    const canvas = document.createElement('canvas');
-    canvas.className = 'dpt-fx';
-    canvas.setAttribute('aria-hidden', 'true');
-    const paint = canvas.getContext('2d');
-    if (!paint) return () => {};
-    document.body.appendChild(canvas);
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    const PAD_X = 48, PAD_TOP = 240, PAD_BOTTOM = 24, MAX_PARTS = 160;
-    const hues = ['#3370ff', '#5b8cff', '#7fd0ff', '#9dbcff', '#b48cff', '#ffffff'];
-    let box, parts = [], raf = 0, lastEmber = 0;
-    const busy = () => document.body.hasAttribute('data-dpt-busy');
-    let wasBusy = busy();
-    function place() {
-      const composer = document.querySelector(COMPOSER)?.getBoundingClientRect();
-      if (!composer || composer.width === 0) { box = undefined; canvas.style.display = 'none'; return; }
-      const left = Math.max(0, Math.floor(composer.left - PAD_X)), top = Math.max(0, Math.floor(composer.top - PAD_TOP));
-      const width = Math.max(1, Math.ceil(Math.min(window.innerWidth, composer.right + PAD_X) - left));
-      const height = Math.max(1, Math.ceil(Math.min(window.innerHeight, composer.bottom + PAD_BOTTOM) - top));
-      if (box?.width !== width || box?.height !== height) {
-        canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr);
-        canvas.style.width = `${width}px`; canvas.style.height = `${height}px`;
-        paint.setTransform(dpr, 0, 0, dpr, 0, 0);
-      }
-      if (box?.left !== left || box?.top !== top) canvas.style.transform = `translate(${left}px,${top}px)`;
-      canvas.style.display = '';
-      box = { left, top, width, height, composer };
-    }
-    const kick = () => { if (!raf && !document.hidden) { place(); raf = requestAnimationFrame(frame); } };
-    function burst(x, y, count, power) {
-      if (!uiOn()) return;
-      for (let index = 0; index < count && parts.length < MAX_PARTS; index++) {
-        const angle = Math.random() * Math.PI * 2, speed = (0.4 + Math.random()) * power;
-        parts.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - power * 0.35, life: 1,
-          decay: 0.014 + Math.random() * 0.016, r: 1.4 + Math.random() * 2.4, color: hues[(Math.random() * hues.length) | 0] });
-      }
-      kick();
-    }
-    function frame(now) {
-      raf = 0;
-      if (!box) { parts = []; return; }
-      paint.clearRect(0, 0, box.width, box.height);
-      // Embers rise from the composer while the agent works.
-      if (busy() && now - lastEmber > 35 && parts.length < MAX_PARTS) {
-        lastEmber = now;
-        const rect = box.composer;
-        parts.push({ x: rect.left + 12 + Math.random() * (rect.width - 24), y: rect.top + 2, vx: (Math.random() - 0.5) * 0.5,
-          vy: -(0.5 + Math.random() * 1.1), gravity: -0.004, life: 1, decay: 0.009 + Math.random() * 0.01,
-          r: 1.8 + Math.random() * 2.4, color: hues[(Math.random() * 4) | 0] });
-      }
-      paint.globalCompositeOperation = 'lighter';
-      let live = 0;
-      for (const part of parts) {
-        part.x += part.vx; part.y += part.vy; part.vy += part.gravity ?? 0.09; part.vx *= 0.985; part.life -= part.decay;
-        if (part.life <= 0) continue;
-        parts[live++] = part;
-        paint.globalAlpha = part.life;
-        paint.fillStyle = part.color;
-        paint.beginPath();
-        paint.arc(part.x - box.left, part.y - box.top, part.r * (0.4 + part.life * 0.6), 0, 6.3);
-        paint.fill();
-      }
-      parts.length = live;
-      paint.globalAlpha = 1;
-      paint.globalCompositeOperation = 'source-over';
-      if (parts.length || busy()) raf = document.hidden ? 0 : requestAnimationFrame(frame);
-      else paint.clearRect(0, 0, box.width, box.height);
-    }
-    const center = node => { const rect = node.getBoundingClientRect(); return [rect.left + rect.width / 2, rect.top + rect.height / 2]; };
-    function onDown(event) {
-      const button = event.target?.closest?.('[data-dpt-send]');
-      if (button && event.button === 0) burst(...center(button), 34, 4.2);
-    }
-    // Sending with Enter bursts like a click; the key event is only observed, never consumed.
-    function onSend(event) {
-      if (event.key !== 'Enter' || event.shiftKey || event.isComposing || event.keyCode === 229) return;
-      if (!event.target?.closest?.('[data-composer-input]')) return;
-      const button = document.querySelector('[data-dpt-send]');
-      if (button) burst(...center(button), 34, 4.2);
-    }
-    const observer = new MutationObserver(() => {
-      const now = busy();
-      if (wasBusy && !now) {
-        place();
-        const rect = box?.composer;
-        if (rect) {
-          burst(rect.left + rect.width / 2, rect.top, 22, 3.2);
-          burst(rect.left + rect.width * 0.25, rect.top, 10, 2.4);
-          burst(rect.left + rect.width * 0.75, rect.top, 10, 2.4);
-        }
-      }
-      if (now) kick();
-      wasBusy = now;
-    });
-    const onResize = () => { if (raf) place(); };
-    const onVisibility = () => { if (!document.hidden && (parts.length || busy())) kick(); };
-    window.addEventListener('resize', onResize);
-    document.addEventListener('visibilitychange', onVisibility);
-    observer.observe(document.body, { attributes: true, attributeFilter: ['data-dpt-busy'] });
-    document.addEventListener('pointerdown', onDown, { capture: true, passive: true });
-    document.addEventListener('keydown', onSend, { capture: true, passive: true });
-    if (wasBusy) kick();
-    return () => {
-      window.removeEventListener('resize', onResize);
-      document.removeEventListener('visibilitychange', onVisibility);
-      document.removeEventListener('pointerdown', onDown, true);
-      document.removeEventListener('keydown', onSend, true);
-      observer.disconnect();
-      if (raf) cancelAnimationFrame(raf);
-      canvas.remove();
-    };
-  }
 
   // A read-only outline of what the effects rely on, copied from the settings page for bug reports.
   function diagnostics() {

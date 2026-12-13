@@ -28,6 +28,13 @@ test('a question section shows the options while open and the answers once given
   assert.match(JSON.stringify(cardView({ ...version, phase: 'answered', result: { answers: { a: 'x' } } }, 'zh')), /\["选哪个","甲"\]/u);
 });
 
+test('a closed card says why the task ended it', () => {
+  const ended = { title: '任务卡', phase: 'dismissed', dismissed: { reason: 'task-ended', status: 'dropped' } };
+  assert.match(JSON.stringify(cardView(ended, 'zh')), /已关闭 · 任务已结束 · dropped/u);
+  assert.match(JSON.stringify(cardView({ ...ended, dismissed: { reason: 'task-ended', status: 'done' } }, 'en')), /Closed · Task ended · done/u);
+  assert.doesNotMatch(JSON.stringify(cardView({ title: 'x', phase: 'dismissed' }, 'zh')), /任务已结束/u);
+});
+
 test('a tool card stays inside the DSH Go budget and says what it left out', () => {
   const big = Array.from({ length: 20 }, (_, index) => cardView({ title: '卡 ' + index, phase: 'open', blocks: [{ type: 'text', text: '字'.repeat(500) }] }, 'zh'));
   const view = toolCardView(big, 'zh');

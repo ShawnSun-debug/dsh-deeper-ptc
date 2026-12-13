@@ -1,16 +1,16 @@
-// The Deep PTC preset's name, description and status (safe mode, official shell) in the DSH display
+// The Deeper PTC preset's name, description and status (safe mode, official shell) in the DSH display
 // language wherever the host lists presets. The server publishes them language-neutral.
 export function createPresetLabels({ React, h, tf }) {
   // Only slots that show one entry are localized here. The settings page lists every entry of
-  // settings.section, so Deep PTC has its own page instead of a second Agent presets entry.
+  // settings.section, so Deeper PTC has its own page instead of a second Agent presets entry.
   const PRESET_LABEL_SLOTS = [
     ['conversation.hero.agentPreset', undefined, 'useAgentPresetSeat', 'options'],
     ['conversation.session.header.actions', 'agent-preset', 'useAgentPresets', 'options'],
   ];
 
-  // The host publishes `Deep PTC · <status>` (presetDescription in lib/model.mjs), readable as is in
-  // any language. This reads the status back so the picker can show it in the active language.
-  const STATUS_PREFIX = 'Deep PTC · ';
+    // The host publishes `deeper-ptc · <status>` (presetDescription in lib/model.mjs), readable as is in
+    // any language. This reads the status back so the picker can show it in the active language.
+    const STATUS_PREFIX = 'deeper-ptc · ';
 
   const SAFE_LABEL = '安全模式 Safe mode';
 
@@ -26,7 +26,7 @@ export function createPresetLabels({ React, h, tf }) {
   }
 
   function translatedPreset(row, t) {
-    if (row?.id !== 'deep-ptc') return row;
+    if (row?.id !== 'deeper-ptc') return row;
     const status = presetStatus(row.description);
     let line;
     if (status?.kind === 'safe') line = status.reason ? tf(t, 'presetSafeReason', { reason: status.reason }) : t('presetSafeMode');
@@ -42,8 +42,8 @@ export function createPresetLabels({ React, h, tf }) {
       if (cache.has(snapshot)) return cache.get(snapshot);
       const rows = snapshot[rowsKey];
       const error = snapshot.error;
-      const hasPreset = Array.isArray(rows) && rows.some(row => row.id === 'deep-ptc');
-      const hasPresetError = error?.preset?.id === 'deep-ptc';
+      const hasPreset = Array.isArray(rows) && rows.some(row => row.id === 'deeper-ptc');
+      const hasPresetError = error?.preset?.id === 'deeper-ptc';
       const localized = hasPreset || hasPresetError ? {
         ...snapshot,
         ...(hasPreset ? { [rowsKey]: rows.map(row => translatedPreset(row, t)) } : {}),

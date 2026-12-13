@@ -3,7 +3,7 @@
 export function createCardDelivery({ React }) {
   async function post(body) {
     try {
-      const response = await fetch('/deep-ptc/cards/received', {
+      const response = await fetch('/deeper-ptc/cards/received', {
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify(body),
       });

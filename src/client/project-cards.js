@@ -1,5 +1,5 @@
 export function createProjectCards({ React, h, tf, DecisionCard, commandError, commandCode = () => undefined, stripCode = text => text, projectionValue, useFormValue, useCardReceipts, openTab = () => false, TaskSection }) {
-  const PROJECT_COMMAND_NAME = 'deep-ptc-project';
+  const PROJECT_COMMAND_NAME = 'deeper-ptc-project';
   async function runProjectCommand(child, sessionId, payload) {
     const execute = child.remote?.commands?.execute;
     if (typeof execute !== 'function') return { ok: false, error: { message: 'unavailable' } };
