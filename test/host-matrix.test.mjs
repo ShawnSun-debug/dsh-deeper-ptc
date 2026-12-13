@@ -41,18 +41,30 @@ test('the writer has exactly one home on every host', () => {
   }
 });
 
-test('the RC line carries it in dsh-session; the alpha line moved it to dsh-session-store', () => {
+// Where each recorded host carries the writer, and whether it still exports ./surface. The move
+// happened once; naming a line by a substring of its version is what made 0.3.0-rc.1 look like a
+// pre-move host. A new fixture has to be added here deliberately.
+const KNOWN = {
+  '0.2.2-rc.1': { carrier: '@deepseek-ai/dsh-session', surface: true },
+  '0.2.2-rc.5': { carrier: '@deepseek-ai/dsh-session', surface: true },
+  '0.2.3-alpha.4': { carrier: '@deepseek-ai/dsh-session-store', surface: false },
+  '0.3.0-alpha.1': { carrier: '@deepseek-ai/dsh-session-store', surface: false },
+  '0.3.0-rc.1': { carrier: '@deepseek-ai/dsh-session-store', surface: false },
+};
+
+test('every recorded host is listed with the package that carries the writer', () => {
   for (const fixture of fixtures) {
-    const alpha = fixture.host.includes('alpha');
-    assert.equal(carries(fixture, '@deepseek-ai/dsh-session'), !alpha, `${fixture.host}: dsh-session carries it only before the move`);
-    assert.equal(carries(fixture, '@deepseek-ai/dsh-session-store'), alpha, `${fixture.host}: the store carries it only after the move`);
+    const known = KNOWN[fixture.host];
+    assert.ok(known, `${fixture.host}: add this line to KNOWN before recording it`);
+    const carriers = RECORD_SOURCES.filter(specifier => carries(fixture, specifier));
+    assert.deepEqual(carriers, [known.carrier], `${fixture.host}: the writer's home`);
   }
 });
 
-test('the dsh-session/surface subpath existed on RC and was removed on the alpha line', () => {
+test('the dsh-session/surface subpath matches what each line exported', () => {
   for (const fixture of fixtures) {
+    const known = KNOWN[fixture.host];
     const exportsList = fixture.packages['@deepseek-ai/dsh-session']?.exports ?? [];
-    const alpha = fixture.host.includes('alpha');
-    assert.equal(exportsList.includes('./surface'), !alpha, `${fixture.host}: ./surface export`);
+    assert.equal(exportsList.includes('./surface'), known.surface, `${fixture.host}: ./surface export`);
   }
 });
