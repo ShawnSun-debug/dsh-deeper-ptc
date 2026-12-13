@@ -40,7 +40,7 @@ function setup(platform, localeId, presetEntries = new Map(), options = {}) {
       subscribe(listener) { localeListeners.add(listener); return () => localeListeners.delete(listener); },
     },
     effect: callback => callback(),
-    configForms: { get: () => form, whileServed: (_, register) => register(new Set(['deep-ptc-settings'])) },
+    configForms: { get: () => form, whileServed: (_, register) => register(new Set(['deeper-ptc-settings'])) },
     slots: {
       inject: (_, register) => register(),
       entries: name => presetEntries.get(name) ?? [],
@@ -68,10 +68,10 @@ test('settings follow DSH language changes while keeping the form and its saved 
   try {
     assert.match(JSON.stringify(view.toJSON()), /Execution environment/u);
     await act(async () => view.root.findByType('select').props.onChange({ target: { value: 'wsl' } }));
-    await act(async () => view.root.findByProps({ id: 'deep-ptc-distribution' }).props.onChange({ target: { value: 'Ubuntu' } }));
+    await act(async () => view.root.findByProps({ id: 'deeper-ptc-distribution' }).props.onChange({ target: { value: 'Ubuntu' } }));
     await act(async () => fixture.setLocale('zh'));
     assert.match(JSON.stringify(view.toJSON()), /执行环境/u);
-    assert.equal(view.root.findByProps({ id: 'deep-ptc-distribution' }).props.value, 'Ubuntu');
+    assert.equal(view.root.findByProps({ id: 'deeper-ptc-distribution' }).props.value, 'Ubuntu');
     assert.equal(fixture.writes.length, 0);
     await act(async () => view.root.findByType('form').props.onSubmit({ preventDefault() {} }));
     assert.match(JSON.stringify(view.toJSON()), /已保存/u);
@@ -83,10 +83,10 @@ test('settings follow DSH language changes while keeping the form and its saved 
   }
 });
 
-test('DSH preset surfaces translate only the Deep PTC display copy and keep the real selection ID', async () => {
+test('DSH preset surfaces translate only the Deeper PTC display copy and keep the real selection ID', async () => {
   // The host publishes a language-neutral status line (presetDescription in lib/model.mjs).
-  const row = { id: 'deep-ptc', name: 'Deep PTC', description: 'Deep PTC · WSL (Ubuntu)' };
-  const safe = { ...row, description: 'Deep PTC · 安全模式 Safe mode: tool-jobs (m): boom' };
+  const row = { id: 'deeper-ptc', name: 'deeper-ptc', description: 'deeper-ptc · WSL (Ubuntu)' };
+  const safe = { ...row, description: 'deeper-ptc · 安全模式 Safe mode: tool-jobs (m): boom' };
   const official = { id: 'ptc', name: 'Official PTC', description: 'Official description' };
   const snapshots = [{ options: [official, row] }, { options: [official, safe] }];
   const picks = [];
@@ -111,22 +111,22 @@ test('DSH preset surfaces translate only the Deep PTC display copy and keep the 
       await act(async () => views.push(Renderer.create(React.createElement(localized.component,
         { ...localized.inject(), [hook]: select => select(snapshots[index]) }))));
     }
-    // Deep PTC has its own settings page; the Agent presets entry is never shadowed.
-    assert.deepEqual(entries.get('settings.section').map(entry => entry.options.id), ['deep-ptc']);
+    // Deeper PTC has its own settings page; the Agent presets entry is never shadowed.
+    assert.deepEqual(entries.get('settings.section').map(entry => entry.options.id), ['deeper-ptc']);
     const titles = () => views.map(view => view.root.findAllByType('button').map(node => [node.props.children, node.props.title]));
     let [env, safeMode] = titles();
     assert.deepEqual(env[0], ['Official PTC', 'Official description']);
-    assert.equal(env[1][0], 'Deep PTC Mode');
+    assert.equal(env[1][0], 'deeper-ptc');
     assert.match(env[1][1], /Current environment: WSL \(Ubuntu\)/u);
     assert.match(safeMode[1][1], /Safe mode: tool-jobs \(m\): boom/u);
     await act(async () => views[0].root.findAllByType('button')[1].props.onClick());
-    assert.deepEqual(picks, ['deep-ptc']);
+    assert.deepEqual(picks, ['deeper-ptc']);
     await act(async () => fixture.setLocale('zh'));
     [env, safeMode] = titles();
-    assert.equal(env[1][0], '深度 PTC 模式');
+    assert.equal(env[1][0], 'deeper-ptc');
     assert.match(env[1][1], /当前环境：WSL \(Ubuntu\)/u);
     assert.match(safeMode[1][1], /当前为安全模式：tool-jobs \(m\): boom/u);
-    assert.deepEqual(row, { id: 'deep-ptc', name: 'Deep PTC', description: 'Deep PTC · WSL (Ubuntu)' });
+    assert.deepEqual(row, { id: 'deeper-ptc', name: 'deeper-ptc', description: 'deeper-ptc · WSL (Ubuntu)' });
   } finally {
     await act(async () => { for (const view of views) view.unmount(); });
   }
@@ -140,7 +140,7 @@ test('Windows settings save WSL and distribution atomically through the revision
   assert.equal(options.find(option => option.props.value === 'zsh').props.disabled, true);
   assert.equal(options.find(option => option.props.value === 'wsl').props.disabled, false);
   await act(async () => { view.root.findByType('select').props.onChange({ target: { value: 'wsl' } }); });
-  await act(async () => { view.root.findByProps({ id: 'deep-ptc-distribution' }).props.onChange({ target: { value: ' Ubuntu ' } }); });
+  await act(async () => { view.root.findByProps({ id: 'deeper-ptc-distribution' }).props.onChange({ target: { value: ' Ubuntu ' } }); });
   await act(async () => { await view.root.findByType('form').props.onSubmit({ preventDefault() {} }); });
   assert.equal(fixture.writes.length, 1);
   assert.equal(fixture.writes[0].revision, 4);
@@ -160,8 +160,8 @@ test('PowerShell can select a discovered executable without writing the discover
   } });
   let view;
   await act(async () => { view = Renderer.create(React.createElement(fixture.Card, { view: 'config' })); });
-  assert.equal(view.root.findAllByProps({ id: 'deep-ptc-plugin-lab' }).length, 0);
-  const shell = view.root.findByProps({ id: 'deep-ptc-shell' });
+  assert.equal(view.root.findAllByProps({ id: 'deeper-ptc-plugin-lab' }).length, 0);
+  const shell = view.root.findByProps({ id: 'deeper-ptc-shell' });
   assert.equal(shell.props.value, '');
   await act(async () => { shell.props.onChange({ target: { value: 'path:C:\\PowerShell\\7\\pwsh.exe' } }); });
   await act(async () => { await view.root.findByType('form').props.onSubmit({ preventDefault() {} }); });
@@ -198,35 +198,35 @@ test('the skill manager lists skills and switches model visibility', async () =>
   const calls = [];
   const fetch = async (url, init = {}) => {
     calls.push({ url, init });
-    if (url === '/deep-ptc/skills/list') return { ok: true, json: async () => ({ origin: 'live', skills: [
-      { name: 'deep-ptc-cards', description: 'Cards for results', source: 'plugin', modelInvocable: true, hidden: false },
+    if (url === '/deeper-ptc/skills/list') return { ok: true, json: async () => ({ origin: 'live', skills: [
+      { name: 'deeper-ptc-cards', description: 'Cards for results', source: 'plugin', modelInvocable: true, hidden: false },
       { name: 'dsh-doc', description: 'DSH documentation', source: 'bundled', modelInvocable: true, hidden: true },
       { name: 'user-gesture-only', description: 'Only the user can invoke it', source: 'runtime', modelInvocable: false, hidden: false },
     ] }) };
-    if (url === '/deep-ptc/skills/set') return { ok: true, json: async () => ({ name: 'dsh-doc', hidden: false }) };
+    if (url === '/deeper-ptc/skills/set') return { ok: true, json: async () => ({ name: 'dsh-doc', hidden: false }) };
     return { ok: false, json: async () => ({}) };
   };
   const entries = new Map([['settings.section', []]]);
   const fixture = setup('win32', 'zh', entries, { fetch });
-  const entry = entries.get('settings.section').find(row => row.options.id === 'deep-ptc');
+  const entry = entries.get('settings.section').find(row => row.options.id === 'deeper-ptc');
   let view;
   await act(async () => { view = Renderer.create(React.createElement(entry.component, {})); });
   try {
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 5)); });
     const text = JSON.stringify(view.toJSON());
     assert.match(text, /Skill 管理/u);
-    assert.match(text, /deep-ptc-cards/u);
+    assert.match(text, /deeper-ptc-cards/u);
     assert.match(text, /dsh-doc/u);
     assert.match(text, /DSH 内置/u);
     assert.match(text, /仅用户可调用/u);
     const switches = view.root.findAllByType('button').filter(node => node.props.role === 'switch' && node.props['aria-label']);
     const doc = switches.find(node => node.props['aria-label'] === 'dsh-doc');
-    const cards = switches.find(node => node.props['aria-label'] === 'deep-ptc-cards');
+    const cards = switches.find(node => node.props['aria-label'] === 'deeper-ptc-cards');
     assert.equal(doc.props['aria-checked'], false, 'a hidden skill starts off');
     assert.equal(cards.props['aria-checked'], true);
     await act(async () => { doc.props.onClick(); });
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 5)); });
-    const saved = calls.find(call => call.url === '/deep-ptc/skills/set');
+    const saved = calls.find(call => call.url === '/deeper-ptc/skills/set');
     assert.ok(saved, 'the switch saves through the plugin route');
     assert.deepEqual(JSON.parse(saved.init.body), { name: 'dsh-doc', hidden: false });
   } finally {

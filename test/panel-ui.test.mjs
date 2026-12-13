@@ -25,8 +25,17 @@ function fakeDocument() {
     querySelector: () => null, body: { hasAttribute: () => false }, addEventListener() {}, removeEventListener() {} });
 }
 
+const CAPSULE_KEY = 'dsh-deeper-ptc:capsule-placement';
+const EFFECTS_KEY = 'dsh-deeper-ptc:visual-effects';
+
 function fixture({ snapshot, mutate = async () => true, outcome = { ok: true, value: { commandId: 'c', result: { kind: 'success' } } },
-  storage = new Map(), browser = {}, activeEffects = false, jobsService, localeId, sidebar, betterSidebar } = {}) {
+  storage = new Map(), browser = {}, activeEffects = false, jobsService, localeId, sidebar, betterSidebar, seed = true,
+  sectionIds = [], activityIds = [] } = {}) {
+  // A viewer with explicit choices: the defaults are covered by the tests that pass seed: false.
+  if (seed) {
+    if (!storage.has(CAPSULE_KEY)) storage.set(CAPSULE_KEY, 'dock');
+    if (!storage.has(EFFECTS_KEY)) storage.set(EFFECTS_KEY, '1');
+  }
   let plugin;
   const document = browser.document ?? fakeDocument();
   const slots = new Map();
@@ -73,17 +82,22 @@ function fixture({ snapshot, mutate = async () => true, outcome = { ok: true, va
       if (label === undefined || label.endsWith('sidebar tab type')) callback();
       if (activeEffects && label?.endsWith(': active session')) effects.push(callback());
     },
-    get: name => name === 'jobs' ? jobsService : name === 'sidebarRight' ? sidebar : undefined,
+    get: name => name === 'jobs' ? jobsService : name === 'sidebarRight' ? sidebar
+      : name === 'sessionPanelActivities' ? { registeredActivities: { getSnapshot: () => activityIds.map(id => ({ id })), subscribe: () => () => {} } }
+      : undefined,
     configForms: { get: () => form, whileServed: (_, callback) => callback() },
     remote: { commands: { async execute(...args) { calls.push(args); return outcome; } } },
     sidebarRightTabs: { register(definition) { tabTypes.push(definition); return () => {}; } },
+    // The host's own Session panel: the section roster a duplicate would otherwise show twice.
     slots: { inject: (name, callback) => callback(),
-      register: (slot, render) => { slots.set(`${slot.name}#${slot.id ?? slot.key}`, { slot, render }); return () => {}; } },
+      register: (slot, render) => { slots.set(`${slot.name}#${slot.id ?? slot.key}`, { slot, render }); return () => {}; },
+      entriesOfSlot: name => name === 'conversation.session.panel.section' ? sectionIds.map(id => ({ options: { id } })) : [],
+      subscribe: () => () => {} },
   };
   if (betterSidebar) ctx.betterSidebar = betterSidebar;
   ctx.inject = (deps, callback) => callback(ctx);
   plugin.apply(ctx);
-  return { slots, tabTypes, document, legacy: slots.get('sidebar.right.pane.tab#dsh-deep-ptc-mode'), dock: slots.get('conversation.composer.dock#deep-ptc-side'),
+  return { slots, tabTypes, document, legacy: slots.get('sidebar.right.pane.tab#dsh-deeper-ptc'), dock: slots.get('conversation.composer.dock#deeper-ptc-side'),
     writes, calls, copies, dispose: () => effects.forEach(cleanup => cleanup()),
     setLocale: id => { localeId = id; localeRevision++; for (const listener of localeListeners) listener(); } };
 }
@@ -94,9 +108,9 @@ const windows = (value = {}) => ({ status: 'ready', writable: true, revision: 7,
   sshClient: 'C:\\Windows\\System32\\OpenSSH\\ssh.exe', sshHosts: [], ...value } });
 const noTools = { v: 1, epoch: 0, blocked: [], report: null };
 
-// Render one conversation's Deep PTC panel (or its capsule) and unmount it even when an assertion
+// Render one conversation's Deeper PTC panel (or its capsule) and unmount it even when an assertion
 // fails, so timers never keep the process alive.
-async function withPanel(f, { sessions = {}, tools = noTools, activity, sleep, project, creative, preset = 'deep-ptc', sessionId = 'deep', entry = f.dock } = {}, body) {
+async function withPanel(f, { sessions = {}, tools = noTools, activity, sleep, project, creative, preset = 'deeper-ptc', sessionId = 'deep', entry = f.dock } = {}, body) {
   f.document.sessionId = sessionId;
   const injected = entry.slot.inject(sessionId);
   const jobsStore = injected.hooks?.jobs;
@@ -108,10 +122,10 @@ async function withPanel(f, { sessions = {}, tools = noTools, activity, sleep, p
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
   try { await body(view); } finally { await act(async () => view.unmount()); }
 }
-// The Deep PTC settings page, where the appearance controls live.
+// The Deeper PTC settings page, where the appearance controls live.
 async function withSettings(f, body) {
   let view;
-  await act(async () => { view = Renderer.create(React.createElement(f.slots.get('settings.section#deep-ptc').render, {})); });
+  await act(async () => { view = Renderer.create(React.createElement(f.slots.get('settings.section#deeper-ptc').render, {})); });
   try { await body(view); } finally { await act(async () => view.unmount()); }
 }
 const radios = view => view.root.findAllByProps({ role: 'radio' });
@@ -129,11 +143,11 @@ const outputs = count => Array.from({ length: count }, (_, index) => ({
 test('the panel uses the composer dock and its own settings page, with a hint for saved sidebar tabs', () => {
   const f = fixture({ snapshot: windows() });
   assert.deepEqual(plain(f.tabTypes.map(type => ({ id: type.id, kind: type.kind, guide: type.guide.map(entry => entry.id) }))),
-    [{ id: 'dsh-deep-ptc-mode', kind: 'deep-ptc', guide: [] }]);
+    [{ id: 'dsh-deeper-ptc', kind: 'deeper-ptc', guide: [] }]);
   assert.equal(f.tabTypes[0].title(), 'sideTitle');
-  assert.ok(f.slots.has('sidebar.right.pane.tab.title#dsh-deep-ptc-mode'));
-  assert.equal(f.slots.get('settings.section#deep-ptc').slot.label(), 'title');
-  assert.ok(f.slots.has('settings.section.icon#deep-ptc'));
+  assert.ok(f.slots.has('sidebar.right.pane.tab.title#dsh-deeper-ptc'));
+  assert.equal(f.slots.get('settings.section#deeper-ptc').slot.label(), 'title');
+  assert.ok(f.slots.has('settings.section.icon#deeper-ptc'));
   // No entry reuses another plugin's id, so the settings nav lists Agent presets once.
   assert.equal(f.slots.has('settings.section#agent-presets'), false);
   assert.ok(f.dock, 'the capsule lives in the composer dock');
@@ -160,7 +174,7 @@ test('the creative mode switch asks this conversation only, never the profile', 
       const toggle = view.root.findByProps({ role: 'switch', 'aria-label': 'creativeSwitch' });
       assert.equal(toggle.props['aria-checked'], on);
       await act(async () => toggle.props.onClick());
-      assert.deepEqual(plain(f.calls.at(-1).slice(0, 2)), ['deep', '/deep-ptc-creative ' + JSON.stringify({ action })]);
+      assert.deepEqual(plain(f.calls.at(-1).slice(0, 2)), ['deep', '/deeper-ptc-creative ' + JSON.stringify({ action })]);
       assert.equal(f.writes.length, 0, 'no profile setting is written');
     });
   }
@@ -426,75 +440,66 @@ test('the side panel follows conversation resizing and disappears under a fullsc
 test('the effects switch removes and restores the effects at once and remembers the choice', async () => {
   const document = fakeDocument();
   const attrs = new Set();
-  const layers = new Set();
-  const keyHandlers = new Set();
-  const frames = new Set();
+  const listeners = new Map();
   const storage = new Map();
-  let nextFrame = 0;
+  const listening = type => listeners.get(type)?.size ?? 0;
   Object.assign(document, {
-    addEventListener(type, listener) { if (type === 'keydown') keyHandlers.add(listener); },
-    removeEventListener(type, listener) { if (type === 'keydown') keyHandlers.delete(listener); },
-    createElement: tagName => ({ tagName, dataset: {}, style: {}, setAttribute() {},
-      getContext: () => ({ setTransform() {} }), remove() { layers.delete(this); } }),
+    addEventListener(type, listener) { if (!listeners.has(type)) listeners.set(type, new Set()); listeners.get(type).add(listener); },
+    removeEventListener(type, listener) { listeners.get(type)?.delete(listener); },
   });
   Object.assign(document.body, {
     toggleAttribute: (name, on) => on ? attrs.add(name) : attrs.delete(name),
     hasAttribute: name => attrs.has(name), removeAttribute: name => attrs.delete(name),
-    appendChild: layer => layers.add(layer),
   });
   const f = fixture({ snapshot: windows(), storage, activeEffects: true, browser: {
     document,
-    requestAnimationFrame() { frames.add(++nextFrame); return nextFrame; },
-    cancelAnimationFrame: frame => frames.delete(frame),
     MutationObserver: class { observe() {} disconnect() {} },
   } });
-  const renderBridge = preset => f.slots.get('conversation.session.header.actions#deep-ptc-session').render({
+  const renderBridge = preset => f.slots.get('conversation.session.header.actions#deeper-ptc-session').render({
     sessionId: 'deep', useProjection: () => preset, useSessionStatus: () => new Map([['deep', { running: true }]]),
   });
   let bridge;
   try {
-    await act(async () => { bridge = Renderer.create(renderBridge('deep-ptc')); });
+    await act(async () => { bridge = Renderer.create(renderBridge('deeper-ptc')); });
     await withSettings(f, async view => {
       const control = () => view.root.findByProps({ role: 'switch', 'aria-label': 'visualEffects' });
       assert.equal(control().props['aria-checked'], true);
       assert.match(text(view), /visualEffectsHint/u);
-      assert.deepEqual([...layers].map(layer => layer.tagName), ['canvas'], 'one canvas, no diagnostics overlay');
-      assert.equal(keyHandlers.size, 1, 'only the passive Enter observer for the send burst');
-      assert.ok(frames.size > 0);
+      assert.equal(attrs.has('data-dpt-ui'), true, 'the effects are on the page');
+      assert.equal(listening('pointermove'), 1, 'the pointer spotlight listens once');
+      assert.equal(listening('pointerdown'), 1, 'the click ripple listens once');
       await act(async () => control().props.onClick());
       assert.equal(control().props['aria-checked'], false);
       assert.equal(attrs.has('data-dpt-ui'), false);
-      assert.equal(layers.size, 0);
-      assert.equal(frames.size, 0);
-      assert.equal(keyHandlers.size, 0);
+      assert.equal(attrs.has('data-dpt-busy'), false);
+      assert.equal(listening('pointermove'), 0);
+      assert.equal(listening('pointerdown'), 0);
       await withSettings(fixture({ snapshot: windows(), storage }), async fresh => {
         assert.equal(fresh.root.findByProps({ role: 'switch', 'aria-label': 'visualEffects' }).props['aria-checked'], false);
       });
       await act(async () => control().props.onClick());
-      assert.deepEqual([...layers].map(layer => layer.tagName), ['canvas']);
+      assert.equal(attrs.has('data-dpt-ui'), true);
+      assert.equal(listening('pointermove'), 1);
       await act(async () => bridge.update(renderBridge('standard')));
-      // Leaving Deep PTC keeps the effects for a short grace, so a switch between conversations never flips them.
+      // Leaving Deeper PTC keeps the effects for a short grace, so a switch between conversations never flips them.
       assert.equal(attrs.has('data-dpt-ui'), true);
       await act(async () => { await new Promise(resolve => setTimeout(resolve, 500)); });
       assert.equal(attrs.has('data-dpt-ui'), false);
-      assert.equal(layers.size, 0);
-      assert.equal(keyHandlers.size, 0);
+      assert.equal(listening('pointermove'), 0);
     });
   } finally {
     await act(async () => bridge?.unmount());
     f.dispose();
   }
-  assert.equal(layers.size, 0);
-  assert.equal(frames.size, 0);
+  assert.equal(listening('pointermove'), 0);
 });
 
-test('an appearance plugin turns effects off by default, but an explicit choice wins', async () => {
+test('the effects are off unless the viewer asks for them, and an explicit choice wins', async () => {
   const styled = { ...fakeDocument(), querySelector: selector => selector === 'style[data-plugin="dsh-claude-style"]' ? {} : null };
-  await withSettings(fixture({ snapshot: windows(), browser: { document: styled } }), async view => {
+  await withSettings(fixture({ snapshot: windows(), seed: false, browser: { document: styled } }), async view => {
     assert.equal(view.root.findByProps({ role: 'switch', 'aria-label': 'visualEffects' }).props['aria-checked'], false);
-    assert.match(text(view), /visualEffectsAuto/u);
   });
-  const chosen = new Map([['dsh-deep-ptc-mode:visual-effects', '1']]);
+  const chosen = new Map([['dsh-deeper-ptc:visual-effects', '1']]);
   await withSettings(fixture({ snapshot: windows(), storage: chosen, browser: { document: styled } }), async view => {
     assert.equal(view.root.findByProps({ role: 'switch', 'aria-label': 'visualEffects' }).props['aria-checked'], true);
     assert.match(text(view), /visualEffectsHint/u);
@@ -581,7 +586,7 @@ test('the reload button resets only the current conversation through the host co
     assert.match(text(view), /example-plugin/u);
     const reload = view.root.findAllByType('button').find(node => node.props['aria-label'] === 'toolReset');
     await act(async () => { await reload.props.onClick(); });
-    assert.deepEqual(plain(f.calls), [['session-A', '/deep-ptc-reset-tools', []]]);
+    assert.deepEqual(plain(f.calls), [['session-A', '/deeper-ptc-reset-tools', []]]);
     assert.match(text(view), /toolResetDone/u);
   });
 });
@@ -634,7 +639,7 @@ test('without settings or a readable tool state the panel keeps the reload butto
   });
 });
 
-test('other modes have no Deep PTC side panel or capsule', async () => {
+test('other modes have no Deeper PTC side panel or capsule', async () => {
   const f = fixture({ snapshot: windows() });
   await withPanel(f, { preset: 'standard', activity: { v: 1, outputs: outputs(2), ssh: [{ host: 'x-host', ok: true, count: 1, turn: 1 }] } }, async view => {
     assert.equal(view.toJSON(), null);
@@ -647,37 +652,40 @@ test('other modes have no Deep PTC side panel or capsule', async () => {
 
 test('the settings page holds the form, the effects switch and copyable diagnostics', async () => {
   const f = fixture({ snapshot: windows() });
-  const page = f.slots.get('settings.section#deep-ptc');
+  const page = f.slots.get('settings.section#deeper-ptc');
   let view;
   await act(async () => { view = Renderer.create(React.createElement(page.render, {})); });
   try {
-    assert.equal(view.root.findAllByType('form').length, 2, 'the environment form and the Deep Group CLI paths form');
+    assert.equal(view.root.findAllByType('form').length, 1, 'the environment form');
     assert.equal(view.root.findAllByProps({ role: 'switch', 'aria-label': 'visualEffects' }).length, 1);
     const copy = view.root.findAllByType('button').find(node => node.props.children === 'diagCopy');
     await act(async () => copy.props.onClick());
-    assert.match(view.root.findByType('pre').props.children, /dsh-deep-ptc-mode client \| effects=/u);
+    assert.match(view.root.findByType('pre').props.children, /dsh-deeper-ptc client \| effects=/u);
   } finally { await act(async () => view.unmount()); }
 });
 
-test('effects animate only opacity or transform while looping, and never take keys or window dragging', () => {
+test('effects loop on paint-only properties and never take keys or window dragging', () => {
   const source = readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8');
-  // An !important box-shadow beats an animation, so the focus rule must step aside while the agent works.
-  assert.match(source, /\$\{ON\}:not\(\[data-dpt-busy\]\) \$\{COMPOSER\}:focus-within\{box-shadow:/u);
-  assert.match(source, /\$\{ON\}\[data-dpt-busy\] \$\{COMPOSER\}::after\{animation:dpt-glow/u);
-  assert.match(source, /@keyframes dpt-glow\{0%,100%\{opacity:\.3\}50%\{opacity:1\}\}/u);
+  // The busy border runs a gradient's background position; no loop animates box-shadow.
+  assert.match(source, /\$\{ON\}\[data-dpt-busy\] \$\{COMPOSER\}::before\{opacity:1;padding:2\.5px;animation:dpt-sheen/u);
+  assert.match(source, /@keyframes dpt-sheen\{from\{background-position:0% 0\}to\{background-position:300% 0\}\}/u);
+  assert.match(source, /@keyframes dpt-spin\{to\{transform:rotate\(360deg\)\}\}/u);
   assert.match(source, /@keyframes dpt-dot-flash\{0%,100%\{opacity:1\}50%\{opacity:\.35\}\}/u);
   assert.doesNotMatch(source, /dpt-breathe/u, 'no animated box-shadow');
+  assert.doesNotMatch(source, /dpt-glow/u, 'the retired glow loop went with the sparks');
   assert.doesNotMatch(source, /:focus-within::before\{opacity:1;animation/u, 'focus does not start a loop');
-  assert.match(source, /\.dpt-fx\{[^}]*pointer-events:none;-webkit-app-region:initial!important/u);
+  assert.match(source, /\.dpt-ripple\{[^}]*pointer-events:none/u, 'the click ripple never takes the pointer');
+  assert.doesNotMatch(source, /-webkit-app-region:drag/u, 'nothing claims the window drag region');
+  assert.doesNotMatch(source, /dpt-fx|watchFx/u, 'the composer sparks are gone');
   assert.doesNotMatch(source, /ctrlKey|metaKey/u, 'no keyboard shortcuts');
   assert.doesNotMatch(source, /setInterval\(update/u, 'no polling of the active session');
   assert.doesNotMatch(source, /getComputedStyle/u, 'host elements are found by their own attributes');
 });
 
 // Render the dock host and the toolbar capsule of one conversation together, as the composer does.
-async function withComposer(f, { preset = 'deep-ptc', sessionId = 'deep' } = {}, body) {
+async function withComposer(f, { preset = 'deeper-ptc', sessionId = 'deep' } = {}, body) {
   f.document.sessionId = sessionId;
-  const toolbar = f.slots.get('conversation.input.right#deep-ptc-capsule');
+  const toolbar = f.slots.get('conversation.input.right#deeper-ptc-capsule');
   const props = { sessionId, ...f.dock.slot.inject(sessionId),
     useProjection: key => key === 'agentPreset' ? preset : key === 'deepPtcTools' ? noTools : undefined,
     useSessionStatus: select => select(new Map()), useSessions: select => select({}) };
@@ -696,15 +704,15 @@ const claudeStyled = () => {
   return document;
 };
 
-test('the capsule stays below the composer by default and moves into the toolbar beside dsh-claude-style', async () => {
-  const plainHost = fixture({ snapshot: windows() });
-  assert.ok(plainHost.slots.has('conversation.input.right#deep-ptc-capsule'), 'the toolbar slot is registered');
+test('auto placement docks the capsule below the composer and moves it into the toolbar beside dsh-claude-style', async () => {
+  const plainHost = fixture({ snapshot: windows(), storage: new Map([[CAPSULE_KEY, 'auto']]) });
+  assert.ok(plainHost.slots.has('conversation.input.right#deeper-ptc-capsule'), 'the toolbar slot is registered');
   await withComposer(plainHost, {}, async (view, within) => {
     assert.equal(capsules(within('dock')).length, 1);
     assert.equal(capsules(within('toolbar')).length, 0);
     assert.equal(within('dock').findByProps({ className: 'dpt-capsule-row' }).props['data-placement'], 'dock');
   });
-  const styled = fixture({ snapshot: windows(), browser: { document: claudeStyled() } });
+  const styled = fixture({ snapshot: windows(), storage: new Map([[CAPSULE_KEY, 'auto']]), browser: { document: claudeStyled() } });
   await withComposer(styled, {}, async (view, within) => {
     // The dock keeps its marker and the panel, but takes no row.
     const row = within('dock').findByProps({ className: 'dpt-capsule-row' });
@@ -724,19 +732,20 @@ test('the capsule stays below the composer by default and moves into the toolbar
 
 test('the capsule position is a remembered choice, and hidden leaves the sidebar tab as the way back', async () => {
   const storage = new Map();
-  const f = fixture({ snapshot: windows(), storage });
-  const page = f.slots.get('settings.section#deep-ptc');
+  const f = fixture({ snapshot: windows(), storage, seed: false });
+  const page = f.slots.get('settings.section#deeper-ptc');
   let settings;
   await act(async () => { settings = Renderer.create(React.createElement(page.render, {})); });
   const group = () => settings.root.findByProps({ role: 'radiogroup', 'aria-label': 'capsulePlacement' });
   const option = label => group().findAll(node => node.props.role === 'radio' && node.props.children === label)[0];
   try {
-    assert.equal(option('placementAuto').props['aria-checked'], true);
+    assert.equal(option('placementHidden').props['aria-checked'], true, 'the capsule is hidden unless the viewer chooses otherwise');
+    await act(async () => option('placementAuto').props.onClick());
     assert.match(text(settings), /placementAutoNow/u);
     await act(async () => option('placementHidden').props.onClick());
-    assert.equal(storage.get('dsh-deep-ptc-mode:capsule-placement'), 'hidden');
+    assert.equal(storage.get('dsh-deeper-ptc:capsule-placement'), 'hidden');
     // The tab type is listed on the new-tab guide while the capsule is hidden.
-    assert.deepEqual(plain(f.tabTypes.at(-1).guide.map(entry => entry.id)), ['deep-ptc']);
+    assert.deepEqual(plain(f.tabTypes.at(-1).guide.map(entry => entry.id)), ['deeper-ptc']);
     await withComposer(f, {}, async (view, within) => {
       assert.equal(capsules(view.root).length, 0);
       await act(async () => view.root.findByProps({ className: 'dpt-sidecar' }).findByProps({ 'aria-label': 'panelClose' }).props.onClick());
@@ -752,7 +761,7 @@ test('the capsule position is a remembered choice, and hidden leaves the sidebar
     await act(async () => option('placementDock').props.onClick());
     assert.deepEqual(plain(f.tabTypes.at(-1).guide), []);
   } finally { await act(async () => settings.unmount()); }
-  await withComposer(fixture({ snapshot: windows(), storage: new Map([['dsh-deep-ptc-mode:capsule-placement', 'toolbar']]) }), {},
+  await withComposer(fixture({ snapshot: windows(), storage: new Map([['dsh-deeper-ptc:capsule-placement', 'toolbar']]) }), {},
     async (view, within) => assert.equal(capsules(within('toolbar')).length, 1, 'a stored choice applies without compact themes'));
 });
 
@@ -768,7 +777,7 @@ test('the side panel edge resizes the panel within bounds and remembers the widt
     await act(async () => handle().props.onKeyDown({ key: 'ArrowLeft', shiftKey: false, preventDefault() {} }));
     await settle();
     assert.equal(sidecar().props.style.width, 296);
-    assert.equal(storage.get('dsh-deep-ptc-mode:side-panel-width'), '296');
+    assert.equal(storage.get('dsh-deeper-ptc:side-panel-width'), '296');
     // Dragging the left edge leftwards widens the panel; the release is what gets remembered.
     const listeners = {};
     const target = { addEventListener: (type, fn) => { listeners[type] = fn; }, removeEventListener: type => { delete listeners[type]; }, setPointerCapture() {} };
@@ -776,19 +785,19 @@ test('the side panel edge resizes the panel within bounds and remembers the widt
     await act(async () => listeners.pointermove({ clientX: 700 }));
     await settle();
     assert.equal(sidecar().props.style.width, 496);
-    assert.equal(storage.get('dsh-deep-ptc-mode:side-panel-width'), '296', 'not written while dragging');
+    assert.equal(storage.get('dsh-deeper-ptc:side-panel-width'), '296', 'not written while dragging');
     await act(async () => listeners.pointermove({ clientX: 0 }));
     await act(async () => listeners.pointerup({}));
     await settle();
     assert.equal(sidecar().props.style.width, 640, 'clamped to the room left for the conversation');
-    assert.equal(storage.get('dsh-deep-ptc-mode:side-panel-width'), '640');
+    assert.equal(storage.get('dsh-deeper-ptc:side-panel-width'), '640');
     assert.equal(Object.keys(listeners).length, 0, 'the drag listeners are removed on release');
     await act(async () => handle().props.onDoubleClick());
     await settle();
     assert.equal(sidecar().props.style.width, 280);
   });
   // The remembered width shrinks to fit a smaller room instead of covering the conversation.
-  const small = fixture({ snapshot: windows(), storage: new Map([['dsh-deep-ptc-mode:side-panel-width', '600']]) });
+  const small = fixture({ snapshot: windows(), storage: new Map([['dsh-deeper-ptc:side-panel-width', '600']]) });
   small.document.width = 900;
   await withPanel(small, {}, async view => {
     assert.equal(view.root.findByProps({ className: 'dpt-sidecar' }).props.style.width, 360);
@@ -808,7 +817,7 @@ test('a widget pinned to the bottom-right corner leaves the panel bottom clear',
   });
 });
 
-test('moving between two Deep PTC conversations never removes and re-adds the effects', async () => {
+test('moving between two Deeper PTC conversations never removes and re-adds the effects', async () => {
   const document = fakeDocument();
   const writes = [];
   const attrs = new Set();
@@ -818,8 +827,8 @@ test('moving between two Deep PTC conversations never removes and re-adds the ef
     hasAttribute: name => attrs.has(name), removeAttribute: name => attrs.delete(name), appendChild() {},
   });
   const f = fixture({ snapshot: windows(), activeEffects: true, browser: { document, MutationObserver: class { observe() {} disconnect() {} } } });
-  const bridge = id => f.slots.get('conversation.session.header.actions#deep-ptc-session').render({
-    sessionId: id, useProjection: () => 'deep-ptc', useSessionStatus: () => new Map() });
+  const bridge = id => f.slots.get('conversation.session.header.actions#deeper-ptc-session').render({
+    sessionId: id, useProjection: () => 'deeper-ptc', useSessionStatus: () => new Map() });
   let view;
   try {
     await act(async () => { view = Renderer.create(bridge('a')); });
@@ -832,8 +841,8 @@ test('moving between two Deep PTC conversations never removes and re-adds the ef
     assert.equal(attrs.has('data-dpt-ui'), true);
     // A later session update that keeps the effects on writes nothing: the state is compared first.
     writes.length = 0;
-    await act(async () => view.update(f.slots.get('conversation.session.header.actions#deep-ptc-session').render({
-      sessionId: 'b', useProjection: () => 'deep-ptc', useSessionStatus: () => new Map([['b', { running: true }]]) })));
+    await act(async () => view.update(f.slots.get('conversation.session.header.actions#deeper-ptc-session').render({
+      sessionId: 'b', useProjection: () => 'deeper-ptc', useSessionStatus: () => new Map([['b', { running: true }]]) })));
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 250)); });
     assert.deepEqual(writes, [], 'an unchanged on-state touches no DOM');
   } finally {
@@ -878,7 +887,7 @@ test('the effects never rewrite host design tokens, fonts or every control on th
 });
 
 test('opening an older layout drops retired sections and preserves the remaining order', async () => {
-  const key = 'dsh-deep-ptc-mode:panel-order';
+  const key = 'dsh-deeper-ptc:panel-order';
   const storage = new Map([[key, JSON.stringify(['ssh', 'retired', 'environment'])]]);
   const f = fixture({ snapshot: windows(), storage });
   await withPanel(f, {}, async view => {
@@ -922,7 +931,7 @@ test('panel sections reorder by drag or keyboard, and the order is remembered', 
     await act(async () => grips()[0].props.onKeyDown({ key: 'ArrowDown', preventDefault() {} }));
     assert.deepEqual(order(), ['environment', 'sshTitle', 'sleepSection', 'creativeSwitch', 'projectTab', 'agentsTitle', 'jobsTitle', 'toolsSection', 'outputsTitle']);
   });
-  assert.deepEqual(JSON.parse(storage.get('dsh-deep-ptc-mode:panel-order')), ['environment', 'ssh', 'sleep', 'creative', 'project', 'agents', 'jobs', 'tools', 'outputs'], 'hidden sections keep a place too');
+  assert.deepEqual(JSON.parse(storage.get('dsh-deeper-ptc:panel-order')), ['environment', 'ssh', 'sleep', 'creative', 'project', 'agents', 'jobs', 'tools', 'outputs'], 'hidden sections keep a place too');
 });
 
 test('the panel location setting moves the whole panel into the right sidebar tab', async () => {
@@ -934,13 +943,13 @@ test('the panel location setting moves the whole panel into the right sidebar ta
     const option = label => group.findAll(node => node.props.role === 'radio' && node.props.children === label)[0];
     assert.equal(option('locationBeside').props['aria-checked'], true, 'beside the conversation by default');
     await act(async () => option('locationSidebar').props.onClick());
-    assert.equal(storage.get('dsh-deep-ptc-mode:panel-location'), 'sidebar');
+    assert.equal(storage.get('dsh-deeper-ptc:panel-location'), 'sidebar');
   });
-  assert.deepEqual(plain(f.tabTypes.at(-1).guide.map(entry => entry.id)), ['deep-ptc'], 'the sidebar page is offered on the new-tab guide');
+  assert.deepEqual(plain(f.tabTypes.at(-1).guide.map(entry => entry.id)), ['deeper-ptc'], 'the sidebar page is offered on the new-tab guide');
   await withComposer(f, {}, async (view, within) => {
     assert.equal(view.root.findAllByProps({ className: 'dpt-sidecar' }).length, 0, 'nothing docks beside the conversation');
     await act(async () => capsules(within('dock'))[0].props.onClick());
-    assert.deepEqual(plain(opened), [{ kind: 'deep-ptc', options: { revealIfOpened: true } }], 'the capsule opens the sidebar page');
+    assert.deepEqual(plain(opened), [{ kind: 'deeper-ptc', options: { revealIfOpened: true } }], 'the capsule opens the sidebar page');
     assert.equal(view.root.findAllByProps({ className: 'dpt-sidecar' }).length, 0);
     let tab;
     await act(async () => { tab = Renderer.create(React.createElement(f.legacy.render, { sessionId: 'deep' })); });
@@ -960,16 +969,16 @@ test('with dsh-better-sidebar the panel is one of its pages and the capsule open
     openTab: (seed, scope) => opened.push({ seed, scope }),
   };
   const nativeOpens = [];
-  const f = fixture({ snapshot: windows(), betterSidebar, storage: new Map([['dsh-deep-ptc-mode:panel-location', 'sidebar']]),
+  const f = fixture({ snapshot: windows(), betterSidebar, storage: new Map([['dsh-deeper-ptc:panel-location', 'sidebar']]),
     sidebar: { openTab: kind => nativeOpens.push(kind) } });
   assert.equal(registered.length, 1);
-  assert.equal(registered[0].id, 'deep-ptc:panel');
+  assert.equal(registered[0].id, 'deeper-ptc:panel');
   assert.equal(registered[0].single, true);
   assert.equal(registered[0].title(), 'sideTitle');
-  assert.deepEqual(plain(f.tabTypes.at(-1).guide), [], 'no second Deep PTC entry beside better-sidebar’s own');
+  assert.deepEqual(plain(f.tabTypes.at(-1).guide), [], 'no second Deeper PTC entry beside better-sidebar’s own');
   await withComposer(f, {}, async (view, within) => {
     await act(async () => capsules(within('dock'))[0].props.onClick());
-    assert.deepEqual(plain(opened), [{ seed: { type: 'deep-ptc:panel' }, scope: { sessionId: 'deep' } }]);
+    assert.deepEqual(plain(opened), [{ seed: { type: 'deeper-ptc:panel' }, scope: { sessionId: 'deep' } }]);
     assert.deepEqual(nativeOpens, []);
     let page;
     await act(async () => { page = Renderer.create(registered[0].component({ scope: { sessionId: 'deep' } })); });
@@ -978,7 +987,7 @@ test('with dsh-better-sidebar the panel is one of its pages and the capsule open
   });
   let other;
   await act(async () => { other = Renderer.create(registered[0].component({ scope: { sessionId: 'elsewhere' } })); });
-  try { assert.match(text(other), /sideOtherMode/u, 'a conversation without a Deep PTC panel shows what applies to new sessions'); }
+  try { assert.match(text(other), /sideOtherMode/u, 'a conversation without a Deeper PTC panel shows what applies to new sessions'); }
   finally { await act(async () => other.unmount()); }
 });
 
@@ -992,16 +1001,20 @@ test('the project editor button finds the Project cards view in the host’s mor
   const base = document.querySelectorAll;
   document.querySelectorAll = selector => selector === '[role="menu"] [role="menuitem"]' ? (expanded ? [item] : []) : base(selector);
   document.querySelector = selector => selector === '[data-conversation-tabs]' ? tabRow : null;
+  // The handler polls its own 10 × 30ms window for the menu items, so wait for the clicks instead of a fixed sleep.
+  const settle = async wanted => {
+    for (let waited = 0; waited < 3000 && clicks.length < wanted; waited += 25) await new Promise(resolve => setTimeout(resolve, 25));
+  };
   const f = fixture({ snapshot: windows(), browser: { document } });
   await withPanel(f, {}, async view => {
     const button = view.root.findAll(node => node.type === 'button' && node.props.children === 'projectPanelEdit')[0];
-    await act(async () => { button.props.onClick(); await new Promise(resolve => setTimeout(resolve, 80)); });
+    await act(async () => { button.props.onClick(); await settle(2); });
     assert.deepEqual(clicks, ['more', 'item'], 'the menu opens and the Project cards item is chosen');
     assert.doesNotMatch(text(view), /projectPanelNoTab/u);
     item.textContent = 'other';
     clicks.length = 0;
     expanded = false;
-    await act(async () => { button.props.onClick(); await new Promise(resolve => setTimeout(resolve, 450)); });
+    await act(async () => { button.props.onClick(); await settle(2); });
     assert.deepEqual(clicks, ['more', 'more'], 'a miss closes the menu again');
     assert.match(text(view), /projectPanelNoTab/u);
   });
@@ -1018,7 +1031,7 @@ test('the side panel switches deep sleep mode on and off, and shows the running 
     assert.equal(toggle.props['aria-checked'], false, 'the switch reads off');
     await act(async () => { toggle.props.onClick(); });
     assert.equal(f.calls.at(-1)[0], 'deep', 'the command runs in this conversation');
-    assert.match(f.calls.at(-1)[1], /^\/deep-ptc-sleep \{"action":"on"\}$/u);
+    assert.match(f.calls.at(-1)[1], /^\/deeper-ptc-sleep \{"action":"on"\}$/u);
   });
   const running = { ...off, on: true, phase: 'running', objective: '把迁移做完', cards: [{ id: 'sleep-1-1', title: '目标', count: 2 }], answered: 1, rounds: 3 };
   await withPanel(f, { sleep: running }, async view => {
@@ -1028,7 +1041,7 @@ test('the side panel switches deep sleep mode on and off, and shows the running 
     const note = JSON.stringify(section.findAllByType('p').map(node => node.props.children));
     assert.deepEqual(JSON.parse(note), ['sleepHintOff'], 'the description never changes with the run; progress stays out of the sidebar');
     await act(async () => { toggle.props.onClick(); });
-    assert.match(f.calls.at(-1)[1], /^\/deep-ptc-sleep \{"action":"off"\}$/u, 'clicking an on switch turns it off');
+    assert.match(f.calls.at(-1)[1], /^\/deeper-ptc-sleep \{"action":"off"\}$/u, 'clicking an on switch turns it off');
   });
 });
 
@@ -1074,7 +1087,7 @@ test('the project section lists related workspaces and saves this conversation�
     assert.deepEqual(rows(), ['r', 'app', 'child', 'lib']);
     assert.equal(box('lib').props.checked, false);
     await act(async () => box('lib').props.onChange());
-    assert.equal(f.calls.at(-1)[1], '/deep-ptc-project ' + JSON.stringify({ op: 'access', include: ['/r/lib'], exclude: ['/r/app/child/deep'], noChildren: false, serverNotice: true }));
+    assert.equal(f.calls.at(-1)[1], '/deeper-ptc-project ' + JSON.stringify({ op: 'access', include: ['/r/lib'], exclude: ['/r/app/child/deep'], noChildren: false, serverNotice: true }));
     // Deeper children open on request.
     const closed = view.root.findAll(item => item.props.className === 'dpt-access-twist' && item.props['aria-expanded'] === false);
     assert.equal(closed.length, 2, 'child and lib have nested workspaces');
@@ -1093,7 +1106,7 @@ test('the project section lists related workspaces and saves this conversation�
 });
 
 test('the virtual DSH card shows its title and buttons, never a progress text', async () => {
-  const status = { state: 'installing', package: 'C:/tmp/dsh-deep-ptc-mode-9.9.9.tgz', added: [{ name: 'extra' }] };
+  const status = { state: 'installing', package: 'C:/tmp/dsh-deeper-ptc-9.9.9.tgz', added: [{ name: 'extra' }] };
   const f = fixture({ snapshot: windows({ pluginLab: true }), outcome: { ok: true, value: { result: { kind: 'success', text: '[dpt:virtual] ' + JSON.stringify(status) } } } });
   await withPanel(f, { creative: { v: 1, on: true, subagent: false } }, async view => {
     const card = view.root.find(node => node.props.className === 'dpt-virtual');
@@ -1102,4 +1115,71 @@ test('the virtual DSH card shows its title and buttons, never a progress text', 
     assert.doesNotMatch(text, /virtualState_|virtualStep_|9\.9\.9|extra/u, 'no state badge, steps or package line');
     assert.ok(card.findAllByType('button').some(node => node.props.disabled === true), 'start waits while it is busy');
   });
+});
+
+// ---- The host's own Session panel -------------------------------------------------------------
+const NATIVE_SECTION = 'conversation.session.panel.section#deeper-ptc';
+
+// Mount one slot entry (the native section or the composer dock) for a conversation.
+async function mount(f, entry, sessionId = 'deep', preset = 'deeper-ptc') {
+  f.document.sessionId = sessionId;
+  const injected = entry.slot.inject(sessionId);
+  let view;
+  await act(async () => { view = Renderer.create(React.createElement(entry.render, { ...injected, sessionId,
+    useProjection: key => key === 'agentPreset' ? preset : undefined,
+    useSessionStatus: select => select(new Map()), useSessions: select => select({}) })); });
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
+  return view;
+}
+
+test('the host session panel hosts the Deeper PTC controls, and the sidecar stands down', async () => {
+  const f = fixture({ snapshot: windows() });
+  const entry = f.slots.get(NATIVE_SECTION);
+  assert.ok(entry, 'registered on conversation.session.panel.section');
+  assert.equal(entry.slot.order, 5);
+  assert.equal(entry.slot.label(), 'sideTitle');
+  assert.equal(entry.slot.locale, 'deeper-ptc');
+  const native = await mount(f, entry);
+  try {
+    assert.equal(native.root.findAll(node => node.props.className === 'dpt-native-panel').length, 1);
+    assert.ok(native.root.findAll(node => node.props.className === 'dpt-panel').length > 0, 'the whole panel is drawn in the host section');
+    assert.deepEqual(sections(native), ['environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'agentsTitle', 'jobsTitle', 'outputsTitle', 'sshTitle', 'toolsSection']);
+    // The same conversation's composer dock draws the capsule, but no second copy of the panel.
+    const dock = await mount(f, f.dock);
+    try {
+      assert.equal(dock.root.findAll(node => node.props.className === 'dpt-sidecar').length, 0, 'no panel beside the conversation');
+      const capsule = dock.root.find(node => node.type === 'button' && node.props.className === 'dpt-capsule');
+      assert.equal(capsule.props['aria-expanded'], true, 'the capsule reports the host panel as open');
+    } finally { await act(async () => dock.unmount()); }
+  } finally { await act(async () => native.unmount()); }
+});
+
+test('the host panel drops the sections it already draws, and the sidecar returns when it closes', async () => {
+  const f = fixture({ snapshot: windows(), sectionIds: ['environment', 'subagents', 'outputs', 'ssh'], activityIds: ['background-jobs'] });
+  const native = await mount(f, f.slots.get(NATIVE_SECTION));
+  try {
+    assert.deepEqual(sections(native), ['environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'toolsSection'],
+      'subagents, background jobs, output files and SSH stay in the host panel');
+    assert.match(text(native), /sleepNeedsConfirmation/u, 'the sleep section says how it starts, compactly');
+    assert.match(text(native), /"title":"sleepHintOff"/u, 'the long explanation stays as its tooltip');
+  } finally { await act(async () => native.unmount()); }
+  // Unmounted: the host has no section, so the docked panel is the way in again.
+  const dock = await mount(f, f.dock);
+  try { assert.ok(dock.root.findAll(node => node.props.className === 'dpt-sidecar').length > 0); }
+  finally { await act(async () => dock.unmount()); }
+});
+
+test('a conversation in another mode draws nothing in the host panel', async () => {
+  const f = fixture({ snapshot: windows() });
+  const view = await mount(f, f.slots.get(NATIVE_SECTION), 'deep', 'ptc');
+  try { assert.equal(view.toJSON(), null); } finally { await act(async () => view.unmount()); }
+});
+
+test('a section whose feature is off is named, not silently missing', async () => {
+  const f = fixture({ snapshot: windows({ creativeMode: false }), sectionIds: ['subagents'] });
+  const native = await mount(f, f.slots.get(NATIVE_SECTION));
+  try {
+    assert.match(JSON.stringify(native.toJSON()), /panelFeatureOff/u, 'the closed section says it is off in settings');
+    assert.ok(sections(native).includes('creativeSwitch'), 'its title stays in place');
+  } finally { await act(async () => native.unmount()); }
 });

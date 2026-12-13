@@ -7,7 +7,7 @@ export function createSkillCard({ React, h, tf, commandText, SkillSwitch, projec
     h('path', { d: 'M3.5 2.75h6.25L12.5 5.5v7.75H3.5z', stroke: 'currentColor', strokeWidth: 1.3, strokeLinejoin: 'round' }),
     h('path', { d: 'M9.5 2.75V5.75h3M5.75 8.5h4.5M5.75 10.75h3', stroke: 'currentColor', strokeWidth: 1.3, strokeLinecap: 'round' }));
 
-  // Deep PTC's own skills carry a summary in the display language; other skills show the catalog text.
+  // Deeper PTC's own skills carry a summary in the display language; other skills show the catalog text.
   function skillSummary(row, t) {
     const key = 'skillDesc:' + row.name;
     const localized = t(key);
@@ -50,15 +50,15 @@ export function createSkillCard({ React, h, tf, commandText, SkillSwitch, projec
   }
 
   function SkillDock(props) {
-    // Registered for every session; only the main Deep PTC conversation reads the skill projection.
+    // Registered for every session; only the main Deeper PTC conversation reads the skill projection.
     let preset;
     try { preset = props.useProjection('agentPreset'); } catch { return null; }
     const delegated = projectionValue(props.useProjection, 'deepPtcCards')?.delegated;
-    if (preset !== 'deep-ptc' || delegated) return null;
+    if (preset !== 'deeper-ptc' || delegated) return null;
     return h(SkillQuestion, props);
   }
 
-  // A component of its own so the projection hook runs on every render of a Deep PTC dock.
+  // A component of its own so the projection hook runs on every render of a Deeper PTC dock.
   function SkillQuestion(props) {
     // Projection failures are not caught: a silent null would make a broken card look like "no question".
     const state = props.useProjection('deepPtcSkills');
@@ -74,7 +74,7 @@ export function createSkillCard({ React, h, tf, commandText, SkillSwitch, projec
     return h('span', { hidden: true, 'data-dpt-hidden-command': SKILL_COMMAND_NAME });
   }
 
-  const SKILL_COMMAND_NAME = 'deep-ptc-skill-state';
+  const SKILL_COMMAND_NAME = 'deeper-ptc-skill-state';
 
   function runSkillCommand(child, sessionId, payload) {
     const execute = child.remote?.commands?.execute;

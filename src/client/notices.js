@@ -1,5 +1,5 @@
 export function createNotices() {
-  // Deep PTC also asks every decision as a native question for DSH Go (lib/mobile-mirror.mjs). This
+  // Deeper PTC also asks every decision as a native question for DSH Go (lib/mobile-mirror.mjs). This
   // client shows the card itself, so it keeps such a request open without drawing it: whoever answers
   // first settles it, and a phone that connects later still receives it.
   const MIRROR_PREFIX = 'dpt:';
@@ -23,7 +23,7 @@ export function createNotices() {
     try {
       const sessionId = waiting.scopeOf?.(owner);
       if (typeof sessionId !== 'string' || sessionId === '' || typeof waiting.publish !== 'function') return () => {};
-      return waiting.publish({ key: `deep-ptc:${sessionId}:${++waitingSerial}`, kind: 'question', sessionId }, async () => {});
+      return waiting.publish({ key: `deeper-ptc:${sessionId}:${++waitingSerial}`, kind: 'question', sessionId }, async () => {});
     } catch { return () => {}; }
   }
   function installWaiting(child) {
@@ -35,7 +35,7 @@ export function createNotices() {
       if (waiting.publish !== publish) return;
       waiting.publish = undefined;
       waiting.scopeOf = undefined;
-    }, 'deep-ptc: waiting dot');
+    }, 'deeper-ptc: waiting dot');
   }
 
   // The host's own question box registered before this plugin and answers without passing on, so the
@@ -55,7 +55,7 @@ export function createNotices() {
         return child.on(key, listener, { prepend: true });
       }
     } catch { /* keep the plain registration */ }
-    try { console.warn('[deep-ptc] could not take the front seat for ' + event + '; a mirrored native question may be drawn twice.'); } catch { /* no console */ }
+    try { console.warn('[deeper-ptc] could not take the front seat for ' + event + '; a mirrored native question may be drawn twice.'); } catch { /* no console */ }
     return dispose;
   }
 
@@ -91,7 +91,7 @@ export function createNotices() {
   async function saved(id) {
     if (typeof fetch !== 'function') return undefined;
     if (library === undefined || Date.now() - libraryAt > 30000) {
-      const response = await fetch('/deep-ptc/sounds/list');
+      const response = await fetch('/deeper-ptc/sounds/list');
       if (!response.ok) return undefined;
       const body = await response.json();
       library = Array.isArray(body?.sounds) ? body.sounds : [];
@@ -101,7 +101,7 @@ export function createNotices() {
   }
   function playClip(row, volume) {
     if (typeof Audio !== 'function') return false;
-    const element = new Audio('/deep-ptc/sounds/clip/' + encodeURIComponent(row.id));
+    const element = new Audio('/deeper-ptc/sounds/clip/' + encodeURIComponent(row.id));
     element.volume = volume;
     element.addEventListener('loadedmetadata', () => {
       try { element.currentTime = Math.max(0, Number(row.start) || 0); } catch { /* keep from the start */ }
@@ -143,7 +143,7 @@ export function createNotices() {
       const unmark = markWaiting(this);
       return hold(request.signal).finally(unmark);
     };
-    child.effect(() => listenFirst(child, QUESTION_EVENT, question), 'deep-ptc: mirrored questions');
+    child.effect(() => listenFirst(child, QUESTION_EVENT, question), 'deeper-ptc: mirrored questions');
     const timers = new Map();
     const status = (id, running) => {
       clearTimeout(timers.get(id));
@@ -154,7 +154,7 @@ export function createNotices() {
     child.effect(() => {
       const dispose = child.remote.$on('api-session/status', status);
       return () => { for (const timer of timers.values()) clearTimeout(timer); dispose(); };
-    }, 'deep-ptc: task end sound');
+    }, 'deeper-ptc: task end sound');
   }
 
   return { installNotices, installWaiting, isMirror, listenFirst };

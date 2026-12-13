@@ -12,8 +12,7 @@ export function createFeatures({ React }) {
     projectCards: [],
     creativeMode: [],
     virtualDsh: ['creativeMode'],
-    deepGroup: [],
-    sounds: [],
+      sounds: [],
     notifySound: ['sounds', 'conversationCards'],
     notifyDone: ['sounds'],
   };

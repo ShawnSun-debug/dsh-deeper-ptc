@@ -1,4 +1,4 @@
-// Where the Deep PTC panel appears: its preferences (width, collapsed, capsule placement, location),
+// Where the Deeper PTC panel appears: its preferences (width, collapsed, capsule placement, location),
 // the capsule in the composer dock or toolbar, the panel docked beside the conversation or floating,
 // the right sidebar tab, and the resize handle. side-panel.js draws what is inside.
 export function createPanelHost({ React, h, ReactDOM, HOST, PLUGIN, Boundary, SESSIONS, appearancePlugin, envLabel, useSettingsForm, projectionValue, BETTER_TAB, BETTER, TAB_KIND, readStored, writeStored, subagentRows, DeepPtcPanel }) {
@@ -32,7 +32,7 @@ export function createPanelHost({ React, h, ReactDOM, HOST, PLUGIN, Boundary, SE
     return Number.isFinite(value) && value > 0 ? Math.round(value) : PANEL_WIDTH;
   };
 
-  const readPlacement = () => { const value = readStored(CAPSULE_KEY); return PLACEMENTS.includes(value) ? value : 'auto'; };
+  const readPlacement = () => { const value = readStored(CAPSULE_KEY); return PLACEMENTS.includes(value) ? value : 'hidden'; };
 
   const readLocation = () => { const value = readStored(LOCATION_KEY); return LOCATIONS.includes(value) ? value : 'beside'; };
 
@@ -45,6 +45,8 @@ export function createPanelHost({ React, h, ReactDOM, HOST, PLUGIN, Boundary, SE
     location: readLocation(),
     // Each mounted conversation's panel props (a ref), so a sidebar page can draw the same panel.
     hosts: new Map(),
+    // The host's own Session panel section of each conversation (a ref), while one is mounted.
+    native: new Map(),
     peek: new Map(), wide: new Map(), version: 0, subs: new Set(),
     subscribe(listener) { this.subs.add(listener); return () => this.subs.delete(listener); },
     emit() { this.version++; for (const listener of [...this.subs]) { try { listener(); } catch (error) { console.warn(`[${PLUGIN}]`, error); } } },
@@ -84,10 +86,16 @@ export function createPanelHost({ React, h, ReactDOM, HOST, PLUGIN, Boundary, SE
       writeStored(LOCATION_KEY, value);
       this.emit();
     },
-    // The capsule: in the sidebar location it opens the sidebar page; beside the conversation (or when
-    // no sidebar can open) it shows or hides the panel there.
+    // The capsule: in the sidebar location it opens the sidebar page; with the host's own section it
+    // brings that into view; beside the conversation (or when no sidebar can open) it toggles the panel.
     activate(id) {
       if (this.location === 'sidebar' && openInSidebar(id)) return;
+      const section = this.native.get(id);
+      if (section) {
+        section.current?.scrollIntoView?.({ block: 'nearest' });
+        section.current?.focus?.({ preventScroll: true });
+        return;
+      }
       this.toggle(id);
     },
     // Another window changed a preference.
@@ -101,7 +109,7 @@ export function createPanelHost({ React, h, ReactDOM, HOST, PLUGIN, Boundary, SE
     },
   };
 
-  // Open the Deep PTC page in the right sidebar: dsh-better-sidebar's page when it is loaded, the
+  // Open the Deeper PTC page in the right sidebar: dsh-better-sidebar's page when it is loaded, the
   // host's own tab otherwise. False when neither can open, so the caller falls back to the panel.
   function openInSidebar(sessionId) {
     try {
@@ -301,7 +309,45 @@ export function createPanelHost({ React, h, ReactDOM, HOST, PLUGIN, Boundary, SE
       onPointerDown, onKeyDown, onDoubleClick: () => PANEL.setWidth(clamp(PANEL_WIDTH), true) });
   }
 
-  // Mounted in the composer dock for every Deep PTC conversation, whatever the capsule placement: its
+  // Follow the actual section roster of the host's panel. An empty official activity still owns its
+  // section, so its id alone keeps the duplicate out of ours.
+  function useHostSections() {
+    const slots = HOST.ctx?.slots;
+    const activities = HOST.ctx?.get?.('sessionPanelActivities')?.registeredActivities;
+    const name = 'conversation.session.panel.section';
+    // The host returns a fresh array of winning registrations on every read; React needs a stable
+    // snapshot until the set of section ids actually changes.
+    const ids = React.useSyncExternalStore(listener => {
+      const offSlots = slots?.subscribe?.(name, listener);
+      const offActivities = activities?.subscribe?.(listener);
+      return () => { offSlots?.(); offActivities?.(); };
+    }, () => JSON.stringify([
+      ...(slots?.entriesOfSlot?.(name) ?? []).map(row => row.options.id),
+      ...(activities?.getSnapshot?.() ?? []).map(row => row.id),
+    ]));
+    return React.useMemo(() => new Set(JSON.parse(ids)), [ids]);
+  }
+
+  // The host's own Session panel draws the Deeper PTC controls, and keeps the sections it already
+  // has: subagents, background jobs, output files and SSH are not drawn twice.
+  function SessionPanelSection(props) {
+    const { sessionId, useProjection } = props;
+    const deep = projectionValue(useProjection, 'agentPreset') === 'deeper-ptc';
+    const hostSections = useHostSections();
+    const ref = React.useRef(null);
+    React.useEffect(() => {
+      if (!deep) return undefined;
+      PANEL.native.set(sessionId, ref);
+      PANEL.emit();
+      return () => {
+        if (PANEL.native.get(sessionId) === ref) { PANEL.native.delete(sessionId); PANEL.emit(); }
+      };
+    }, [deep, sessionId]);
+    return deep ? h('div', { className: 'dpt-native-panel', ref, tabIndex: -1 },
+      h(DeepPtcPanel, { ...props, key: sessionId, hostSections })) : null;
+  }
+
+  // Mounted in the composer dock for every Deeper PTC conversation, whatever the capsule placement: its
   // marker locates the conversation, and it owns the side panel. When the capsule sits elsewhere the
   // row is display:none, which keeps the marker (and closest()) working without taking a row.
   function PanelHost(props) {
@@ -321,8 +367,10 @@ export function createPanelHost({ React, h, ReactDOM, HOST, PLUGIN, Boundary, SE
       return () => { if (PANEL.hosts.get(sessionId) === latest) { PANEL.hosts.delete(sessionId); PANEL.emit(); } };
     }, [sessionId]);
     // In the sidebar location the panel never docks here; a peek remains the fallback when no sidebar opens.
-    const docked = PANEL.location !== 'sidebar' && !!layout?.wide && !PANEL.collapsed;
-    const open = docked || PANEL.peek.get(sessionId) === true;
+    // A conversation the host's own panel already hosts needs no second copy of the panel.
+    const native = PANEL.native.has(sessionId);
+    const docked = !native && PANEL.location !== 'sidebar' && !!layout?.wide && !PANEL.collapsed;
+    const open = !native && (docked || PANEL.peek.get(sessionId) === true);
     React.useEffect(() => {
       const region = layout?.region;
       if (!region) return undefined;
@@ -353,7 +401,7 @@ export function createPanelHost({ React, h, ReactDOM, HOST, PLUGIN, Boundary, SE
       h(DeepPtcPanel, props)), document.body) : null;
     return h(React.Fragment, null,
       h('div', { ref: marker, className: 'dpt-capsule-row', 'data-placement': placement },
-        placement === 'dock' ? h(CapsuleButton, { ...props, open }) : null,
+        placement === 'dock' ? h(CapsuleButton, { ...props, open: native || open }) : null,
         panel),
       open && !layout && typeof ReactDOM?.createPortal !== 'function' ? h(DeepPtcPanel, { ...props, inline: true }) : null);
   }
@@ -382,8 +430,8 @@ export function createPanelHost({ React, h, ReactDOM, HOST, PLUGIN, Boundary, SE
   }
 
   function DockHost(props) {
-    // Registered for every session; only Deep PTC sessions draw the capsule.
-    if (projectionValue(props.useProjection, 'agentPreset') !== 'deep-ptc') return null;
+    // Registered for every session; only Deeper PTC sessions draw the capsule.
+    if (projectionValue(props.useProjection, 'agentPreset') !== 'deeper-ptc') return null;
     return h(Boundary, null, h(PanelHost, props));
   }
 
@@ -391,7 +439,7 @@ export function createPanelHost({ React, h, ReactDOM, HOST, PLUGIN, Boundary, SE
   function ToolbarHost(props) {
     usePanel();
     const placement = resolvePlacement(useCompactComposer());
-    if (projectionValue(props.useProjection, 'agentPreset') !== 'deep-ptc' || placement !== 'toolbar') return null;
+    if (projectionValue(props.useProjection, 'agentPreset') !== 'deeper-ptc' || placement !== 'toolbar') return null;
     return h(Boundary, null, h(CapsuleButton, { ...props, compact: true }));
   }
 
@@ -422,5 +470,5 @@ export function createPanelHost({ React, h, ReactDOM, HOST, PLUGIN, Boundary, SE
     return h('span', { className: 'dpt-tab-title' }, t('sideTitle'));
   }
 
-  return { PLACEMENTS, LOCATIONS, PANEL, usePanel, useCompactComposer, resolvePlacement, DockHost, ToolbarHost, SidebarPanel, TabHost, TabTitle };
+  return { PLACEMENTS, LOCATIONS, PANEL, usePanel, useCompactComposer, resolvePlacement, DockHost, ToolbarHost, SidebarPanel, SessionPanelSection, TabHost, TabTitle };
 }

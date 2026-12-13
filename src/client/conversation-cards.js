@@ -57,8 +57,8 @@ export function createConversationCards({ React, h, tf, commandError, Boundary, 
     }));
   }
 
-  function BarsBlock({ block }) {
-    const peak = Math.max(...block.items.map(item => item.value), 0) || 1;
+  function BarsBlock({ block, sharedPeak }) {
+    const peak = sharedPeak || Math.max(...block.items.map(item => item.value), 0) || 1;
     return h('figure', { style: { margin: 0 } }, caption(block.title, block.unit),
       h('ul', { className: 'dpt-cc-bars' }, ...block.items.map((item, index) => h('li', { key: index, title: `${item.label}: ${withUnit(item.value, block.unit)}` },
         h('span', { className: 'dpt-cc-bar-label' }, item.label),
@@ -149,10 +149,53 @@ export function createConversationCards({ React, h, tf, commandError, Boundary, 
         item.value ? h('span', { className: 'dpt-cc-step-value' }, item.value) : null))));
   }
 
-  function TableBlock({ block }) {
-    return h('div', { className: 'dpt-cc-table-wrap' }, h('table', { className: 'dpt-cc-table' },
-      h('thead', null, h('tr', null, ...block.columns.map((column, index) => h('th', { key: index, scope: 'col' }, column)))),
-      h('tbody', null, ...block.rows.map((row, index) => h('tr', { key: index }, ...row.map((cell, column) => h('td', { key: column }, cell)))))));
+  // A table reads as it is. Inside an explorer view it can be filtered and sorted; both are local,
+  // so no keystroke reaches the model.
+  function TableBlock({ block, explore, t }) {
+    const [filter, setFilter] = React.useState('');
+    const [sort, setSort] = React.useState(null);
+    const rows = block.rows.filter(row => row.some(cell => cell.toLowerCase().includes(filter.trim().toLowerCase())));
+    if (sort) rows.sort((a, b) => sort.direction * a[sort.index].localeCompare(b[sort.index], undefined, { numeric: true }));
+    const heading = (column, index) => {
+      const direction = sort?.index === index ? sort.direction : 0;
+      return h('th', { key: index, scope: 'col', 'aria-sort': direction ? (direction > 0 ? 'ascending' : 'descending') : undefined },
+        explore ? h('button', { type: 'button', onClick: () => setSort({ index, direction: direction === 1 ? -1 : 1 }) },
+          column, direction > 0 ? ' ↑' : direction < 0 ? ' ↓' : ' ↕') : column);
+    };
+    return h('div', { className: 'dpt-cc-table-wrap' },
+      explore ? h('input', { className: 'dpt-cc-input', type: 'search', value: filter, placeholder: t('exploreFilter'),
+        'aria-label': t('exploreFilter'), onChange: event => setFilter(event.target.value) }) : null,
+      h('table', { className: 'dpt-cc-table' },
+        h('thead', null, h('tr', null, ...block.columns.map(heading))),
+        h('tbody', null, ...rows.map((row, index) => h('tr', { key: index }, ...row.map((cell, column) => h('td', { key: column }, cell)))))),
+      !rows.length ? h('p', { role: 'status' }, t('exploreEmpty')) : null);
+  }
+
+  // A presentation has no seat in the decision ledger. Only a separate,
+  // explicit card action can send information or execute anything.
+  function ExplorerBlock({ block, t }) {
+    const [index, select] = React.useState(0);
+    const view = block.views[index] ?? block.views[0];
+    const label = block.title || t('explorePosition');
+    const viewBlock = (child, i) => {
+      // Corresponding bars keep one scale, even when the largest reading is on another page.
+      const sharedPeak = child.type === 'bars' ? Math.max(...block.views.flatMap(row => {
+        const peer = row.blocks[i];
+        return peer?.type === 'bars' && peer.unit === child.unit ? peer.items.map(item => item.value) : [];
+      })) : undefined;
+      return h(BLOCK_VIEWS[child.type], { key: i, block: child, t, explore: true, sharedPeak });
+    };
+    return h('section', { className: 'dpt-explorer', 'aria-label': label },
+      block.title ? h('div', { className: 'dpt-cc-cap' }, block.title) : null,
+      block.mode === 'slider'
+        ? h('label', { className: 'dpt-explore-range' }, h('span', null, view.label),
+          h('input', { type: 'range', min: 0, max: block.views.length - 1, step: 1, value: index,
+            'aria-label': label, 'aria-valuetext': view.label, onChange: event => select(Number(event.target.value)) }),
+          h('span', null, (index + 1) + ' / ' + block.views.length))
+        : h('div', { className: 'dpt-explore-tabs', role: 'group', 'aria-label': label },
+          ...block.views.map((row, i) => h('button', { type: 'button', key: i, 'aria-pressed': i === index, onClick: () => select(i) }, row.label))),
+      h('div', { key: index, className: 'dpt-explore-view', 'aria-live': 'polite' },
+        ...view.blocks.map(viewBlock)));
   }
 
   const TagsBlock = ({ block }) => h('div', { className: 'dpt-cc-tags' }, ...block.items.map((item, index) =>
@@ -210,7 +253,7 @@ export function createConversationCards({ React, h, tf, commandError, Boundary, 
 
   const BLOCK_VIEWS = { stats: StatsBlock, rows: RowsBlock, progress: ProgressBlock, bars: BarsBlock, line: LineBlock,
     donut: DonutBlock, steps: StepsBlock, table: TableBlock, tags: TagsBlock, text: TextBlock, callout: CalloutBlock,
-    choice: ChoiceBlock, field: FieldBlock };
+    choice: ChoiceBlock, field: FieldBlock, explorer: ExplorerBlock };
   const INTERACTIVE = new Set(['choice', 'field']);
 
   // A block the client does not know (a newer server) is skipped rather than breaking the card.
@@ -274,13 +317,20 @@ export function createConversationCards({ React, h, tf, commandError, Boundary, 
       onClose ? closeButton(t, pending, onClose) : null);
   }
 
+  // A card a finished task closed says which task ended and how, so the line never reads as a
+  // question nobody answered.
+  const closedStub = (card, t) => card.dismissed?.reason === 'task-ended'
+    ? tf(t, 'cardClosedStubReason', { title: card.title, reason: [t('cardDismissTaskEnded'), card.dismissed.status].filter(Boolean).join(' · ') })
+    : tf(t, 'cardClosedStub', { title: card.title });
+
   // A closed card collapses to one line in the history and can be read again.
   function ClosedStub({ card, t }) {
     const [open, setOpen] = React.useState(false);
+    const label = closedStub(card, t);
     if (open) return h('div', { className: 'dpt-cc-stub-open' },
-      h('button', { type: 'button', className: 'dpt-cc-stub', 'aria-expanded': true, onClick: () => setOpen(false) }, tf(t, 'cardClosedStub', { title: card.title })),
+      h('button', { type: 'button', className: 'dpt-cc-stub', 'aria-expanded': true, onClick: () => setOpen(false) }, label),
       h(CardView, { card, archived: 'dismissed', t }));
-    return h('button', { type: 'button', className: 'dpt-cc-stub', 'aria-expanded': false, onClick: () => setOpen(true) }, tf(t, 'cardClosedStub', { title: card.title }));
+    return h('button', { type: 'button', className: 'dpt-cc-stub', 'aria-expanded': false, onClick: () => setOpen(true) }, label);
   }
 
   function CardView({ card, size = card.size, archived, run, pending, t }) {
@@ -445,47 +495,47 @@ export function createConversationCards({ React, h, tf, commandError, Boundary, 
   const versionKey = version => `${version.id}:${version.rev}`;
 
   // ---- Layout -----------------------------------------------------------------------------------
-  // How much room a card's content needs: 'wide' content keeps the full width, 'compact' content
-  // can share a row with one neighbour, 'tiny' content with two.
-  function cardFootprint(card) {
-    if ((card.kind ?? 'card') !== 'card') return 'wide';
+  // Pair consecutive displays in order. Decisions, cards with actions and explicit full widths break
+  // a row; a wide block keeps its card on the whole row. A trailing unpaired card spans it rather
+  // than leaving a gap. Width is CSS: halves and thirds on a wide conversation, stacking when narrow.
+  function canPair(card) {
+    if ((card.kind ?? 'card') !== 'card' || card.actions?.length || card.size === 'full') return false;
+    if (card.size) return true;
+    const blocks = card.blocks ?? [];
+    return blocks.length <= 3 && !blocks.some(block =>
+      block.type === 'table' ||
+      (block.type === 'line' && (block.points?.length ?? 0) > 12) ||
+      (block.items?.length ?? 0) > 6 || (block.text?.length ?? 0) > 280);
+  }
+
+  const itemCount = block => Array.isArray(block.items) ? block.items.length : 0;
+  // Three small cards still share a row when all three are tiny; nothing else takes a third.
+  function isTiny(card) {
     const blocks = Array.isArray(card.blocks) ? card.blocks : [];
-    const count = block => Array.isArray(block.items) ? block.items.length : 0;
-    const wide = blocks.some(block => block.type === 'table' || (block.type === 'line' && (block.points?.length ?? 0) > 12)
-      || (block.type === 'choice' && (block.options?.length ?? 0) > 4) || (block.type === 'bars' && count(block) > 6)
-      || (block.type === 'steps' && count(block) > 6) || (block.type === 'stats' && count(block) > 4) || (block.type === 'rows' && count(block) > 6)
-      || (block.type === 'donut' && count(block) > 6) || ((block.type === 'text' || block.type === 'callout') && (block.text?.length ?? 0) > 280));
-    if (wide || blocks.length > 3 || (card.actions?.length ?? 0) > 3) return 'wide';
-    const tiny = blocks.length <= 1 && (card.actions?.length ?? 0) <= 1
-      && blocks.every(block => (block.type === 'stats' && count(block) <= 2) || (block.type === 'progress' && count(block) <= 1)
-        || (block.type === 'rows' && count(block) <= 2) || block.type === 'tags');
-    return tiny ? 'tiny' : 'compact';
+    if (blocks.length > 1 || (card.actions?.length ?? 0) > 1) return false;
+    return blocks.every(block => (block.type === 'stats' && itemCount(block) <= 2) || (block.type === 'progress' && itemCount(block) <= 1)
+      || (block.type === 'rows' && itemCount(block) <= 2) || block.type === 'tags');
   }
 
   /**
-   * Widths for the cards of one turn, in order. Consecutive narrow cards share rows (two halves, or
-   * three thirds when all three are tiny); a narrow card with no partner takes the full width rather
-   * than leaving a gap. An explicit size is kept unless it would stand alone.
+   * Widths for the cards of one turn, in order. Consecutive displays pair (two halves, or three
+   * thirds when all three are tiny or authored as third); a display with no partner takes the full
+   * width rather than leaving a gap.
    */
   function layoutSizes(cards) {
     const sizes = new Map();
-    let run = [];
-    const flush = () => {
-      if (run.length === 1) sizes.set(run[0], 'full');
-      else if (run.length === 3 && run.every(card => (card.size ?? (cardFootprint(card) === 'tiny' ? 'third' : 'half')) === 'third')) {
-        for (const card of run) sizes.set(card, 'third');
-      } else {
-        run.forEach((card, index) => sizes.set(card, index === run.length - 1 && run.length % 2 === 1 ? 'full' : 'half'));
+    for (let i = 0; i < cards.length;) {
+      const card = cards[i];
+      if (!canPair(card) || !cards[i + 1] || !canPair(cards[i + 1])) {
+        sizes.set(card, 'full');
+        i++;
+        continue;
       }
-      run = [];
-    };
-    for (const card of cards) {
-      const narrow = card.size === 'half' || card.size === 'third' || (card.size === undefined && cardFootprint(card) !== 'wide');
-      if (!narrow) { flush(); sizes.set(card, 'full'); continue; }
-      run.push(card);
-      if (run.length === 3) flush();
+      const trio = cards[i + 2] && [0, 1, 2].every(n => canPair(cards[i + n])
+        && (cards[i + n].size === 'third' || (cards[i + n].size === undefined && isTiny(cards[i + n]))));
+      const count = trio ? 3 : 2;
+      for (let n = 0; n < count; n++) sizes.set(cards[i++], trio ? 'third' : 'half');
     }
-    flush();
     return sizes;
   }
 

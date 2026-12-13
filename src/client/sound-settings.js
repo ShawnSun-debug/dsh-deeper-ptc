@@ -1,12 +1,12 @@
 // The sound settings: a volume that is heard while it moves, two sources (card and turn end), a
 // library saved on the host, and an upload with a real progress bar plus a waveform trim.
 //
-// Audio lives under $DSH_HOME/storages/deep-ptc-sounds/ (lib/sound-store.mjs) and is reached over the
-// plugin route /deep-ptc/sounds (lib/sound-routes.mjs). The desktop host plays it itself; this panel
+// Audio lives under $DSH_HOME/storages/deeper-ptc-sounds/ (lib/sound-store.mjs) and is reached over the
+// plugin route /deeper-ptc/sounds (lib/sound-routes.mjs). The desktop host plays it itself; this panel
 // previews with the same files.
 
 export function createSoundSettings({ React, h, tf, useFormValue }) {
-  const API = '/deep-ptc/sounds';
+  const API = '/deeper-ptc/sounds';
   const FALLBACK = { maxBytes: 30 * 1024 * 1024, extensions: ['.mp3', '.wav', '.m4a'], maxClipSeconds: 30, minClipSeconds: 0.2 };
 
   const seconds = value => {

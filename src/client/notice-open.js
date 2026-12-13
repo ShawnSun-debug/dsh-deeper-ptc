@@ -11,7 +11,7 @@ export function createNoticeOpen() {
     if (typeof EventSource !== 'function' || !localPage()) return;
     if (typeof setting === 'function' && setting('notifyHost') !== 'native') return;
     let source;
-    try { source = new EventSource('/deep-ptc/notices/open'); } catch { return; }
+    try { source = new EventSource('/deeper-ptc/notices/open'); } catch { return; }
     source.onmessage = event => {
       let request;
       try { request = JSON.parse(event.data); } catch { return; }
@@ -19,9 +19,9 @@ export function createNoticeOpen() {
       if (typeof sessionId !== 'string' || sessionId === '') return;
       const service = workspace?.();
       if (typeof service?.openSession !== 'function') return;
-      try { service.openSession(sessionId); } catch (error) { console.warn('[deep-ptc] could not open the waiting conversation', error); }
+      try { service.openSession(sessionId); } catch (error) { console.warn('[deeper-ptc] could not open the waiting conversation', error); }
     };
-    child.effect(() => () => { try { source.close(); } catch { /* already closed */ } }, 'deep-ptc: notice open bridge');
+    child.effect(() => () => { try { source.close(); } catch { /* already closed */ } }, 'deeper-ptc: notice open bridge');
   }
   return { installOpenBridge };
 }

@@ -1,4 +1,4 @@
-// The sections of the Deep PTC side panel: tool state, execution environment, background jobs, output
+// The sections of the Deeper PTC side panel: tool state, execution environment, background jobs, output
 // files, SSH, deep creative mode with the virtual DSH, project cards with their scope tree, and deep
 // sleep. side-panel.js arranges them.
 export function createPanelSections({ React, h, tf, commandCode, stripCode, commandText, HOST, PLUGIN, SkillSwitch, commandError, useFormValue, allowedEnvironments, effectiveEnvironment, envLabel, shellLabel, useSettingsForm, projectionValue, openConversationTab }) {
@@ -13,7 +13,7 @@ export function createPanelSections({ React, h, tf, commandCode, stripCode, comm
       preset = useProjection('agentPreset');
       state = useProjection('deepPtcTools');
     } catch { return null; }
-    if (preset !== 'deep-ptc') return null;
+    if (preset !== 'deeper-ptc') return null;
     // The failure list needs the tool-state projection; the reset command does not.
     const failed = state && typeof state === 'object' ? state.report?.tools ?? [] : [];
     async function reload() {
@@ -594,7 +594,7 @@ export function createPanelSections({ React, h, tf, commandCode, stripCode, comm
   // One conversation's environment, subagents, jobs, outputs, SSH and tool state.
   // Deep sleep mode: the same switch and label row as Deep creative mode. Turning it on only arms the
   // mode; the model asks the batch and the user's confirmation starts the run.
-  function DeepSleepSection({ sessionId, useProjection, runSleep, t }) {
+  function DeepSleepSection({ sessionId, useProjection, runSleep, compact, t }) {
     const state = projectionValue(useProjection, 'deepPtcSleep');
     const [busy, setBusy] = React.useState(false);
     const [message, setMessage] = React.useState();
@@ -621,7 +621,8 @@ export function createPanelSections({ React, h, tf, commandCode, stripCode, comm
     return h('section', { className: 'dpt-side-section dpt-side-sleep', 'aria-label': t('sleepSection'), 'data-on': on ? '' : undefined },
       h('div', { className: 'dpt-side-label' }, h('span', null, t('sleepSection')),
         h(SkillSwitch, { on, label: t('sleepSection'), disabled: busy || !ready, onChange: next => { void toggle(next); } })),
-      h('p', { className: 'dpt-side-note' }, t('sleepHintOff')),
+      h('p', { className: 'dpt-side-note', title: compact ? t('sleepHintOff') : undefined },
+        t(compact ? (state?.phase === 'running' ? 'sleepRunning' : 'sleepNeedsConfirmation') : 'sleepHintOff')),
       message ? h('p', { className: 'dpt-side-note', role: 'alert', 'data-tone': 'error' }, message) : null);
   }
 

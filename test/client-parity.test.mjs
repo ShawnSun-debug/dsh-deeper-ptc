@@ -31,7 +31,7 @@ test('the client names the same commands the server registers', () => {
 
 test('the chat nodes match the record events the server appends', () => {
   const prefix = /const prefix = '([^']+)';/u.exec(client)?.[1];
-  assert.equal(prefix, 'plugin:dsh-deep-ptc-mode/');
+  assert.equal(prefix, 'plugin:dsh-deeper-ptc/');
   for (const [suffix, event] of [['cards', CARDS_EVENT], ['brief', BRIEF_EVENT], ['project', PROJECT_EVENT], ['project-proposal', PROPOSAL_EVENT]]) {
     assert.equal(prefix + suffix, event);
     assert.ok(client.includes(`[prefix + '${suffix}']`), `the client follows ${event}`);
@@ -39,7 +39,7 @@ test('the chat nodes match the record events the server appends', () => {
 });
 
 test('the client calls the routes the server serves', () => {
-  for (const [file, route] of [['notify/sound-routes.mjs', '/deep-ptc/sounds'], ['skill/skill-routes.mjs', '/deep-ptc/skills']]) {
+  for (const [file, route] of [['notify/sound-routes.mjs', '/deeper-ptc/sounds'], ['skill/skill-routes.mjs', '/deeper-ptc/skills']]) {
     assert.ok(server(file).includes(`const PREFIX = '${route}';`), `${file} serves ${route}`);
     assert.ok(client.includes(`'${route}'`) || client.includes(`'${route}/`), `the client calls ${route}`);
   }

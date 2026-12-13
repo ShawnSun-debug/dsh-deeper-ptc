@@ -1,4 +1,4 @@
-// Settings → Deep PTC: the plugin manager card, and the settings page's three modules (basic, skills,
+// Settings → Deeper PTC: the plugin manager card, and the settings page's three modules (basic, skills,
 // cards) with their sections: environment card, notices, appearance, capsule and panel placement,
 // diagnostics, the skill list and the card switches.
 export function createSettingsPage({ React, h, tf, appearancePlugin, getEffects, getEffectsChoice, subscribeEffects, toggleEffects, diagnostics, SkillSwitch, SoundSettings, useFormValue, useFeatures, allowedEnvironments, shellLabel, PLACEMENTS, LOCATIONS, BETTER, PANEL, usePanel, useCompactComposer, resolvePlacement }) {
@@ -63,8 +63,8 @@ export function createSettingsPage({ React, h, tf, appearancePlugin, getEffects,
     const control = { width: '100%', padding: '8px 10px', borderRadius: '6px',
       color: 'inherit', background: 'var(--dsw-alias-bg-base)', border: '1px solid var(--dsw-alias-border-l1)' };
     return h('form', { onSubmit: save, style: { display: 'grid', gap: '12px', maxWidth: '600px' } },
-      h('label', { htmlFor: 'deep-ptc-environment' }, t('environment')),
-      h('select', { id: 'deep-ptc-environment', value: environment, disabled, style: control,
+      h('label', { htmlFor: 'deeper-ptc-environment' }, t('environment')),
+      h('select', { id: 'deeper-ptc-environment', value: environment, disabled, style: control,
         onChange: event => {
           changed();
           const next = event.target.value;
@@ -74,17 +74,17 @@ export function createSettingsPage({ React, h, tf, appearancePlugin, getEffects,
       ...['auto', 'wsl', 'powershell', 'zsh', 'bash'].map(value =>
         h('option', { key: value, value, disabled: !allowed.includes(value) }, t(platform === 'win32' && value === 'bash' ? 'windowsBash' : value)))),
       environment === 'wsl' ? h(React.Fragment, null,
-        h('label', { htmlFor: 'deep-ptc-distribution' }, t('distribution')),
-        h('input', { id: 'deep-ptc-distribution', value: distribution, disabled, style: control,
+        h('label', { htmlFor: 'deeper-ptc-distribution' }, t('distribution')),
+        h('input', { id: 'deeper-ptc-distribution', value: distribution, disabled, style: control,
           onChange: event => { changed(); setDistribution(event.target.value); } }),
         h('p', null, t('distributionHint')), h('p', null, t('wslHint'))) : null,
       windowsBash ? h(React.Fragment, null,
-        h('label', { htmlFor: 'deep-ptc-shell' }, t('bashPath')),
-        h('input', { id: 'deep-ptc-shell', value: shellExecutable, disabled, style: control, required: true,
+        h('label', { htmlFor: 'deeper-ptc-shell' }, t('bashPath')),
+        h('input', { id: 'deeper-ptc-shell', value: shellExecutable, disabled, style: control, required: true,
           onChange: event => { changed(); setShellExecutable(event.target.value); } }),
         h('p', null, t('bashPathHint'))) : showShell ? h(React.Fragment, null,
-        h('label', { htmlFor: 'deep-ptc-shell' }, t('shell')),
-        h('select', { id: 'deep-ptc-shell', value: shellExecutable, disabled, style: control,
+        h('label', { htmlFor: 'deeper-ptc-shell' }, t('shell')),
+        h('select', { id: 'deeper-ptc-shell', value: shellExecutable, disabled, style: control,
           onChange: event => { changed(); setShellExecutable(event.target.value); } },
         h('option', { value: '' }, t('shellAuto')),
         ...choices.map(item => h('option', { key: item.id, value: item.id }, shellLabel(item.label, t)))),
@@ -162,7 +162,6 @@ export function createSettingsPage({ React, h, tf, appearancePlugin, getEffects,
     projectProposals: ['proposalSwitch', 'proposalSwitchHint'], mobileCards: ['mobileSwitch', 'mobileSwitchHint'],
     noticeAnswers: ['noticeAnswerSwitch', 'noticeAnswerSwitchHint'], projectCards: ['projectSwitch', 'projectSwitchHint'],
     creativeMode: ['creativeModeSwitch', 'creativeModeSwitchHint'], virtualDsh: ['virtualSwitch', 'virtualSwitchHint'],
-    deepGroup: ['deepGroupSwitch', 'deepGroupSwitchHint'],
     sounds: ['soundsSwitch', 'soundsSwitchHint'], notifySound: ['noticeSound', 'noticeSoundHint'], notifyDone: ['noticeDone', 'noticeDoneHint'],
   };
   function FeatureRow({ form, t, name, depth = 0 }) {
@@ -225,10 +224,10 @@ export function createSettingsPage({ React, h, tf, appearancePlugin, getEffects,
       text ? h('pre', { className: 'dpt-diag' }, text) : null);
   }
 
-  // The Deep PTC settings page: the environment form, the effects switch and diagnostics.
+  // The Deeper PTC settings page: the environment form, the effects switch and diagnostics.
   // Skill manager: every skill the plugin and DSH can load, with one "model visible" switch each.
   // The list comes from the plugin's own route, so it also works before any conversation exists.
-  const SKILLS_API = '/deep-ptc/skills';
+  const SKILLS_API = '/deeper-ptc/skills';
 
   function skillSourceLabel(source, t) {
     const value = String(source ?? '');
@@ -310,76 +309,25 @@ export function createSettingsPage({ React, h, tf, appearancePlugin, getEffects,
     return h('div', { className: 'dpt-seg dpt-settings-tabs', role: 'tablist', 'aria-label': t('settingsTabs') },
       ...SETTINGS_TABS.map((id, index) => h('button', {
         key: id, ref: node => { refs.current[index] = node; }, type: 'button', role: 'tab', className: 'dpt-seg-btn',
-        id: 'deep-ptc-settings-tab-' + id, 'aria-selected': tab === id,
-        'aria-controls': 'deep-ptc-settings-panel-' + id, tabIndex: tab === id ? 0 : -1,
+        id: 'deeper-ptc-settings-tab-' + id, 'aria-selected': tab === id,
+        'aria-controls': 'deeper-ptc-settings-panel-' + id, tabIndex: tab === id ? 0 : -1,
         onClick: () => onChange(id), onKeyDown: event => move(event, index),
       }, t(SETTINGS_TAB_LABEL[id]))));
   }
 
   function SettingsPanel({ id, tab, children }) {
     return h('div', { className: 'dpt-settings-panel', role: 'tabpanel',
-      id: 'deep-ptc-settings-panel-' + id, 'aria-labelledby': 'deep-ptc-settings-tab-' + id,
+      id: 'deeper-ptc-settings-panel-' + id, 'aria-labelledby': 'deeper-ptc-settings-tab-' + id,
       hidden: tab !== id }, children);
   }
 
-  // Deep Group custom CLI paths: the persisted, highest-priority override for arbitrary install locations.
-  // Owns its own draft and save so a rejected write never hides the rest of the settings page.
-  function GroupCliPathsSection({ form, t }) {
-    const subscribe = React.useCallback(listener => form.subscribe(listener), [form]);
-    const read = React.useCallback(() => form.getSnapshot(), [form]);
-    const state = React.useSyncExternalStore(subscribe, read, read);
-    const [draft, setDraft] = React.useState({ codex: '', claude: '', antigravity: '' });
-    const [saving, setSaving] = React.useState(false);
-    const [message, setMessage] = React.useState('');
-    const [failed, setFailed] = React.useState(false);
-    const dirty = React.useRef(false);
-    const revision = React.useRef();
-    React.useEffect(() => {
-      if (!state.value || dirty.current) return;
-      const stored = state.value.groupCliPaths ?? {};
-      setDraft({ codex: stored.codex ?? '', claude: stored.claude ?? '', antigravity: stored.antigravity ?? '' });
-      revision.current = state.revision;
-    }, [state.value, state.revision]);
-    if (state.status !== 'ready') return null;
-    const disabled = !state.writable || saving;
-    const control = { width: '100%', padding: '8px 10px', borderRadius: '6px', color: 'inherit',
-      background: 'var(--dsw-alias-bg-base)', border: '1px solid var(--dsw-alias-border-l1)' };
-    async function save(event) {
-      event.preventDefault();
-      setSaving(true); setMessage(''); setFailed(false);
-      try {
-        const value = { codex: draft.codex.trim(), claude: draft.claude.trim(), antigravity: draft.antigravity.trim() };
-        const ok = await form.mutate([{ op: 'set', path: ['groupCliPaths'], value }], revision.current);
-        if (!ok) throw new Error('Configuration was rejected');
-        dirty.current = false;
-        revision.current = form.getSnapshot().revision;
-        setMessage('saved');
-      } catch {
-        revision.current = form.getSnapshot().revision;
-        setFailed(true); setMessage('failed');
-      } finally { setSaving(false); }
-    }
-    const field = (id, label) => h(React.Fragment, { key: id },
-      h('label', { htmlFor: 'dpt-group-path-' + id }, label),
-      h('input', { id: 'dpt-group-path-' + id, value: draft[id], disabled, style: control, placeholder: t('groupCliPathPlaceholder'),
-        onChange: event => { dirty.current = true; setMessage(''); setDraft(current => ({ ...current, [id]: event.target.value })); } }));
-    return h('section', { 'aria-label': t('groupCliPathsTitle') },
-      h('h3', null, t('groupCliPathsTitle')),
-      h('p', { className: 'dpt-side-note' }, t('groupCliPathsHint')),
-      h('form', { onSubmit: save, style: { display: 'grid', gap: '8px', maxWidth: '600px' } },
-        field('codex', 'Codex'), field('claude', 'Claude Code'), field('antigravity', 'Antigravity'),
-        !state.writable ? h('p', { role: 'status' }, t('readOnly')) : null,
-        message ? h('p', { role: failed ? 'alert' : 'status' }, t(message === 'saved' ? 'groupCliPathsSaved' : 'groupCliPathsFailed')) : null,
-        h('button', { type: 'submit', disabled, style: { justifySelf: 'start', padding: '7px 16px' } }, t(saving ? 'saving' : 'groupCliPathsSave'))));
-  }
 
   function BasicSettings({ form, t }) {
     return h(React.Fragment, null,
       h('section', { 'aria-label': t('environment') },
         form ? h(Card, { form, t }) : h('p', { className: 'dpt-side-note' }, t('readOnly'))),
       h('section', { 'aria-label': t('modesSection') }, h('h3', null, t('modesSection')),
-        ...rows(form, t, [['creativeMode', 0], ['virtualDsh', 1], ['deepGroup', 0]])),
-      form ? h(GroupCliPathsSection, { form, t }) : null,
+        ...rows(form, t, [['creativeMode', 0], ['virtualDsh', 1]])),
       h('section', { 'aria-label': t('soundSection') }, h('h3', null, t('soundSection')),
         ...rows(form, t, [['sounds', 0], ['notifySound', 1], ['notifyDone', 1]]),
         h(NotifyPopupRow, { form, t }),
