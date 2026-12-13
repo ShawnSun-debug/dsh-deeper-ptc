@@ -12,7 +12,7 @@ const card = body => {
 };
 
 test('the command and tool names stay stable', () => {
-  assert.equal(CARD_COMMAND, 'deep-ptc-card-act');
+  assert.equal(CARD_COMMAND, 'deeper-ptc-card-act');
   assert.equal(CARD_TOOL, 'ui_card');
   assert.deepEqual(blankCards(), { v: 2, seq: 0, turn: 0, versions: [] });
 });
@@ -62,7 +62,7 @@ test('every block type reads, and reading a card twice changes nothing', () => {
   ] });
   assert.deepEqual(more.blocks[1].items, [{ label: 'x' }, { label: 'y', tone: 'danger' }]);
   assert.deepEqual(card(more), more);
-  assert.deepEqual([...BLOCK_TYPES].sort(), ['bars', 'callout', 'choice', 'donut', 'field', 'line', 'progress', 'rows', 'stats', 'steps', 'table', 'tags', 'text']);
+  assert.deepEqual([...BLOCK_TYPES].sort(), ['bars', 'callout', 'choice', 'donut', 'explorer', 'field', 'line', 'progress', 'rows', 'stats', 'steps', 'table', 'tags', 'text']);
 });
 
 test('bad blocks are reported with their path, never silently dropped', () => {
@@ -85,7 +85,7 @@ test('the tool schema names every block type', () => {
 });
 
 test('every built-in layout in the skill is a valid card', () => {
-  assert.equal(CARD_SKILL_REGISTRATION.name, 'deep-ptc-cards');
+  assert.equal(CARD_SKILL_REGISTRATION.name, 'deeper-ptc-cards');
   const examples = [...CARD_EXAMPLES_REGISTRATION.content.matchAll(/```json\n([\s\S]+?)\n```/gu)].map(match => JSON.parse(match[1]));
   assert.ok(examples.length >= 8, 'the skill ships a layout library');
   for (const example of examples) {
