@@ -50,6 +50,37 @@ async function render(f, cards, extra = {}) {
 const byClass = (view, className) => view.root.findAll(node => node.props?.className === className);
 const button = (view, label) => view.root.find(node => node.type === 'button' && node.props.children === label);
 
+test('a host shutdown warning is visible and offers only a revision', async () => {
+  const f = fixture();
+  const view = await render(f, [{ kind: 'task-confirm', id: 'risk', title: 'Update', phase: 'open',
+    requiresHostShutdown: true, items: [{ id: 'G1', section: 'goal', text: 'Install the update' }] }]);
+  try {
+    assert.equal(byClass(view, 'dpt-tk-host-warning')[0].props.role, 'alert');
+    const submit = () => button(view, 'taskSendRevision');
+    assert.equal(submit().props.disabled, true);
+    assert.ok(!view.root.findAllByType('button').some(b => ['taskConfirm','taskKeep','taskBack'].includes(b.props.children)));
+    const field = view.root.findByProps({ placeholder: 'taskReviseNote' });
+    await act(async () => field.props.onChange({ target: { value: 'Prepare only' } }));
+    await act(async () => submit().props.onClick());
+    assert.match(JSON.stringify(f.calls), /revise/);
+  } finally { await act(async () => view.unmount()); }
+});
+
+test('an unanswered historical decision keeps its label and has no button after reissue', async () => {
+  const f = fixture();
+  const original = samples().find(card => card.actions?.length);
+  const cards = [{ ...original, phase: 'unanswered' }, { ...original, anchor: 2 }];
+  const prior = await render(f, cards);
+  const next = await render(f, cards, { node: { data: { anchor: '2' } } });
+  try {
+    assert.equal(byClass(prior, 'dpt-cc')[0].props['data-archived'], 'unanswered');
+    assert.match(JSON.stringify(prior.toJSON()), /cardUnanswered/u);
+    assert.equal(prior.root.findAllByType('button').filter(b => !b.props.disabled).length, 0);
+    assert.equal(byClass(next, 'dpt-cc')[0].props['data-archived'], undefined);
+    assert.ok(next.root.findAllByType('button').some(b => !b.props.disabled));
+  } finally { await act(async () => { prior.unmount(); next.unmount(); }); }
+});
+
 test('a group reports each live decision, excluding display cards and superseded versions', async () => {
   const receipts = [];
   const f = fixture({ fetch: async (_, opts) => { receipts.push(JSON.parse(opts.body).key); return { ok: true }; } });

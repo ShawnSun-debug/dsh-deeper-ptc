@@ -295,9 +295,9 @@ export function createConversationCards({ React, h, tf, commandError, Boundary, 
   const waitsFor = card => (card.kind ?? 'card') === 'card' ? !!card.actions?.length : true;
   const needsDecision = card => (card.phase === 'open' && !card.result && waitsFor(card)) || card.phase === 'stopping';
   function archivedReason(state, version, latest) {
+    if (version.phase === 'unanswered') return 'unanswered';
     if (latest.get(version.id)?.rev !== version.rev) return 'superseded';
     if (version.phase === 'dismissed') return 'dismissed';
-    if (version.phase === 'unanswered') return 'unanswered';
     if (version.turn !== state.turn && !needsDecision(version)) return 'earlier-turn';
     if (version.phase === 'stopping') return 'running';
     if (version.phase !== 'open') return 'settled';
