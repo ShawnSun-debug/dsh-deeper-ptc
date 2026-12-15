@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.3.0 — 2026-12-15
+
+- **任务卡门禁。** 未确认任务卡时只放行显式许可表里的只读工具、卡片提问与 `task` 的提卡/读卡动作；`pwsh`、写文件、委派、未知工具及未按 action 分类的混合工具默认拒绝，并写明下一步。新增只对 Deeper PTC 主会话生效的阶段规则与首次请求状态，让第一轮就看到尚未入卡的消息；`bench/fresh-session-eval.mjs` 行为验收 4/4。
+- **确认一次就够。** 用户确认任务卡后在聊天里继续发消息，不再把卡变回“待重新确认”，确认闸门继续放行；真正改范围仍走 `task action=adjust`。同步更新了任务指引、融合人格、深睡提示、TUI 与恢复文案。
+- **技能发现兜底。** `deep_ptc_tools` 的 `skills` 动作在宿主模块或官方 loader 不可用时仍从本地 skill 根目录枚举技能；`.dsh` 中不可模型调用的同名技能会让位于 `.agents` 候选，目录、加载与设置使用同一份有效列表。
+
+- **Task-gate allowlist.** Before a task card is confirmed, only the explicit allowlist of read-only tools, card questions and the task tool’s filing/reading actions may run. `pwsh`, file writes, delegation, unknown tools and mixed tools without per-action classification are refused with the next step. Phase rules are shown only in main Deeper PTC sessions, and the first request now sees the claimed user message; the fresh-session behaviour evaluation passes 4/4.
+- **Confirm once.** A user message after a confirmed task card no longer turns it back into a “needs reconfirmation” state: the gate stays open and the same card continues. Real scope changes still go through `task action=adjust`. Task guidance, the fusion persona, deep-sleep hints, TUI and resume messages were updated to match.
+- **Skill discovery fallbacks.** The `skills` action of `deep_ptc_tools` can enumerate skills from the local skill roots when the host module or official loader is unavailable. A model-uninvocable `.dsh` skill now yields to its `.agents` namesake, and the catalog, loader and settings all read the same effective list.
+
 ## 3.2.2 — 2026-12-13
 
 - **关闭理由看得见。** 任务结束导致的卡片关闭现在会写明原因（「已关闭 · 任务已结束 · dropped」），模型侧的卡片摘要也不再把这些卡整个丢掉；其它原因的关闭保持原样。

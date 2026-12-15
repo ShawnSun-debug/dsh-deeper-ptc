@@ -35,7 +35,7 @@ export function taskStatusOf(state) {
   const latest = records(state.versions).at(-1);
   if (state.closed && (latest === undefined || state.closed.seq >= latest.seq)) return state.closed.status === 'dropped' ? 'dropped' : 'done';
   if (latest === undefined) return 'none';
-  return state.demoted === undefined ? 'confirmed' : 'was-confirmed';
+  return 'confirmed';
 }
 
 /** The task projection as the terminal sees it: the card in force (or the draft), its checks and state. */

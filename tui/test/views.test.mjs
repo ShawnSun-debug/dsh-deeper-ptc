@@ -21,7 +21,7 @@ test('the task view reads the card in force, its state and its checks the way th
   assert.deepEqual(view.checks, { done: 1, total: 2, open: ['A1'] });
   assert.deepEqual(view.groups.map(group => group.section), ['goal', 'constraint', 'acceptance']);
   assert.equal(view.items.find(item => item.id === 'A1').inferred, true);
-  assert.equal(taskStatusOf({ ...confirmed, demoted: 9 }), 'was-confirmed');
+  assert.equal(taskStatusOf({ ...confirmed, demoted: 9 }), 'confirmed');
   assert.equal(taskStatusOf({ ...confirmed, draft: { items } }), 'pending');
   const draft = taskView({ ...confirmed, versions: [], draft: { items } }, 's1');
   assert.equal(draft.draft, true);

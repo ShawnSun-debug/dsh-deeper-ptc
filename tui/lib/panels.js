@@ -43,7 +43,6 @@ export function taskMarkdown(view) {
   lines.push(task.label + (task.version ? ' · v' + task.version : '') + (task.delegated ? ' · 主代理分配' : '')
     + (task.checks.total ? ' · 验收 ' + task.checks.done + '/' + task.checks.total : ''));
   if (task.status === 'pending') lines.push('', task.draft ? '模型正在整理任务卡，确认后才开始改动。' : '等你确认任务卡。');
-  if (task.status === 'was-confirmed') lines.push('', '你在确认之后又发了消息：任务卡需要重新确认。');
   if (task.closed) {
     lines.push('', task.closed.status === 'dropped' ? '任务已放弃。' : '任务已完成。');
     if (task.closed.summary) lines.push('> ' + truncate(task.closed.summary, 160));
@@ -97,7 +96,7 @@ export function statusMarkdown(view) {
   if (view.sleep?.available) {
     const phase = { off: '关闭', idle: '已开启，等任务卡确认后启动', running: '运行中', done: '本轮已完成' }[view.sleep.phase] ?? view.sleep.phase;
     lines.push(phase + (view.sleep.phase === 'running' ? ' · 最多 ' + view.sleep.rounds + ' 轮' : ''));
-    if (view.sleep.ended === 'void') lines.push('你发了消息，上次运行已结束；重新确认任务卡后可再次开始。');
+    if (view.sleep.ended === 'void') lines.push('你发了消息，上次运行已结束；任务卡保持已确认，可再次开始深度睡眠。');
   } else lines.push('不可用（Deeper PTC 未启用）');
   lines.push('', '### 余额');
   lines.push(view.balance?.note ?? '余额查询在 2.7.4 起已下线');

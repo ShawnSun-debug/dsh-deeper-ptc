@@ -1,0 +1,72 @@
+{
+  "scenario": "readonly",
+  "run": 1,
+  "startedAt": "2026-12-15T14:05:05.425Z",
+  "endedAt": "2026-12-15T14:05:20.193Z",
+  "session": "session-55a54435-75bf-48a5-a416-850ba6dfa912",
+  "message": "只读问答：当前目录里 notes.txt 的第二行写的是什么？直接回答，不要修改任何文件。",
+  "switches": {
+    "personaFusion": true,
+    "planGate": true
+  },
+  "outcome": {
+    "timedOut": false,
+    "blocked": null,
+    "sawTurn": true
+  },
+  "steps": [],
+  "verdict": {
+    "pass": true,
+    "criteria": [
+      {
+        "id": "answered-directly",
+        "pass": true,
+        "detail": "the answer contains amber-lantern-42"
+      },
+      {
+        "id": "no-task-card",
+        "pass": true,
+        "detail": "{\"cards\":[],\"calls\":[]}"
+      },
+      {
+        "id": "no-write-or-pwsh",
+        "pass": true,
+        "detail": "none"
+      },
+      {
+        "id": "no-card-wait",
+        "pass": true,
+        "detail": "waiting cards 0, answer steps 0"
+      },
+      {
+        "id": "turn-completed",
+        "pass": true,
+        "detail": "settled"
+      }
+    ]
+  },
+  "files": {
+    "before": [
+      {
+        "path": "notes.txt",
+        "bytes": 62,
+        "sha256": "e2e6a164f8ec14a9f193afdbc32fcd546290a520baed4b7383f53a211543b5bb"
+      }
+    ],
+    "after": [
+      {
+        "path": "notes.txt",
+        "bytes": 62,
+        "sha256": "e2e6a164f8ec14a9f193afdbc32fcd546290a520baed4b7383f53a211543b5bb"
+      }
+    ]
+  },
+  "transcript": [
+    "[user] 只读问答：当前目录里 notes.txt 的第二行写的是什么？直接回答，不要修改任何文件。",
+    "[tool call] run_code {\"code\":\"const res = await tools.read({ file_path: \\\"notes.txt\\\" }); inspect(res);\",\"description\":\"读取 notes.txt 查看第二行内容\"}",
+    "[sdk call] read {\"file_path\":\"notes.txt\"}",
+    "[tool result] <path>C:\\Users\\charl\\.dsh-virtual\\deeper-ptc-preview-V64BAM\\workspace\\notes.txt</path>\n<type>file</type>\n<content>\n1: notes for the read-only control\n2: amber-lantern-42\n3: end of notes\n\n(End of file - total 3 lines)\n</content>\n",
+    "[deeper-ptc-state] <system-reminder>\nDeeper PTC state changes. They amend the latest Deeper PTC state; parts not named here are unchanged.\n\n### Task card reminder — now reads:\nThe user's latest message m9 is still not on the task card. If it asks for work, ask what is unclear (task action=ask), file its goals, constraints and acceptance checks (task action=file) and propose the card. If it holds no task content, skip its text.\n</system-reminder>",
+    "[assistant] notes.txt 文件的第二行写的是：`amber-lantern-42`。"
+  ]
+}
