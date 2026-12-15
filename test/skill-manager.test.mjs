@@ -36,7 +36,7 @@ function sessionLog(seed = []) {
   };
 }
 
-function setup({ skills = [], hidden = [], owner = true, snapshot, session, readable = true } = {}) {
+function setup({ skills = [], hidden = [], owner = true, snapshot, session, readable = true, shadow, wrapTool = false, listOnly = false } = {}) {
   const directory = temporary();
   const store = createSkillStore({ directory });
   for (const name of hidden) store.setHidden(name, true);
@@ -47,7 +47,13 @@ function setup({ skills = [], hidden = [], owner = true, snapshot, session, read
     effect(register) { const dispose = register(); return () => dispose?.(); },
     tools: {
       register(definition) { registered.set(definition.name, definition); return () => registered.delete(definition.name); },
-      get(name) { return owner ? registered.get(name) : { name: 'skill', foreign: true }; },
+      get(name) {
+        if (listOnly) return undefined;
+        if (!owner) return { name: 'skill', foreign: true };
+        const tool = registered.get(name);
+        return wrapTool && tool ? { ...tool, execute: async (...args) => tool.execute(...args) } : tool;
+      },
+      getAll() { return [...registered.values()]; },
     },
     on(name, handler) { handlers.set(name, handler); return () => {}; },
     skills: {
@@ -58,13 +64,13 @@ function setup({ skills = [], hidden = [], owner = true, snapshot, session, read
     workingDirectory: { ensure: async () => '/work' },
     get(name) { return name === 'agentPresets' ? { presetForSession: () => 'deeper-ptc' } : undefined; },
   };
-  installSkillManager(ctx, helpers(), { store });
+  installSkillManager(ctx, helpers(), { store, ...shadow === undefined ? {} : { shadow } });
   const log = session ?? sessionLog();
   // An older host keeps the session object but cannot replay its log.
   const agent = { session: readable ? log.session : { id: 'session-1' } };
-  const preStep = async (claimed = [], decided) => {
+  const preStep = async (claimed = [], decided, nextOverride) => {
     for (const message of claimed) log.show(message);
-    const next = async () => decided ?? { kind: 'continue', messages: claimed };
+    const next = nextOverride ?? (async () => decided ?? { kind: 'continue', messages: claimed });
     const decision = await handlers.get('agent/pre-step')({ agent, messages: claimed, signal: undefined }, next);
     for (const message of decision?.messages ?? []) if (!claimed.includes(message)) log.show(message);
     return decision;
@@ -203,12 +209,6 @@ test('a typed /skill-name loads that skill even when it is hidden from the model
   assert.match(injected[0].content[0].text, /skill_content name="secret-notes"/u);
 });
 
-test('the manager stays quiet when another plugin owns the skill tool', async () => {
-  const host = setup({ skills: sample(), owner: false });
-  const decision = await host.preStep([]);
-  assert.equal(catalogMessageOf(decision.messages), undefined);
-});
-
 test('a partial discovery keeps the last complete list for the settings page', async () => {
   const full = sample();
   let visible = full;
@@ -279,4 +279,59 @@ test('invalid skill preferences are preserved, and a recovered file accepts queu
   await Promise.all([store.setHiddenAsync('sample', true), store.rememberAsync([{ name: 'sample' }])]);
   assert.deepEqual(store.hidden(), ['old', 'sample']);
   assert.equal(store.known()[0].name, 'sample');
+});
+
+test('a model call falls back past a local winner; the catalog, cache and gesture agree', async () => {
+  const winner = { name: 'tdd', description: 'local tdd', provider: 'filesystem', source: 'user-dsh',
+    modelInvocable: false, userInvocable: true, content: '# local tdd' };
+  const fallback = { name: 'tdd', description: 'pstack tdd', provider: 'filesystem', source: 'user-agents',
+    modelInvocable: true, userInvocable: true, content: '# pstack tdd', resourceBase: { kind: 'directory', path: '/agents/tdd' } };
+  const shadow = async rows => rows.some(row => row.name === 'tdd' && row.modelInvocable === false) ? new Map([['tdd', fallback]]) : new Map();
+  const host = setup({ skills: [winner], shadow });
+  const tool = host.registered.get('skill');
+  const loaded = await tool.execute({ name: 'tdd' }, { agent: host.agent, signal: undefined });
+  assert.equal(loaded.content, '# pstack tdd');
+  const catalog = catalogMessageOf((await host.preStep()).messages);
+  assert.match(catalog.message.content[0].text, /- \u0060tdd\u0060: pstack tdd/u);
+  assert.equal(host.store.known().find(row => row.name === 'tdd').modelInvocable, true);
+  host.store.setHidden('tdd', true);
+  await assert.rejects(tool.execute({ name: 'tdd' }, { agent: host.agent }), /hidden/u);
+  host.store.setHidden('tdd', false);
+  const user = { id: 'u1', source: { kind: 'user' }, content: [{ type: 'text', text: 'please use /tdd now' }] };
+  const decision = await host.preStep([user], { kind: 'continue', messages: [user] });
+  const injected = decision.messages.find(message => message.source?.kind === 'skill-invocation');
+  assert.ok(injected, 'the gesture still loads the winner');
+  assert.match(injected.content[0].text, /# local tdd/u);
+});
+
+test('a wrapped skill tool still injects the user gesture', async () => {
+  const handoff = { name: 'handoff', description: 'Handoff', provider: 'runtime', source: 'runtime',
+    modelInvocable: false, userInvocable: true, content: '# handoff' };
+  const host = setup({ skills: [handoff], wrapTool: true });
+  const user = { id: 'u-handoff', source: { kind: 'user' }, content: [{ type: 'text', text: '/handoff' }] };
+  const decision = await host.preStep([user], { kind: 'continue', messages: [user] });
+  const injected = decision.messages.find(message => message.source?.kind === 'skill-invocation');
+  assert.ok(injected, 'the wrapped tool still injects the gesture');
+  assert.match(injected.content[0].text, /# handoff/u);
+});
+
+test('an undefined pre-step decision still carries the gesture', async () => {
+  const handoff = { name: 'handoff', description: 'Handoff', provider: 'runtime', source: 'runtime',
+    modelInvocable: false, userInvocable: true, content: '# handoff' };
+  const host = setup({ skills: [handoff] });
+  const user = { id: 'u-handoff-2', source: { kind: 'user' }, content: [{ type: 'text', text: '/handoff' }] };
+  const decision = await host.preStep([user], undefined, async () => undefined);
+  assert.equal(decision.kind, 'enter');
+  const injected = decision.messages.find(message => message.source?.kind === 'skill-invocation');
+  assert.ok(injected, 'an absent decision still carries the gesture');
+});
+
+test('a host that answers only the tool list still injects the gesture', async () => {
+  const handoff = { name: 'handoff', description: 'Handoff', provider: 'runtime', source: 'runtime',
+    modelInvocable: false, userInvocable: true, content: '# handoff' };
+  const host = setup({ skills: [handoff], listOnly: true });
+  const user = { id: 'u-handoff-4', source: { kind: 'user' }, content: [{ type: 'text', text: '/handoff' }] };
+  const decision = await host.preStep([user], { kind: 'continue', messages: [user] });
+  const injected = decision.messages.find(message => message.source?.kind === 'skill-invocation');
+  assert.ok(injected, 'the tool list fallback still injects the gesture');
 });

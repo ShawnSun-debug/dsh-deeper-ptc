@@ -104,3 +104,19 @@ test('a non-Deep-PTC session and a session without skills are left alone', async
     assert.equal(t.saved.length, 0);
   }
 });
+
+test('a kept skill whose local winner hides model invocation is re-added from the .agents namesake', async () => {
+  const t = setup({ rows: [row('tdd', [])], events: [] });
+  const winner = { name: 'tdd', content: 'local tdd', invocation: { modelInvocable: false } };
+  const fallback = { name: 'tdd', content: 'pstack tdd', invocation: { modelInvocable: true },
+    resourceBase: { kind: 'directory', path: '/agents/tdd' } };
+  const skills = { get: async () => winner, list: async () => [{ name: 'tdd', source: 'user-dsh', invocation: { modelInvocable: false } }] };
+  const ctx = { logger: { warn() {} }, get: name => name === 'skills' ? skills : undefined };
+  const shadow = async () => new Map([['tdd', fallback]]);
+  await decideAtCompaction(ctx, { ...t, store, shadow, presence: { connected: () => false } },
+    { agent: t.agent, session: t.session });
+  assert.equal(t.calls.length, 1);
+  assert.equal(t.calls[0].type, 'user/message');
+  assert.equal(t.calls[0].data.source.kind, SKILL_KEPT_KIND);
+  assert.match(t.calls[0].data.content[0].text, /pstack tdd/u);
+});
