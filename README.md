@@ -10,12 +10,12 @@ This repository publishes two packages from one kernel: **`dsh-deeper-ptc`** (th
 
 ## Where this comes from
 
-Upstream is **[`dsh-deep-ptc-mode`](https://github.com/lishize20040802-rgb/dsh-deep-ptc-mode)** (npm `dsh-deep-ptc-mode`, latest **2.9.1**), the Deep PTC mode by the same author. Deeper PTC is not a rewrite: it is the same kernel, carried forward on the `fusion` branch of this repository, renamed, with the work below on top.
+Upstream is **[`dsh-deep-ptc-mode`](https://github.com/lishize20040802-rgb/dsh-deep-ptc-mode)** (npm `dsh-deep-ptc-mode`, latest **2.9.7**), the Deep PTC mode by the same author. Deeper PTC is not a rewrite: it is the same kernel, carried forward on the `fusion` branch of this repository, renamed, synced through upstream 2.9.7, with the work below on top.
 
 | | Upstream `dsh-deep-ptc-mode` | This repository `dsh-deeper-ptc` |
 | --- | --- | --- |
-| Package | `dsh-deep-ptc-mode`, latest 2.9.1 | `dsh-deeper-ptc`, its own version line (3.0.0) |
-| Kernel | Deep PTC mode | the same kernel from the 2.8.8 line |
+| Package | `dsh-deep-ptc-mode`, latest 2.9.7 | `dsh-deeper-ptc`, its own version line (3.0.0) |
+| Kernel | Deep PTC mode | the same kernel from the 2.8.8 line, synced through 2.9.7 |
 | Persona | the official PTC persona | plus a **fusion persona**, switch `personaFusion`, default on |
 | Plan gate | none | **file-changing work waits for an approved plan**, switch `planGate`, default on |
 | Host support | tracked release by release | capability-resolved and asserted across **0.2.2-rc.1 → 0.3.0-rc.1** |
@@ -33,7 +33,9 @@ Upstream is **[`dsh-deep-ptc-mode`](https://github.com/lishize20040802-rgb/dsh-d
 
 ### What is not merged
 
-Upstream has moved on since the 2.8.8 line this branch started from: 2.8.9, 2.9.0 and 2.9.1 are **not** in this repository. 2.9.0 added Deep Group team progress and Git handoff. If you need those today, install upstream. Everything on this page is what this branch actually does.
+The kernel started from upstream 2.8.8. Upstream's 2.9.2, 2.9.6 and 2.9.7 releases are cherry-picked on top of the `fusion` line, together with selected 2.9.0 / 2.9.1 fixes this branch still lacked; the upstream line is followed through **2.9.7**.
+
+What stays out, because this branch removed Deep Group (3.1.0): 2.8.9's Codex steering, 2.9.0's team progress and bridge identity, and 2.9.5's team leadership, ratings and capacity. Also not ported: the upstream RC-only host gate and `isSide` read-only side chats; hiding sandbox parameters from the delegated `run_code` SDK (`delegatedRegistry`); the panel/TUI pause-resume and cancel-task buttons; and synchronous chat-interrupt invalidation of waiting cards (this branch settles them through its `session/event` unanswered hook). The composer particle sparks (`watchFx`) stay removed here. Everything on this page is what this branch actually does.
 
 ## Requirements
 

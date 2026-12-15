@@ -10,12 +10,12 @@ Deeper PTC 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harnes
 
 ## 它从哪来
 
-上游是 **[`dsh-deep-ptc-mode`](https://github.com/lishize20040802-rgb/dsh-deep-ptc-mode)**（npm `dsh-deep-ptc-mode`，当前 **2.9.1**），同一位作者做的 Deep PTC 模式。Deeper PTC 不是重写：它沿用同一份内核，在本仓库的 `fusion` 分支上改名并叠加了下面这些工作。
+上游是 **[`dsh-deep-ptc-mode`](https://github.com/lishize20040802-rgb/dsh-deep-ptc-mode)**（npm `dsh-deep-ptc-mode`，当前 **2.9.7**），同一位作者做的 Deep PTC 模式。Deeper PTC 不是重写：它沿用同一份内核，在本仓库的 `fusion` 分支上改名、同步到上游 2.9.7，并叠加了下面这些工作。
 
 | | 上游 `dsh-deep-ptc-mode` | 本仓库 `dsh-deeper-ptc` |
 | --- | --- | --- |
-| 包名 | `dsh-deep-ptc-mode`，最新 2.9.1 | `dsh-deeper-ptc`，另立版本线（3.0.0） |
-| 内核 | Deep PTC 模式 | 同一份内核，起点是 2.8.8 那条线 |
+| 包名 | `dsh-deep-ptc-mode`，最新 2.9.7 | `dsh-deeper-ptc`，另立版本线（3.0.0） |
+| 内核 | Deep PTC 模式 | 同一份内核，起点是 2.8.8 那条线，同步到 2.9.7 |
 | 人格 | 官方 PTC 人格 | 另有**融合人格**，开关 `personaFusion`，默认开 |
 | 计划闸门 | 无 | **改文件之前要你批准计划**，开关 `planGate`，默认开 |
 | 宿主支持 | 逐版跟进 | 按能力解析，并对 **0.2.2-rc.1 → 0.3.0-rc.1** 做断言 |
@@ -31,9 +31,11 @@ Deeper PTC 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harnes
 
 **能活过热更新的卡片层。** 改插件代码会让它的层在宿主重新提供服务的过程中被重挂载。以前失败一次的层会整场会话都不再启动，表现就是「卡片未就绪」，只能重启应用。现在层会等服务就位、按退避重试、遵守宿主对 effect 的契约、用 `globalThis` 共享状态让新旧模块看到同一份，真失败时把原因写进 `~/.dsh/logs/deeper-ptc-layers.log`。
 
-### 还没并进来的
+### 上游同步与还没并进来的
 
-上游在这条分支的起点（2.8.8）之后继续走了：2.8.9、2.9.0、2.9.1 **不在**本仓库里。2.9.0 加了 Deep Group 的队伍进度与 Git 交接。今天就需要这些的话，请安装上游。本页写的都是本分支实际做的事。
+内核起点是上游 2.8.8。上游 2.9.2、2.9.6、2.9.7 三个 release 已按提交 cherry-pick 到 `fusion` 线上，并补入了本仓此前仍缺的 2.9.0 / 2.9.1 修复；上游线跟到 **2.9.7**。
+
+未并入的部分：本仓 3.1.0 已移除 Deep Group，所以 2.8.9 的 Codex 追加、2.9.0 的团队进度与桥接身份、2.9.5 的负责人/评级/容量都没有进来。另有上游的 RC-only 宿主限制与 `isSide` 只读边聊、子代理 `run_code` SDK 隐藏 sandbox 参数（`delegatedRegistry`）、面板/TUI 的暂停恢复与「取消任务」按钮、在 fold 中同步作废等待卡（本仓沿用 `session/event` 的 unanswered 机制）。输入框粒子特效（`watchFx`）在本仓保持移除。本页写的都是本分支实际做的事。
 
 ## 环境要求
 
