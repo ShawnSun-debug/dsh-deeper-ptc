@@ -1,6 +1,6 @@
 # Deeper PTC
 
-[中文](README.zh.md) · MIT · **3.0.0**
+[中文](README.zh.md) · MIT · **3.4.0**
 
 [Changelog](CHANGELOG.md) · [Compatibility](COMPATIBILITY.md) · [Test report](TEST_REPORT.md)
 
@@ -14,7 +14,7 @@ Upstream is **[`dsh-deep-ptc-mode`](https://github.com/lishize20040802-rgb/dsh-d
 
 | | Upstream `dsh-deep-ptc-mode` | This repository `dsh-deeper-ptc` |
 | --- | --- | --- |
-| Package | `dsh-deep-ptc-mode`, latest 2.9.7 | `dsh-deeper-ptc`, its own version line (3.0.0) |
+| Package | `dsh-deep-ptc-mode`, latest 2.9.7 | `dsh-deeper-ptc`, its own version line (3.4.0) |
 | Kernel | Deep PTC mode | the same kernel from the 2.8.8 line, synced through 2.9.7 |
 | Persona | the official PTC persona | plus a **fusion persona**, switch `personaFusion`, default on |
 | Plan gate | none | **file-changing work waits for an approved plan**, switch `planGate`, default on |
@@ -45,7 +45,7 @@ What stays out, because this branch removed Deep Group (3.1.0): 2.8.9's Codex st
 ## Install or upgrade
 
 ```js
-plugin_manager({ action: "install_bundle", target: "dsh-deeper-ptc@3.0.0" })
+plugin_manager({ action: "install_bundle", target: "dsh-deeper-ptc@3.4.0" })
 // or from a checkout or an archive:
 plugin_manager({ action: "install_bundle", target: "C:\\path\\to\\dsh-deeper-ptc" })
 ```

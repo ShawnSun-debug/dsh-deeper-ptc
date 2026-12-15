@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — upstream sync to 2.9.7 (2026-12-16)
+## 3.4.0 — 2026-12-16
 
 - **上游 2.9.2、2.9.6、2.9.7 同步。** cherry-pick 了三个 release：2.9.2（子代理沙箱处理、宿主关闭风险改为任务修改、输入框特效跟随布局、`ui_card` 按钮只认 `actions`）、2.9.6（未发送的卡片草稿跨会话按版本保留，聊天区与等待栏共用）、2.9.7（任务卡修改意见作为独立消息保留并校验来源，整条短修订意见也可引用）。2.9.5 的 Deep Group 负责人/评级/团队功能与 2.8.9 的 Deep Group Codex 追加未并入；3.1.0 已移除 Deep Group。
 - **2.9.0 / 2.9.1 缺口补齐。** 卡片选项/回复按钮的 `effect:"pause"`（选「等我」先记 hold）、`change_host` 与 worktree 工具归入会改状态调用、`cua` 只把读方法当只读、`task` 的 assign/sleep/complete(verdicts) 当作推进、progress/complete 必须有证据、任务换版结束深度睡眠并需重新确认、确认/调整/睡眠回执事件与确认新鲜度、至少保留一项验收、Windows 花括号路径镜像修正。其余已由 3.2.x 覆盖的 2.9.0/2.9.1 能力保持本仓实现。

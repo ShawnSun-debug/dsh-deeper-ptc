@@ -1,6 +1,6 @@
 # Deeper PTC
 
-[English](README.md) · MIT · **3.0.0**
+[English](README.md) · MIT · **3.4.0**
 
 [更新日志](CHANGELOG.md) · [兼容性](COMPATIBILITY.md) · [测试报告](TEST_REPORT.md)
 
@@ -14,7 +14,7 @@ Deeper PTC 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harnes
 
 | | 上游 `dsh-deep-ptc-mode` | 本仓库 `dsh-deeper-ptc` |
 | --- | --- | --- |
-| 包名 | `dsh-deep-ptc-mode`，最新 2.9.7 | `dsh-deeper-ptc`，另立版本线（3.0.0） |
+| 包名 | `dsh-deep-ptc-mode`，最新 2.9.7 | `dsh-deeper-ptc`，另立版本线（3.4.0） |
 | 内核 | Deep PTC 模式 | 同一份内核，起点是 2.8.8 那条线，同步到 2.9.7 |
 | 人格 | 官方 PTC 人格 | 另有**融合人格**，开关 `personaFusion`，默认开 |
 | 计划闸门 | 无 | **改文件之前要你批准计划**，开关 `planGate`，默认开 |
@@ -45,7 +45,7 @@ Deeper PTC 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harnes
 ## 安装或升级
 
 ```js
-plugin_manager({ action: "install_bundle", target: "dsh-deeper-ptc@3.0.0" })
+plugin_manager({ action: "install_bundle", target: "dsh-deeper-ptc@3.4.0" })
 // 或者从本地检出、本地压缩包安装：
 plugin_manager({ action: "install_bundle", target: "C:\\path\\to\\dsh-deeper-ptc" })
 ```
