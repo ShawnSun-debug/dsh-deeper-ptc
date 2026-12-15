@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.4.0 — 2026-12-16
+
+- **上游 2.9.2、2.9.6、2.9.7 同步。** cherry-pick 了三个 release：2.9.2（子代理沙箱处理、宿主关闭风险改为任务修改、输入框特效跟随布局、`ui_card` 按钮只认 `actions`）、2.9.6（未发送的卡片草稿跨会话按版本保留，聊天区与等待栏共用）、2.9.7（任务卡修改意见作为独立消息保留并校验来源，整条短修订意见也可引用）。2.9.5 的 Deep Group 负责人/评级/团队功能与 2.8.9 的 Deep Group Codex 追加未并入；3.1.0 已移除 Deep Group。
+- **2.9.0 / 2.9.1 缺口补齐。** 卡片选项/回复按钮的 `effect:"pause"`（选「等我」先记 hold）、`change_host` 与 worktree 工具归入会改状态调用、`cua` 只把读方法当只读、`task` 的 assign/sleep/complete(verdicts) 当作推进、progress/complete 必须有证据、任务换版结束深度睡眠并需重新确认、确认/调整/睡眠回执事件与确认新鲜度、至少保留一项验收、Windows 花括号路径镜像修正。其余已由 3.2.x 覆盖的 2.9.0/2.9.1 能力保持本仓实现。
+- **仍未移植。** `isSide` 只读边聊保护、子代理 SDK 隐藏 sandbox 参数（`delegatedRegistry`）、面板/TUI 的暂停恢复与「取消任务」按钮、在 fold 中同步作废等待卡（继续用 `session/event` 的 unanswered settle）；输入框粒子特效按本仓 3.2.0 的决定保持移除。详见 README 的 What is not merged。
+
+- **Upstream 2.9.2, 2.9.6 and 2.9.7 are synced in.** The three upstream releases were cherry-picked: 2.9.2 (delegated sandbox handling, a host-shutdown risk turns the task into a revision request, composer effects follow layout changes, `ui_card` buttons are declared only through `actions`), 2.9.6 (unsent card drafts survive conversation switches per version and are shared by chat and the waiting dock) and 2.9.7 (task revision notes survive as their own message with a validated source; a one-character revision is accepted when it is the whole message). 2.9.5 (Deep Group leadership, ratings and team capacity) and 2.8.9 (Deep Group Codex steering) are not merged: 3.1.0 removed Deep Group.
+- **Gaps from 2.9.0 and 2.9.1 are filled.** `effect:"pause"` on card choices and reply buttons (a hold is recorded first), `change_host` and the worktree tools count as mutating, `cua` reads stay read-only, task assign/sleep/complete(verdicts) advance work, progress and complete require evidence, a new task version ends deep sleep for fresh confirmation, receipt events and confirmation freshness on confirm/adjust/sleep, an adjustment must keep an acceptance check, and Windows brace paths are mirrored correctly. The 2.9.0/2.9.1 features already rebuilt here (hold, receipts, explorer, native panel, skill tiers, capability-based host support) keep the local implementation.
+- **Still not ported.** `isSide` read-only side chats, hiding sandbox parameters from the delegated `run_code` SDK (`delegatedRegistry`), panel/TUI pause-resume and cancel-task buttons, and synchronous waiting-card invalidation inside the fold (this branch keeps the `session/event` unanswered settle). The composer particle sparks stay removed, as decided in 3.2.0. See What is not merged in the README.
+
 ## 3.3.0 — 2026-12-15
 
 - **任务卡门禁。** 未确认任务卡时只放行显式许可表里的只读工具、卡片提问与 `task` 的提卡/读卡动作；`pwsh`、写文件、委派、未知工具及未按 action 分类的混合工具默认拒绝，并写明下一步。新增只对 Deeper PTC 主会话生效的阶段规则与首次请求状态，让第一轮就看到尚未入卡的消息；`bench/fresh-session-eval.mjs` 行为验收 4/4。

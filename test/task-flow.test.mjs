@@ -2,7 +2,7 @@
 // adjust → progress → complete; then continuation, deep sleep and the feature tree.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ANSWERED, LEDGER_EVENT, blankLedger, foldLedger, isWaiting, latestOf, records as ledgerRecords } from '../lib/interaction/ledger-state.mjs';
+import { ANSWERED, LEDGER_EVENT, blankLedger, foldLedger, isWaiting, latestOf, records as ledgerRecords, waiting } from '../lib/interaction/ledger-state.mjs';
 import { act, ledgerRuntime } from '../lib/interaction/ledger.mjs';
 import { CARD_SOURCE, CHANNELS, SYSTEM_SOURCE } from '../lib/interaction/sources.mjs';
 import { TASK_EVENT, blankTask, currentVersion, foldTask, records, taskStatus } from '../lib/tasks/task-state.mjs';
@@ -16,6 +16,58 @@ import { apply as applySleep, install as installSleep, sleepRuntime } from '../l
 import { unfiledText } from '../lib/tasks/task-text.mjs';
 import { settingsOf } from '../lib/core/settings.mjs';
 import { FEATURES, featureTree } from '../lib/core/features.mjs';
+import { cardDecisions } from '../lib/cards/decisions.mjs';
+
+test('host shutdown is revision-only even through raw commands and mobile decisions, then a changed scope needs confirmation', async () => {
+  const c = conversation();
+  const restore = installed(c);
+  try {
+    c.say('更新插件');
+    const refused = await c.call({ action: 'file', requiresHostShutdown: true, reason: '需要释放正在使用的文件',
+      items: [{ section: 'goal', text: '更新插件', quote: '更新插件' },
+        { section: 'acceptance', text: '检查版本', inferred: true }] });
+    assert.equal(taskStatus(c.task()), 'pending');
+    const card = latestOf(c.cards(), refused.card);
+    assert.equal(card.requiresHostShutdown, true);
+    assert.equal(card.note, '需要释放正在使用的文件');
+    const [mobile] = cardDecisions(c.cards(), 'zh');
+    assert.equal(mobile.tone, 'danger');
+    assert.deepEqual(mobile.buttons.map(b => b.id), ['revise']);
+    assert.equal((await c.answer(card.id, { decision: 'confirm' })).kind, 'error');
+    assert.equal(currentVersion(c.task()), undefined);
+    const note = '只准备更新包，由我重启';
+    const revision = mobile.build('revise', { revision: note }).payload.answers;
+    assert.equal((await c.answer(card.id, revision)).kind, 'success');
+    await c.call({ action: 'file', items: [{ section: 'context', text: 'Windows', inferred: true }] });
+    const retry = await c.call({ action: 'propose' });
+    assert.equal(latestOf(c.cards(), retry.card).requiresHostShutdown, true);
+    c.say(note);
+    await c.unanswerWaiting();
+    await c.call({ action: 'file', items: [{ id: 'G1', section: 'goal', text: note, quote: note }] });
+    const revised = await c.call({ action: 'propose' });
+    assert.equal(taskStatus(c.task()), 'pending');
+    assert.equal((await c.answer(revised.card, { decision: 'confirm' })).kind, 'success');
+    assert.equal(currentVersion(c.task()).items[0].text, note);
+  } finally { restore(); }
+});
+
+test('discovering host shutdown mid-task stops continuation even after chat interrupts the warning', async () => {
+  const c = conversation();
+  const restore = installed(c);
+  try {
+    await c.call({ action: 'file', items: [{ section: 'goal', text: 'Restart a virtual DSH', inferred: true },
+      { section: 'acceptance', text: 'Check the version', inferred: true }] });
+    const normal = await c.call({ action: 'propose' });
+    assert.equal((await c.answer(normal.card, { decision: 'confirm' })).kind, 'success');
+    const refused = await c.call({ action: 'propose', requiresHostShutdown: true, reason: 'Would interrupt the active host' });
+    assert.equal((await c.answer(refused.card, { decision: 'confirm' })).kind, 'error');
+    c.say('继续');
+    assert.equal(taskStatus(c.task()), 'pending');
+    assert.equal((await c.call({ action: 'read' })).draft.requiresHostShutdown, true);
+    for (const action of ['sleep', 'keep', 'complete', 'assign', 'adjust']) await assert.rejects(c.call({ action }), /revise/);
+    assert.equal(currentVersion(c.task()).v, 1);
+  } finally { restore(); }
+});
 
 const session = { id: 's1', header: { agentPreset: 'deeper-ptc' } };
 
@@ -43,8 +95,123 @@ function conversation() {
     const version = latestOf(cards, id);
     return act({ logger: { warn() {} } }, { agent, rawInput: JSON.stringify({ id, rev: version.rev, action: 'answer', answers, sessionId: session.id, via }) }, store);
   };
-  return { store, api, agent, say, call, answer, delivered, event, task: () => task, cards: () => cards };
+  // What installUnanswered does on session/event in a real conversation: the user's message retires
+  // every waiting card before the next tool call.
+  const unanswerWaiting = async () => {
+    for (const version of waiting(cards)) {
+      await act({ logger: { warn() {} } }, { agent, rawInput: JSON.stringify({ id: version.id, rev: version.rev, action: 'unanswer', sessionId: session.id, via: 'message' }) }, store);
+    }
+  };
+  return { store, api, agent, say, call, answer, unanswerWaiting, delivered, event, task: () => task, cards: () => cards };
 }
+
+async function requestRevision(c, answers) {
+  c.say('检查数据库');
+  await c.call({ action: 'file', items: [
+    { section: 'goal', text: '检查数据库', quote: '检查数据库' },
+    { section: 'acceptance', text: '报告连接结果', inferred: true },
+  ] });
+  const posted = await c.call({ action: 'propose' });
+  assert.equal((await c.answer(posted.card, { decision: 'revise', ...answers })).kind, 'success');
+  // Feed the actual command delivery back through the host surface. No extra chat message.
+  const data = c.delivered.at(-1);
+  const event = c.event({ type: 'user/message', surfaceOp: 'append', data });
+  return { ref: 'm' + event.seq, data };
+}
+
+test('#105 overall and per-item notes are quotable without the card title, old item or instructions', async () => {
+  const c = conversation(), restore = installed(c);
+  try {
+    const note = '我只是不要报告，没说不要md', detail = '保留 «md» = 原文';
+    const { ref, data } = await requestRevision(c, { note, notes: { A1: detail } });
+    const original = session.eventAt;
+    try {
+      session.eventAt = () => ({ data });
+      assert.equal((await c.call({ action: 'source', ref })).text, [note, detail].join('\n'));
+    } finally { if (original) session.eventAt = original; else delete session.eventAt; }
+    const first = await c.call({ action: 'file', items: [
+      { id: 'A1', text: '只保留文件', quote: note, from: ref },
+      { section: 'context', text: '旧描述', quote: '报告连接结果', from: ref },
+    ] });
+    assert.equal(first.rejected.length, 1);
+    assert.match(first.rejected[0], /items\.1/);
+    assert.equal(first.unfiled[0].ref, ref);
+    await assert.rejects(c.call({ action: 'propose' }), /File or skip/);
+    const second = await c.call({ action: 'file', items: [{ section: 'constraint', text: detail, quote: detail }] });
+    assert.equal(second.rejected, undefined);
+    assert.match(second.next, /action=propose/);
+    await assert.rejects(c.call({ action: 'adjust' }), /draft.*propose/i);
+    const revised = await c.call({ action: 'propose' });
+    assert.equal((await c.answer(revised.card, { decision: 'confirm' })).kind, 'success');
+    assert.deepEqual(currentVersion(c.task()).items.slice(1).map(item => item.from), [ref, ref]);
+    assert.deepEqual(unfiledText(c.task()), []);
+  } finally { restore(); }
+});
+
+test('#105 a later revision supersedes old wording and can be a single complete character', async () => {
+  const c = conversation(), restore = installed(c);
+  try {
+    const { ref } = await requestRevision(c, { notes: { G1: '检查连接', A1: '只给结论' } });
+    const first = await c.call({ action: 'file', items: [
+      { id: 'G1', text: '检查连接', quote: '检查连接', from: ref },
+      { id: 'A1', text: '只给结论', quote: '只给结论', from: ref },
+    ] });
+    assert.equal(first.rejected, undefined);
+    const posted = await c.call({ action: 'propose' });
+    await c.answer(posted.card, { decision: 'revise', notes: { A1: '简' } });
+    c.event({ type: 'user/message', data: c.delivered.at(-1) });
+    const second = await c.call({ action: 'file', items: [{ id: 'A1', text: '简明说明', quote: '简' }] });
+    assert.equal(second.rejected, undefined);
+    assert.equal(second.unfiled, undefined);
+    assert.ok((await c.call({ action: 'propose' })).card);
+  } finally { restore(); }
+});
+
+test('#105 replay reads prior structured receipts only from card answers', () => {
+  const receipt = { v: 1, kind: 'task-confirm', event: 'revision-requested', answers: { decision: 'revise', note: '只跑测试' } };
+  const text = '[Card answer: task-confirm-42]\n[Deep PTC result] ' + JSON.stringify(receipt) + '\nOverall: «只跑测试»';
+  const replay = (kind, value) => foldTask(blankTask(), { type: 'user/message', seq: 42,
+    data: { source: { kind }, content: [{ type: 'text', text: value }] } });
+  assert.equal(replay(CARD_SOURCE, text).messages[0].text, '只跑测试');
+  assert.equal(replay('user', text).messages[0].text, text);
+  assert.equal(replay('user', text).messages[0].revision, undefined);
+  assert.deepEqual(replay(CARD_SOURCE, text.replace('{"v"', '{broken')).messages, []);
+  assert.equal(replay(CARD_SOURCE, 'Question\nQ1 = «原有答案»').messages[0].text, '原有答案');
+});
+
+test('#105 rejected revision cannot silently repost an old draft, an explicit skip can resolve a retry', async () => {
+  const c = conversation(), restore = installed(c);
+  try {
+    const note = '你再试一下';
+    const { ref } = await requestRevision(c, { note });
+    await assert.rejects(c.call({ action: 'propose' }), /你再试一下/);
+    const result = await c.call({ action: 'file', items: [{ id: 'G1', text: '重试', quote: '重新连接' }] });
+    assert.match(result.next, /action=file/);
+    assert.doesNotMatch(result.next, /action=propose/);
+    assert.deepEqual(result.unfiled, [{ ref, unfiled: [note] }]);
+    for (let i = 0; i < 20; i++) c.say('消息' + i);
+    await assert.rejects(c.call({ action: 'propose' }), /你再试一下/);
+    await c.call({ action: 'file', skip: [{ from: ref, quote: note }] });
+    const card = await c.call({ action: 'propose' });
+    assert.equal(taskStatus(c.task()), 'pending');
+    assert.equal((await c.answer(card.card, { decision: 'confirm' })).kind, 'success');
+  } finally { restore(); }
+});
+
+test('#105 file reports missing fields and keeps rejected item indices aligned', async () => {
+  const c = conversation(), restore = installed(c);
+  try {
+    const result = await c.call({ action: 'file', items: [
+      { section: 'unknown', text: 'X' }, { section: 'goal', text: 'Y', quote: '不存在' },
+    ] });
+    assert.ok(result.missingGoal && result.missingAcceptance);
+    assert.match(result.rejected[1], /^items\.1/);
+    assert.match(result.next, /action=file/);
+    const partial = await c.call({ action: 'file', items: [{ section: 'goal', text: 'Y', inferred: true }] });
+    assert.ok(!partial.missingGoal && partial.missingAcceptance);
+    assert.doesNotMatch(partial.next, /action=propose/);
+  } finally { restore(); }
+});
 
 function installed(c) {
   const prior = { store: ledgerRuntime.store, api: taskRuntime.api };
@@ -75,10 +242,10 @@ test('a task card goes from the user\'s words to a confirmed card, survives a re
     await assert.rejects(c.call({ action: 'file', items: [{ section: 'context', text: 'x', inferred: true }] }), /waits for the user/u,
       'nothing is filed while the card waits');
 
-    assert.equal((await c.answer(proposed.card, { decision: 'revise', note: '还要检查日志' })).kind, 'success');
+    assert.equal((await c.answer(proposed.card, { decision: 'revise', note: '还要检查日志里没有报错。' })).kind, 'success');
     assert.equal(taskStatus(c.task()), 'pending', 'a revision keeps the draft');
     assert.equal(c.delivered.at(-1).source.kind, CARD_SOURCE);
-    c.say('还要检查日志里没有报错。');
+    c.event({ type: 'user/message', data: c.delivered.at(-1) });
     await c.call({ action: 'file', items: [{ section: 'acceptance', text: 'The log has no errors', quote: '还要检查日志里没有报错' }] });
     const again = await c.call({ action: 'propose' });
     assert.equal((await c.answer(again.card, { decision: 'confirm' })).kind, 'success');
@@ -212,6 +379,9 @@ test('deep sleep: the switch, a run and its cap; the user\'s message voids a run
   fold({ type: SLEEP_EVENT, data: sleepRecords.start({ task: 1, rounds: 10, from: 3, card: 'sleep-1', at: 3 }) });
   assert.equal(state.phase, 'running');
   assert.equal(runCap(state), 13);
+  const stopped = foldSleep(state, { type: TASK_EVENT, data: records.draft({ requiresHostShutdown: true, items: [] }, []) });
+  assert.equal(stopped.phase, 'idle');
+  assert.equal(runCap(stopped), undefined);
   fold({ type: 'user/message', data: { source: { kind: CARD_SOURCE } } });
   assert.equal(state.phase, 'running', 'a card answer does not end the run');
   fold({ type: 'user/message', data: { source: { kind: 'user' } } });
@@ -278,14 +448,17 @@ test('adjusting a confirmed task skips retired quotes, rejects leaving no goals,
   } finally { restore(); }
 });
 
-test('deep sleep aligns its task version on mid-run adjustment and respects the feature tree switch', async () => {
+test('deep sleep requires fresh approval after adjustment and respects the feature tree switch', async () => {
   let state = blankSleep();
   state = foldSleep(state, { type: SLEEP_EVENT, data: sleepRecords.toggle(true, 1) });
   state = foldSleep(state, { type: SLEEP_EVENT, data: sleepRecords.start({ task: 1, rounds: 10, from: 4, at: 2 }) });
   assert.equal(runCap(state), 14);
   state = foldSleep(state, { type: TASK_EVENT, data: records.confirm([{ id: 'G1', section: 'goal', text: 'updated' }], 'adjust') });
-  assert.equal(state.task, 2);
-  assert.equal(runCap(state), 10, 'after task.rounds resets to 0, runCap tracks the budget without stale from');
+  assert.equal(state.phase, 'idle');
+  assert.equal(state.ended, 'changed');
+  assert.equal(runCap(state), undefined);
+  state = foldSleep(state, { type: SLEEP_EVENT, data: sleepRecords.start({ task: 2, rounds: 7, from: 0, at: 3 }) });
+  assert.equal(runCap(state), 7);
 
   let enabled = true;
   const hooks = new Map();

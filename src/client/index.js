@@ -166,10 +166,13 @@ window.__ModuleLoader__.load({ id: 'dsh-deeper-ptc', factory: require => {
   }
 
   // `via` names the surface the user acted on (the chat or the waiting bar): the ledger records it.
-  function runCardCommand(child, sessionId, payload, via = 'chat') {
+  async function runCardCommand(child, sessionId, payload, via = 'chat') {
     const execute = child.remote?.commands?.execute;
     if (typeof execute !== 'function') return Promise.resolve({ ok: false, error: { message: 'unavailable' } });
-    return execute(sessionId, `/${CARD_COMMAND_NAME} ` + JSON.stringify({ ...payload, sessionId, via, codedReceipt: true }), []);
+    const result = await execute(sessionId, `/${CARD_COMMAND_NAME} ` + JSON.stringify({ ...payload, sessionId, via, codedReceipt: true }), []);
+    const outcome = result?.value?.result ?? result?.value;
+    if (result?.ok && outcome?.kind !== 'error') cardDrafts.clear(cardDrafts.ledgerKey(sessionId, payload));
+    return result;
   }
 
   // @client notices
@@ -191,15 +194,17 @@ window.__ModuleLoader__.load({ id: 'dsh-deeper-ptc', factory: require => {
     return outcome?.kind === 'error' ? commandText(outcome.text, t) : undefined;
   }
 
+  // @client card-drafts
+  const cardDrafts = createCardDrafts({ React });
   // @client task-cards
-  const { TaskConfirmCard, TaskAdjustCard, SleepConfirmCard, ItemGroups } = createTaskCards({ React, h, tf, commandError });
+  const { TaskConfirmCard, TaskAdjustCard, SleepConfirmCard, ItemGroups } = createTaskCards({ React, h, tf, commandError, cardDrafts });
 
   // @client conversation-cards
   const { ConversationCards, DecisionCard, waitingVersions, CardVersion } = createConversationCards({ React, h, tf, commandError, Boundary, useCardReceipts,
-    useFeatures, FEATURE_OF_KIND, TaskConfirmCard, TaskAdjustCard, SleepConfirmCard });
+    useFeatures, FEATURE_OF_KIND, TaskConfirmCard, TaskAdjustCard, SleepConfirmCard, cardDrafts });
 
   // @client waiting-dock
-  const { WaitingDock } = createWaitingDock({ React, h, tf, projectionValue, useFeatures, waitingVersions, CardVersion });
+  const { WaitingDock } = createWaitingDock({ React, h, tf, projectionValue, useFeatures, waitingVersions, CardVersion, cardDrafts });
 
   // ---------------------------------------------------------------------------------------------
   // Settings switches for the two card features, and the 特点卡片 (project cards) view.
@@ -214,7 +219,7 @@ window.__ModuleLoader__.load({ id: 'dsh-deeper-ptc', factory: require => {
   }
 
   // @client project-cards
-  const { PROJECT_COMMAND_NAME, runProjectCommand, ProjectView, ProjectInline } = createProjectCards({ React, h, tf, DecisionCard, commandError, commandCode, stripCode, projectionValue, useFormValue, useCardReceipts, openTab: openConversationTab, TaskSection: props => h(TaskProjectSection, props) });
+  const { PROJECT_COMMAND_NAME, runProjectCommand, ProjectView, ProjectInline } = createProjectCards({ React, h, tf, DecisionCard, commandError, commandCode, stripCode, projectionValue, useFormValue, useCardReceipts, cardDrafts, openTab: openConversationTab, TaskSection: props => h(TaskProjectSection, props) });
 
 
   // @client task-panel

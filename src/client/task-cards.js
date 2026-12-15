@@ -1,7 +1,7 @@
 // The task cards and the deep sleep confirmation as they render in the chat and in the waiting dock.
 // Bodies come from lib/tasks/task-bodies.mjs and lib/sleep/sleep-body.mjs; every answer goes to the
 // server through the card command, which records it and tells the model itself.
-export function createTaskCards({ React, h, tf, commandError }) {
+export function createTaskCards({ React, h, tf, commandError, cardDrafts }) {
   const SECTION_ORDER = ['goal', 'constraint', 'acceptance', 'context'];
   const stroke = { stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round', fill: 'none' };
   const TaskIcon = () => h('svg', { width: 16, height: 16, viewBox: '0 0 16 16', 'aria-hidden': 'true' },
@@ -62,20 +62,23 @@ export function createTaskCards({ React, h, tf, commandError }) {
     'data-primary': primary ? '' : undefined, 'data-danger': danger ? '' : undefined, disabled, onClick }, label);
 
   // ---- task-confirm -----------------------------------------------------------------------------
-  function TaskConfirmCard({ card, archived, run, pending, t }) {
+  function TaskConfirmCard({ card, archived, run, pending, t, draftKey }) {
     const live = archived === undefined;
-    const [revising, setRevising] = React.useState(false);
-    const [notes, setNotes] = React.useState({});
-    const [note, setNote] = React.useState('');
+    const refused = card.requiresHostShutdown === true;
+    const [editing, setRevising] = cardDrafts.useField(draftKey, 'editing', false);
+    const revising = refused || editing;
+    const [notes, setNotes] = cardDrafts.useField(draftKey, 'notes', {});
+    const [note, setNote] = cardDrafts.useField(draftKey, 'note', '');
     const [message, setMessage] = React.useState();
     const result = card.result?.answers;
     const decided = result?.decision === 'confirm' ? t('taskConfirmed') : result?.decision === 'revise' ? t('taskRevising') : undefined;
     async function send(answers) { setMessage(await answer(run, answers, t)); }
-    const kicker = card.mode === 'keep' ? 'taskKeepKicker' : card.mode === 'reconfirm' ? 'taskReconfirmKicker' : 'taskConfirmKicker';
+    const kicker = refused ? 'taskHostRefused' : card.mode === 'keep' ? 'taskKeepKicker' : card.mode === 'reconfirm' ? 'taskReconfirmKicker' : 'taskConfirmKicker';
     const hasRevision = note.trim() !== '' || Object.values(notes).some(text => text.trim() !== '');
     return h('section', { className: 'dpt-cc dpt-cq dpt-tb', 'data-family': 'task', 'data-answered': card.phase === 'answered' ? '' : undefined,
       'data-archived': live ? undefined : archived, 'aria-label': card.title },
       h(Head, { card, icon: TaskIcon, kicker, status: statusOf(card, archived, decided, t), t }),
+      refused ? h('p', { className: 'dpt-tk-host-warning', role: live ? 'alert' : undefined }, t('taskHostWarning')) : null,
       card.note ? h('p', { className: 'dpt-cc-note dpt-tk-lead' }, card.note) : null,
       h(ItemGroups, { items: card.items ?? [], notes, editing: live && revising, t,
         onNote: (id, text) => { setNotes(current => ({ ...current, [id]: text })); setMessage(undefined); } }),
@@ -85,7 +88,7 @@ export function createTaskCards({ React, h, tf, commandError }) {
           onChange: event => { setNote(event.target.value); setMessage(undefined); } })) : null,
       live ? h(Foot, { message, note: t(revising ? 'taskReviseHint' : card.mode === 'keep' ? 'taskKeepHint' : 'taskConfirmHint') },
         revising
-          ? [button(t('taskBack'), () => setRevising(false), { disabled: pending }),
+          ? [refused ? null : button(t('taskBack'), () => setRevising(false), { disabled: pending }),
             button(t('taskSendRevision'), () => { void send({ decision: 'revise', ...note.trim() ? { note } : {}, notes }); }, { primary: true, disabled: pending || !hasRevision })]
           : [button(t('taskRevise'), () => setRevising(true), { disabled: pending }),
             button(t(card.mode === 'keep' ? 'taskKeep' : 'taskConfirm'), () => { void send({ decision: 'confirm' }); }, { primary: true, disabled: pending })])
@@ -108,11 +111,11 @@ export function createTaskCards({ React, h, tf, commandError }) {
       row.because ? h('span', { className: 'dpt-tb-quote' }, row.because) : null);
   }
 
-  function TaskAdjustCard({ card, archived, run, pending, t }) {
+  function TaskAdjustCard({ card, archived, run, pending, t, draftKey }) {
     const live = archived === undefined;
     const result = card.result?.answers;
-    const [skip, setSkip] = React.useState(() => new Set(result?.skip ?? []));
-    const [note, setNote] = React.useState('');
+    const [skip, setSkip] = cardDrafts.useField(draftKey, 'skip', () => new Set(result?.skip ?? []));
+    const [note, setNote] = cardDrafts.useField(draftKey, 'note', '');
     const [message, setMessage] = React.useState();
     const rows = card.rows ?? [];
     const decided = result?.decision === 'apply' ? t('taskApplied') : result?.decision === 'reject' ? t('taskRejected') : undefined;
@@ -136,12 +139,12 @@ export function createTaskCards({ React, h, tf, commandError }) {
   }
 
   // ---- sleep-confirm ----------------------------------------------------------------------------
-  function SleepConfirmCard({ card, archived, run, pending, t }) {
+  function SleepConfirmCard({ card, archived, run, pending, t, draftKey }) {
     const live = archived === undefined;
     const result = card.result?.answers;
-    const [quota, setQuota] = React.useState(card.quota !== undefined ? String(card.quota) : '');
-    const [revising, setRevising] = React.useState(false);
-    const [note, setNote] = React.useState('');
+    const [quota, setQuota] = cardDrafts.useField(draftKey, 'quota', card.quota !== undefined ? String(card.quota) : '');
+    const [revising, setRevising] = cardDrafts.useField(draftKey, 'editing', false);
+    const [note, setNote] = cardDrafts.useField(draftKey, 'note', '');
     const [message, setMessage] = React.useState();
     const decided = result?.decision === 'start' ? t('sleepStarted') : result?.decision === 'revise' ? t('taskRevising') : undefined;
     async function send(answers) { setMessage(await answer(run, answers, t)); }

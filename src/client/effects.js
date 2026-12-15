@@ -156,9 +156,17 @@ export function createEffects({ PLUGIN, COMPOSER, BUBBLE, SESSIONS }) {
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
     const tagged = new Set();
     const highlighted = new Set();
-    let tagFrame = 0, pointerFrame = 0, pointer = null, magnet = null;
+    let tagFrame = 0, pointerFrame = 0, pointer = null, magnet = null, composer;
+    const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(refreshPointer);
     function tagSend() {
       tagFrame = 0;
+      const current = document.querySelector(COMPOSER);
+      if (current !== composer) {
+        resize?.disconnect();
+        composer = current;
+        if (composer) resize?.observe(composer);
+        refreshPointer();
+      }
       for (const card of document.querySelectorAll(COMPOSER)) {
         if (card.querySelector('[data-dpt-send]')) continue;
         let best = null, bestRight = -1;
@@ -182,9 +190,14 @@ export function createEffects({ PLUGIN, COMPOSER, BUBBLE, SESSIONS }) {
     function track() {
       pointerFrame = 0;
       const event = pointer;
-      pointer = null;
       if (!event || !uiOn()) return;
-      const host = event.target?.closest?.(`[data-row-key^="session:"],${COMPOSER}`);
+      const target = document.elementFromPoint ? document.elementFromPoint(event.x, event.y) : event.target;
+      const host = target?.closest?.(`[data-row-key^="session:"],${COMPOSER}`);
+      for (const previous of highlighted) if (previous !== host) {
+        previous.style.removeProperty('--dpt-mx');
+        previous.style.removeProperty('--dpt-my');
+        highlighted.delete(previous);
+      }
       if (host) {
         const rect = host.getBoundingClientRect();
         host.style.setProperty('--dpt-mx', `${event.x - rect.left}px`);
@@ -202,7 +215,10 @@ export function createEffects({ PLUGIN, COMPOSER, BUBBLE, SESSIONS }) {
     }
     function onMove(event) {
       pointer = { x: event.clientX, y: event.clientY, target: event.target };
-      if (!pointerFrame) pointerFrame = requestAnimationFrame(track);
+      refreshPointer();
+    }
+    function refreshPointer() {
+      if (pointer && !pointerFrame) pointerFrame = requestAnimationFrame(track);
     }
     function onDown(event) {
       if (event.button !== 0 || reduce || !uiOn()) return;
@@ -229,10 +245,15 @@ export function createEffects({ PLUGIN, COMPOSER, BUBBLE, SESSIONS }) {
     });
     observer.observe(document.body, { childList: true, subtree: true });
     document.addEventListener('pointermove', onMove, { capture: true, passive: true });
+    document.addEventListener('scroll', refreshPointer, { capture: true, passive: true });
+    window.addEventListener('resize', refreshPointer);
     document.addEventListener('pointerdown', onDown, { capture: true, passive: true });
     tagSend();
     return () => {
       observer.disconnect();
+      resize?.disconnect();
+      document.removeEventListener('scroll', refreshPointer, true);
+      window.removeEventListener('resize', refreshPointer);
       document.removeEventListener('pointermove', onMove, true);
       document.removeEventListener('pointerdown', onDown, true);
       if (tagFrame) cancelAnimationFrame(tagFrame);
@@ -247,7 +268,6 @@ export function createEffects({ PLUGIN, COMPOSER, BUBBLE, SESSIONS }) {
       for (const node of document.querySelectorAll('.dpt-ripple')) node.remove();
     };
   }
-
 
   // A read-only outline of what the effects rely on, copied from the settings page for bug reports.
   function diagnostics() {
