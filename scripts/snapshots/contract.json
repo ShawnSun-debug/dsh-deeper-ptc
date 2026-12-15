@@ -5171,7 +5171,7 @@
     {
       "key": "deepPtcTask",
       "owner": "index",
-      "stateVersion": 1
+      "stateVersion": 3
     },
     {
       "key": "deepPtcTools",
