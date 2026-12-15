@@ -278,14 +278,17 @@ test('adjusting a confirmed task skips retired quotes, rejects leaving no goals,
   } finally { restore(); }
 });
 
-test('deep sleep aligns its task version on mid-run adjustment and respects the feature tree switch', async () => {
+test('deep sleep requires fresh approval after adjustment and respects the feature tree switch', async () => {
   let state = blankSleep();
   state = foldSleep(state, { type: SLEEP_EVENT, data: sleepRecords.toggle(true, 1) });
   state = foldSleep(state, { type: SLEEP_EVENT, data: sleepRecords.start({ task: 1, rounds: 10, from: 4, at: 2 }) });
   assert.equal(runCap(state), 14);
   state = foldSleep(state, { type: TASK_EVENT, data: records.confirm([{ id: 'G1', section: 'goal', text: 'updated' }], 'adjust') });
-  assert.equal(state.task, 2);
-  assert.equal(runCap(state), 10, 'after task.rounds resets to 0, runCap tracks the budget without stale from');
+  assert.equal(state.phase, 'idle');
+  assert.equal(state.ended, 'changed');
+  assert.equal(runCap(state), undefined);
+  state = foldSleep(state, { type: SLEEP_EVENT, data: sleepRecords.start({ task: 2, rounds: 7, from: 0, at: 3 }) });
+  assert.equal(runCap(state), 7);
 
   let enabled = true;
   const hooks = new Map();
