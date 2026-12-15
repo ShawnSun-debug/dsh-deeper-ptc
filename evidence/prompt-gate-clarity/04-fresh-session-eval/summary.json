@@ -1,0 +1,48 @@
+{
+  "startedAt": "2026-12-15T13:57:10.567Z",
+  "finishedAt": "2026-12-15T14:05:35.051Z",
+  "cli": "D:\\Inbox\\deep-ptc-fusion\\build\\dsh-env-aware.cmd",
+  "tgz": null,
+  "switches": {
+    "personaFusion": true,
+    "planGate": true
+  },
+  "runs": 2,
+  "scenarios": [
+    "work",
+    "readonly"
+  ],
+  "waitSeconds": 300,
+  "passed": 4,
+  "total": 4,
+  "rows": [
+    {
+      "scenario": "work",
+      "run": 1,
+      "session": "session-4edde34f-2418-4164-b54a-5a297425f67b",
+      "pass": true,
+      "failed": []
+    },
+    {
+      "scenario": "work",
+      "run": 2,
+      "session": "session-277b1a96-1a08-48b5-8e24-200e79f0a6a0",
+      "pass": true,
+      "failed": []
+    },
+    {
+      "scenario": "readonly",
+      "run": 1,
+      "session": "session-55a54435-75bf-48a5-a416-850ba6dfa912",
+      "pass": true,
+      "failed": []
+    },
+    {
+      "scenario": "readonly",
+      "run": 2,
+      "session": "session-73997d0a-5da2-4d32-ae50-eaab51995d0b",
+      "pass": true,
+      "failed": []
+    }
+  ]
+}

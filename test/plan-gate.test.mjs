@@ -23,11 +23,19 @@ test('the gate clause names its trigger, both halves of the plan and the order',
   assert.match(PLAN_TEXT, /\*\*Verification\*\*/u);
   assert.match(PLAN_TEXT, /\*\*没有例外\*\*/u);
   assert.match(PLAN_TEXT, /优先于任何"小任务直接做"的判断/u, 'the gate overrides the persona\'s small-task shortcut');
-  assert.match(PLAN_TEXT, /读、搜、问答、解释免闸门/u);
+  assert.match(PLAN_TEXT, /用 `read`、`glob`、`grep` 等只读工具读、搜，以及问答、解释免闸门/u);
   assert.match(PLAN_TEXT, /计划批准 → 任务卡确认 → 动手/u);
   assert.match(PLAN_TEXT, /不写文件、不改配置、不跑会改变状态的命令/u);
   assert.match(PLAN_TEXT, /`ui_card` 提问卡（`kind: 'question'`/u);
   assert.match(PLAN_TEXT, /提问卡不可用时/u, 'a host without cards still gets a plan the user can approve');
+  assert.doesNotMatch(PLAN_TEXT, /跑只读命令/u, 'no shell command is promised before the plan is approved');
+  assert.match(PLAN_TEXT, /`pwsh` 在任务卡确认前不可用/u);
+  assert.match(PLAN_TEXT, /只读的 shell 命令也不可用/u);
+  assert.match(PLAN_TEXT, /会改状态的工作先提交计划并获批/u);
+  assert.match(PLAN_TEXT, /随后才提交任务卡确认卡/u);
+  assert.match(PLAN_TEXT, /草稿不算授权/u);
+  assert.match(PLAN_TEXT, /两道都过才动手/u);
+  assert.doesNotMatch(PLAN_TEXT, /卡还没立就先立卡/u, 'a plan-stage draft does not turn the order around');
 });
 
 test('the switch adds and removes the section, which stays empty outside Deeper PTC', () => {

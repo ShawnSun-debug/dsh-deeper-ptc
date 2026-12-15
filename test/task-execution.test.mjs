@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { TASK_EVENT, blankTask, currentVersion, foldTask, records, taskStatus } from '../lib/tasks/task-state.mjs'
 import { HELD, advancesWork, createControl, installExecutionGate, isHeld, parseControl, readExecution } from '../lib/tasks/execution-control.mjs'
-import { PENDING, UNAVAILABLE, WAS_CONFIRMED, installConfirmGate, refusalFor, refusesWork } from '../lib/tasks/task-gate.mjs'
+import { PENDING, UNAVAILABLE, installConfirmGate, refusalFor, refusesWork } from '../lib/tasks/task-gate.mjs'
 import { TASK_GUIDANCE, stateText } from '../lib/tasks/task-text.mjs'
 import { taskRuntime, taskToolDefinition } from '../lib/tasks/task-tool.mjs'
 import { installContinuation } from '../lib/tasks/continuation.mjs'
@@ -188,7 +188,7 @@ test('readExecution names why nothing may move: no session, no runtime, a hold, 
 
 // ---- The confirmation gate -------------------------------------------------------------------
 
-test('a missing draft is not permission: unfiled work, a draft, a demoted card and a closed task refuse work', () => {
+test('a missing draft is not permission: unfiled work, a draft and a closed task refuse work; a later chat keeps the card confirmed', () => {
   const none = log()
   none.say('把导入器修好。')
   assert.equal(refusalFor(none.state()), PENDING, 'the user\'s unfiled message authorizes nothing')
@@ -201,9 +201,10 @@ test('a missing draft is not permission: unfiled work, a draft, a demoted card a
   draft.record(records.draft({ items: itemsOf([{ id: 'G1', section: 'goal', text: 'Fix it' }]), next: { G: 2, C: 1, A: 1, K: 1 } }, []))
   assert.equal(refusalFor(draft.state()), PENDING)
 
-  const demoted = confirmed()
-  demoted.say('顺便说一下。')
-  assert.equal(refusalFor(demoted.state()), WAS_CONFIRMED)
+  const followed = confirmed()
+  followed.say('顺便说一下。')
+  assert.equal(taskStatus(followed.state()), 'confirmed')
+  assert.equal(refusalFor(followed.state()), undefined, 'chat after confirmation keeps the card authorized')
 
   const done = confirmed()
   done.record(records.close({ status: 'done', title: 'done' }))
@@ -243,7 +244,7 @@ test('the confirmation gate refuses work before the first draft and steps aside 
 })
 
 test('the gate refuses closing verdicts, delegation and deep sleep while the card is not confirmed', () => {
-  const c = confirmed()
+  const c = log()
   c.say('换个做法。')
   const { ctx, pre } = hooks()
   installConfirmGate(ctx, { applies: () => true, tasks: { api: taskApi(c.state()) } })
@@ -254,8 +255,7 @@ test('the gate refuses closing verdicts, delegation and deep sleep while the car
   assert.equal(at('task', { action: 'progress', done: [{ id: 'G1' }] }).kind, 'allow')
   assert.equal(at('task', { action: 'assign' }).kind, 'deny')
   assert.equal(at('task', { action: 'sleep' }).kind, 'deny')
-  assert.equal(at('task', { action: 'keep' }).kind, 'allow', 're-confirming is how the card gets confirmed again')
-  assert.equal(at('edit').reason, WAS_CONFIRMED)
+  assert.equal(at('edit').reason, PENDING)
 })
 
 test('an unavailable task state refuses work instead of assuming a confirmation', () => {
@@ -297,7 +297,7 @@ test('task action=pause records a lasting hold; action=resume lifts it and asks 
 
   live.push({ type: 'user/message', data: { role: 'user', content: [{ type: 'text', text: '我再确认一下。' }], source: { kind: 'user', rpcId: 'r2' } } })
   assert.ok(live.get().hold, 'the user writing does not lift the hold')
-  assert.equal(taskStatus(live.get()), 'was-confirmed')
+  assert.equal(taskStatus(live.get()), 'confirmed')
 
   const resumed = await call({ action: 'resume' })
   assert.equal(resumed.paused, false)
@@ -305,7 +305,7 @@ test('task action=pause records a lasting hold; action=resume lifts it and asks 
   assert.equal(live.get().resumed.via, 'model')
   assert.equal(kicks.length, 1, 'the resume asks for exactly one round')
   assert.equal(kicks[0][0], session)
-  assert.match(resumed.note ?? '', /was-confirmed/u, 'the card still needs confirming again')
+  assert.equal(resumed.note, undefined, 'the confirmed card needs no confirmation again')
   await assert.rejects(call({ action: 'resume' }), /Nothing is paused/u)
 })
 
@@ -425,4 +425,18 @@ test('the user giving the task up tells the card layer to cancel without startin
     assert.equal(taskStatus(live.get()), 'dropped')
     assert.match(view.text, /give the task up/u)
   } finally { off(); taskRuntime.api = prior }
+})
+
+// ---- The task guidance's phase wording ------------------------------------------------
+
+test('the task guidance names plan approval first, then confirmation, then work', () => {
+  assert.match(TASK_GUIDANCE, /Plan approval first, then ask, file, confirm, then work/u)
+  assert.match(TASK_GUIDANCE, /plan approval → task card confirmation → work/u)
+  assert.match(TASK_GUIDANCE, /A draft may exist during the plan stage; it authorizes nothing/u)
+  assert.match(TASK_GUIDANCE, /only the calls the phase rules allow may run/u)
+  assert.match(TASK_GUIDANCE, /`pwsh` is unavailable even for read-only commands/u)
+  assert.match(TASK_GUIDANCE, /A gate refusal is not an obstacle/u)
+  assert.doesNotMatch(TASK_GUIDANCE, /\*\*Ask, file, confirm, then work\.\*\*/u)
+  assert.doesNotMatch(TASK_GUIDANCE, /Reading and searching are fine, and so is asking/u)
+  assert.doesNotMatch(TASK_GUIDANCE, /nothing that changes files, runs commands or delegates work may run\. Reading/u)
 })

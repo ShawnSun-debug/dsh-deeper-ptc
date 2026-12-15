@@ -1,5 +1,5 @@
 // The task card end to end through the tool and the card command: file → propose → revise → confirm →
-// demote → keep → adjust → progress → complete; then continuation, deep sleep and the feature tree.
+// adjust → progress → complete; then continuation, deep sleep and the feature tree.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ANSWERED, LEDGER_EVENT, blankLedger, foldLedger, isWaiting, latestOf, records as ledgerRecords } from '../lib/interaction/ledger-state.mjs';
@@ -88,23 +88,20 @@ test('a task card goes from the user\'s words to a confirmed card, survives a re
     assert.deepEqual(v1.items.map(item => item.id), ['G1', 'C1', 'A1', 'A2']);
     assert.match(c.delivered.at(-1).content[0].text, /confirm/iu);
 
-    // The user writes after confirming: the card has to be confirmed again; keep confirms it unchanged.
+    // The user writes after confirming: the card stays confirmed; no new confirmation is needed.
     c.say('顺便说一下，今天网络比较慢。');
-    assert.equal(taskStatus(c.task()), 'was-confirmed');
-    const kept = await c.call({ action: 'keep' });
-    await c.answer(kept.card, { decision: 'confirm' });
     assert.equal(taskStatus(c.task()), 'confirmed');
-    assert.equal(currentVersion(c.task()).via, 'keep');
 
     // Progress survives an adjustment for items it keeps word for word.
     await c.call({ action: 'progress', done: [{ id: 'G1', evidence: 'smoke test ran' }] });
     await assert.rejects(c.call({ action: 'progress', done: ['G9'] }), /unknown item G9/u);
     const adjusted = await c.call({ action: 'adjust', reason: 'The fixtures moved', rows: [{ op: 'edit', id: 'C1', text: 'Use test/fixtures', because: 'moved' }] });
-    assert.equal(currentVersion(c.task()).v, 2, 'the card stays as it is until the user applies the change');
+    assert.equal(currentVersion(c.task()).v, 1, 'the card stays as it is until the user applies the change');
     await c.answer(adjusted.card, { decision: 'apply' });
-    const v3 = currentVersion(c.task());
-    assert.equal(v3.via, 'adjust');
-    assert.equal(v3.items.find(item => item.id === 'C1').text, 'Use test/fixtures');
+    const adjustedVersion = currentVersion(c.task());
+    assert.equal(adjustedVersion.v, 2);
+    assert.equal(adjustedVersion.via, 'adjust');
+    assert.equal(adjustedVersion.items.find(item => item.id === 'C1').text, 'Use test/fixtures');
     assert.ok(c.task().progress.G1, 'G1 kept its progress');
 
     const { checklist } = await c.call({ action: 'complete' });
@@ -141,7 +138,7 @@ test('an adjustment that drops the task closes it; a stale adjustment is refused
   } finally { restore(); }
 });
 
-test('a card answer never demotes the task card; the user\'s chat message does, and stopping pauses the run', () => {
+test('a card answer and the user\'s chat message keep the task card confirmed, and stopping pauses the run', () => {
   let state = blankTask();
   let seq = 0;
   const fold = data => { state = foldTask(state, { ...data, seq: ++seq }); };
@@ -154,7 +151,7 @@ test('a card answer never demotes the task card; the user\'s chat message does, 
   assert.equal(state.paused, true);
   fold({ type: 'user/message', data: { content: [{ type: 'text', text: 'go on' }], source: { kind: 'user', rpcId: 'r' } } });
   assert.equal(state.paused, false, 'the user\'s next message ends the pause');
-  assert.equal(taskStatus(state), 'was-confirmed');
+  assert.equal(taskStatus(state), 'confirmed');
 });
 
 // ---- Continuation -----------------------------------------------------------------------------

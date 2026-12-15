@@ -62,3 +62,18 @@ test('the run contract carries all five elements', () => {
   ];
   for (const [label, needle] of required) assert.ok(text.includes(needle), `the fusion persona is missing ${label}`);
 });
+
+test('the fusion persona no longer grants shortcuts around the task card and plan gates', () => {
+  const text = persona().suffix;
+  for (const old of ['然后直接做；不要写计划信', '立刻开工，不等批准', '任务已被同意时', '用户明确要求更自主时可以不等确认']) {
+    assert.equal(text.includes(old), false, `old shortcut still present: ${old}`);
+  }
+  assert.match(text, /先判断规模只决定调查与计划的深度，\*\*不授权\*\*跳过任务卡或计划批准/u);
+  assert.match(text, /计划批准 → 任务卡确认 → 动手/u);
+  assert.match(text, /计划批准与任务卡确认都已完成时/u);
+  assert.match(text, /任务卡、计划与审批的拒绝不属于这类障碍/u);
+  assert.match(text, /提交计划、提交确认卡或调用 `task` 提卡、提问本身就是一步行动/u);
+  assert.match(text, /在已获批准的范围内\*\*（计划已批准，任务卡已确认）已经掌握足够信息就动手/u);
+  assert.match(text, /任务卡确认之后，多步目标先用 `timeline_tree`/u);
+  assert.match(text, /`pwsh` 连只读命令也不可用/u);
+});
