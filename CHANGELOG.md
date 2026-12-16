@@ -1,10 +1,14 @@
 # Changelog
 
-## Unreleased — upstream sync to 2.9.8 (2026-12-17)
+## Unreleased — 2026-12-17
+
+- **共享看板。** 每个工作区的 Deeper PTC 对话共用一块看板（`board` 工具与面板「共享看板」区块）：对话可发布自包含票据（标题、背景、要做什么、验收），同工作区的其他对话可列出、查看、领取、更新、完成，并记录发布/领取对话与时间线。票据存 `$DSH_HOME/storages/deeper-ptc-shared-board.json`，按工作区根目录隔离并带修订号冲突检查。新增 `sharedBoard` 开关，默认开启（挂在 `projectCards` 下）。提示词要求在交接或上下文不足时用票据替代交接文档，领取前先问用户；项目卡提示里只加看板指针，不改 PROJECT-CARDS.md 格式。面板区块沿用上游团队进度的视觉层级，新浏览器默认把整个面板放到右侧边栏。
 
 - **上游 2.9.8 同步。** 桌面通知在 DSH 0.3 上改用 `dsh-app://app` 主框架的 `dshDesktop.fileActions.save` 能力判定（远程浏览器仍不跟随）；删掉通知点击时的 `openDesktop` 二次启动，按 `hostPid` 只恢复、显示并聚焦所属窗口一次。多题通知补回 WPF 翻页动画并让动画失败只降级，`Turn` 的渲染失败不再结束弹窗进程。卡片草稿按权威账本清理全部已结算版本，成功提交后保持锁定直到投影确认，只有被拒绝才解锁；聊天区与等待栏行为一致。
 
 - **Upstream 2.9.8 is synced in.** Desktop notices accept the DSH 0.3 `dsh-app://app` main document through its `dshDesktop.fileActions.save` product API (remote browsers still do not follow); opening a notice no longer launches a second desktop app and restores, shows and focuses only the host window once via `hostPid`. Multi-question notices restore the WPF page animation with a degrading failure path, and a render failure inside `Turn` no longer ends the popup process. Card drafts clear every settled revision from the authoritative ledger, stay locked after a successful submit until the projection confirms it, and unlock only on a rejected command; the chat area and waiting dock agree.
+
+- **Shared board.** Every Deeper PTC conversation in a workspace shares one board through the `board` tool and the panel's Shared board section. A conversation can post a self-contained ticket (title, background, what to do, acceptance); other conversations in the same workspace can list, inspect, claim, update and complete it, with authors, assignees and a timeline recorded. Tickets live in `$DSH_HOME/storages/deeper-ptc-shared-board.json`, isolated by workspace root and checked against ticket revisions. A new `sharedBoard` switch is on by default under `projectCards`. The prompt tells the model to use tickets instead of handoff documents and to ask the user before claiming, while project cards carry only a pointer and PROJECT-CARDS.md keeps its format. The panel section follows upstream's team-progress visual layering, and a fresh browser opens the whole panel in the right sidebar by default.
 
 ## 3.4.0 — 2026-12-16
 

@@ -1,4 +1,5 @@
 {
+  "boardRuntime": "board/board-context.mjs",
   "busyRuntime": "interaction/busy.mjs",
   "directRuntime": "interaction/subagent-direct.mjs",
   "interventionRuntime": "interaction/intervention.mjs",

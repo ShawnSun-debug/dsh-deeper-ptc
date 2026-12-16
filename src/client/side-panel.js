@@ -1,6 +1,6 @@
 // The Deeper PTC side panel: the subagent list and the sections (panel-sections.js) in the order the user
 // set by dragging or with the keyboard, remembered per browser. panel-host.js places it on screen.
-export function createSidePanel({ React, h, tf, HOST, PLUGIN, formValue, featureTree, ToolStateControls, EnvironmentSection, BackgroundJobs, LiveBackgroundJobs, OutputsSection, SshSection, CreativeSection, ProjectSection, DeepSleepSection, projectionValue, readStored, writeStored }) {
+export function createSidePanel({ React, h, tf, HOST, PLUGIN, formValue, featureTree, ToolStateControls, EnvironmentSection, BackgroundJobs, LiveBackgroundJobs, OutputsSection, SshSection, CreativeSection, ProjectSection, DeepSleepSection, SharedBoardSection, projectionValue, readStored, writeStored }) {
   // ---------------------------------------------------------------------------------------------
   // The Deeper PTC panel. Subagent rows follow the official subagent catalog and timing projections;
   // a row opens the official subagent chat in the right sidebar.
@@ -95,6 +95,7 @@ export function createSidePanel({ React, h, tf, HOST, PLUGIN, formValue, feature
           ? h(DeepSleepSection, { sessionId, useProjection, runSleep, compact: !!hostSections, t }) : disabled('sleepSection') },
         { key: 'creative', label: t('creativeSwitch'), node: deep && features.effective('creativeMode') ? h(CreativeSection, { runCreative, runVirtual, useProjection, t }) : disabled('creativeSwitch') },
         { key: 'project', label: t('projectTab'), node: deep && features.effective('projectCards') ? h(ProjectSection, { sessionId, useProjection, reply, runProject, form, t }) : disabled('projectTab') },
+        { key: 'board', label: t('boardTitle'), node: deep && features.effective('sharedBoard') ? h(SharedBoardSection, { sessionId, form, t }) : disabled('boardTitle') },
         // Always present in Deeper PTC, one line while empty: a first subagent fills the section instead
         // of inserting it and pushing the sections below down.
         { key: 'agents', label: t('agentsTitle'), node: deep ? h('section', { className: 'dpt-side-section dpt-side-agents', 'aria-label': t('agentsTitle'), 'data-compact': rows.length ? undefined : '' },
@@ -124,7 +125,7 @@ export function createSidePanel({ React, h, tf, HOST, PLUGIN, formValue, feature
   // The order of the side panel's sections, chosen by dragging their handles; kept per browser.
   const SECTION_ORDER_KEY = `${PLUGIN}:panel-order`;
 
-  const SECTION_KEYS = ['environment', 'sleep', 'creative', 'project', 'agents', 'jobs', 'outputs', 'ssh', 'tools'];
+  const SECTION_KEYS = ['environment', 'sleep', 'creative', 'project', 'board', 'agents', 'jobs', 'outputs', 'ssh', 'tools'];
 
   function normalizeOrder(value) {
     const known = Array.isArray(value) ? value.filter((key, index) => SECTION_KEYS.includes(key) && value.indexOf(key) === index) : [];

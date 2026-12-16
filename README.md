@@ -31,6 +31,8 @@ Upstream is **[`dsh-deep-ptc-mode`](https://github.com/lishize20040802-rgb/dsh-d
 
 **Card layers that survive a live update.** Editing plugin code re-mounts its layers while the host is still re-providing services. A layer that failed once used to stay off for the session, which looked like `Cards are not ready yet` until you restarted the app. The layers now wait for their services, retry with backoff, keep the effect contract the host expects, share their state through `globalThis` so old and new module copies agree, and write the reason to `~/.dsh/logs/deeper-ptc-layers.log` when they do fail.
 
+**A shared board.** Every Deeper PTC conversation in a workspace shares one board, reached through the `board` tool and the Shared board section of the panel. When context is running out or work needs a handoff, a conversation posts a self-contained ticket (title, background, what to do, acceptance); other conversations in the same workspace can list it, claim it, update it and complete it. The model asks its user before claiming, the prompt says to use tickets instead of handoff documents, and the project cards carry only a pointer. Tickets live in `$DSH_HOME/storages/deeper-ptc-shared-board.json`, isolated by workspace root with revision checks; `sharedBoard` is on by default under `projectCards`. The section borrows upstream's team-progress visual layering, and a fresh browser opens the whole panel in the right sidebar by default.
+
 ### What is not merged
 
 The kernel started from upstream 2.8.8. Upstream's 2.9.2, 2.9.6, 2.9.7 and 2.9.8 releases are synced on top of the `fusion` line, together with selected 2.9.0 / 2.9.1 fixes this branch still lacked; the upstream line is followed through **2.9.8**.
@@ -64,15 +66,17 @@ Settings live in the active profile's Cordis patch:
     shellExecutable: ''     # blank keeps the official lookup
     personaFusion: true     # false restores the official PTC persona
     planGate: true          # false lets the model edit without an approved plan
+    sharedBoard: true       # false turns off the workspace board and its board tool
 ```
 
-Feature switches form a tree — cards, then question cards, then the task system, then deep sleep — and all default to on. Turning a parent off leaves your choice for the children intact. The settings page writes these with revisioned, atomic updates; prefer it over editing the file by hand.
+Feature switches form a tree — cards, then question cards, then the task system, then deep sleep, plus the shared board under project cards — and all default to on. Turning a parent off leaves your choice for the children intact. The settings page writes these with revisioned, atomic updates; prefer it over editing the file by hand.
 
 ## What you get
 
 - **Cards for every decision.** `ui_card` posts display, question and notice cards; `task` and `project_cards` hold the long-lived ones. Cards face both sides: you see a card, the model reads ids, sources and states.
 - **The task system.** Unclear points are asked first, then your goals, requirements and acceptance checks are filed as numbered items quoting your own words. Work starts when you confirm; dropping, changing or adding work mid-way goes through an adjustment card showing old and new side by side.
 - **Project cards.** Conventions and completed tasks that outlive a single conversation, kept in the workspace.
+- **Shared board.** Work handed from one conversation to another: a conversation publishes a ticket, and other conversations in the same workspace can see it and claim it. Task cards stay inside each conversation.
 - **Deep sleep.** Ask every open question in one batch, then let the model work unattended until the objective is done.
 - **Virtual DSH.** An isolated Harness that mounts your plugin so you can test it without touching the one you are using.
 - **Execution environments.** `auto`, PowerShell, bash, zsh, WSL, or a shell of your own.

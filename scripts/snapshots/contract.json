@@ -1,6 +1,29 @@
 {
   "platform": "win32",
   "exports": {
+    "board/board-context.mjs:BOARD_RULES": "# Shared board\nThis workspace has a shared board for work that leaves a conversation. The task card stays inside this conversation; a board ticket is a self-contained item that other conversations in this workspace (and the user) can read. Use it when work must be handed off, especially when this conversation is running out of context. Do not write handoff documents or handoff notes on disk: publish or update a board ticket instead.\nUse the board tool:\n- post a ticket before the context is lost: title, background (what happened and what is known), ask (what should be done) and acceptance (how to check it). Write it so a fresh conversation needs nothing from this transcript.\n- list and get read the board. When an unclaimed ticket could be taken here, ask the user whether you should claim it or leave it with its author. Do not claim without their agreement. If the user says to do a ticket, claim it first; then work on it under this conversation’s normal task-card and plan rules. A ticket is not a confirmed task card.\n- While working on a claimed ticket, use update to record progress. Use complete with a result when it is done, release when you cannot finish, and reopen when a done ticket needs more work. Pass the rev from the latest get or list; if the ticket changed, read it again.\n- Do not claim tickets automatically just because they are open. Do not put secrets or private conversation content on the board.",
+    "board/board-context.mjs:BOARD_SECTION": "deeper-ptc:shared-board",
+    "board/board-context.mjs:BOARD_SECTION_ORDER": 10195.5,
+    "board/board-context.mjs:BOARD_TOOL": "board",
+    "board/board-routes.mjs:BOARD_ROUTE_PATH": "/deeper-ptc/board",
+    "board/board-store.mjs:BOARD_LIMITS": {
+      "title": 160,
+      "background": 6000,
+      "ask": 6000,
+      "acceptance": 4000,
+      "note": 2000,
+      "ticketsPerWorkspace": 1000
+    },
+    "board/board-store.mjs:BOARD_STATUSES": [
+      "open",
+      "claimed",
+      "done"
+    ],
+    "board/board-store.mjs:BOARD_STORAGE_FILE": "deeper-ptc-shared-board.json",
+    "board/board-tool-row.mjs:inject": [
+      "tools"
+    ],
+    "board/board-tool-row.mjs:name": "deeper-ptc-board-tool",
     "cards/ask-user.mjs:inject": [],
     "cards/ask-user.mjs:name": "deeper-ptc-tool-ask-user",
     "cards/card-blocks.mjs:BLOCK_TYPES": [
@@ -248,6 +271,7 @@
       "mobileCards",
       "noticeAnswers",
       "projectCards",
+      "sharedBoard",
       "creativeMode",
       "virtualDsh",
       "sounds",
@@ -275,6 +299,9 @@
         "conversationCards"
       ],
       "projectCards": [],
+      "sharedBoard": [
+        "projectCards"
+      ],
       "creativeMode": [],
       "virtualDsh": [
         "creativeMode"
@@ -1094,6 +1121,7 @@
     "./skill-manager": "./lib/skill/skill-manager.mjs",
     "./context-tool": "./lib/context/context-tool-row.mjs",
     "./project-tool": "./lib/project/project-tool.mjs",
+    "./board-tool": "./lib/board/board-tool-row.mjs",
     "./task-tool": "./lib/tasks/task-tool-row.mjs",
     "./presence": "./lib/interaction/presence.mjs",
     "./virtual-dsh-tool": "./lib/creative/virtual-dsh-tool.mjs",
@@ -1458,6 +1486,10 @@
         {
           "id": "project-cards",
           "name": "dsh-deeper-ptc/project-tool"
+        },
+        {
+          "id": "shared-board",
+          "name": "dsh-deeper-ptc/board-tool"
         },
         {
           "id": "task-system",
@@ -1838,6 +1870,10 @@
           "name": "dsh-deeper-ptc/project-tool"
         },
         {
+          "id": "shared-board",
+          "name": "dsh-deeper-ptc/board-tool"
+        },
+        {
           "id": "task-system",
           "name": "dsh-deeper-ptc/task-tool"
         },
@@ -2209,6 +2245,10 @@
         {
           "id": "project-cards",
           "name": "dsh-deeper-ptc/project-tool"
+        },
+        {
+          "id": "shared-board",
+          "name": "dsh-deeper-ptc/board-tool"
         },
         {
           "id": "task-system",
@@ -2590,6 +2630,10 @@
           "name": "dsh-deeper-ptc/project-tool"
         },
         {
+          "id": "shared-board",
+          "name": "dsh-deeper-ptc/board-tool"
+        },
+        {
           "id": "task-system",
           "name": "dsh-deeper-ptc/task-tool"
         },
@@ -2967,6 +3011,10 @@
         {
           "id": "project-cards",
           "name": "dsh-deeper-ptc/project-tool"
+        },
+        {
+          "id": "shared-board",
+          "name": "dsh-deeper-ptc/board-tool"
         },
         {
           "id": "task-system",
@@ -3348,6 +3396,10 @@
           "name": "dsh-deeper-ptc/project-tool"
         },
         {
+          "id": "shared-board",
+          "name": "dsh-deeper-ptc/board-tool"
+        },
+        {
           "id": "task-system",
           "name": "dsh-deeper-ptc/task-tool"
         },
@@ -3721,6 +3773,10 @@
           "name": "dsh-deeper-ptc/project-tool"
         },
         {
+          "id": "shared-board",
+          "name": "dsh-deeper-ptc/board-tool"
+        },
+        {
           "id": "task-system",
           "name": "dsh-deeper-ptc/task-tool"
         },
@@ -4092,6 +4148,10 @@
         {
           "id": "project-cards",
           "name": "dsh-deeper-ptc/project-tool"
+        },
+        {
+          "id": "shared-board",
+          "name": "dsh-deeper-ptc/board-tool"
         },
         {
           "id": "task-system",
@@ -4473,6 +4533,10 @@
           "name": "dsh-deeper-ptc/project-tool"
         },
         {
+          "id": "shared-board",
+          "name": "dsh-deeper-ptc/board-tool"
+        },
+        {
           "id": "task-system",
           "name": "dsh-deeper-ptc/task-tool"
         },
@@ -4846,6 +4910,10 @@
           "name": "dsh-deeper-ptc/project-tool"
         },
         {
+          "id": "shared-board",
+          "name": "dsh-deeper-ptc/board-tool"
+        },
+        {
           "id": "task-system",
           "name": "dsh-deeper-ptc/task-tool"
         },
@@ -4945,6 +5013,13 @@
       "required": null
     },
     {
+      "name": "deeper-ptc:shared-board",
+      "owner": "index",
+      "order": 10195.5,
+      "interpolate": false,
+      "required": null
+    },
+    {
       "name": "deeper-ptc:ssh",
       "owner": "environment",
       "order": 10191,
@@ -5032,6 +5107,11 @@
     }
   ],
   "tools": [
+    {
+      "name": "board",
+      "owner": "board-tool",
+      "resident": true
+    },
     {
       "name": "context",
       "owner": "context-tool",
@@ -5362,6 +5442,7 @@
         "@deepseek-ai/dsh-plugin-market/tools",
         "dsh-deeper-ptc/tool-compatibility",
         "dsh-deeper-ptc/project-tool",
+        "dsh-deeper-ptc/board-tool",
         "dsh-deeper-ptc/task-tool",
         "dsh-deeper-ptc/bundled-skills",
         "dsh-deeper-ptc/skill-manager",
@@ -5540,6 +5621,44 @@
         "bash": "原生 Bash（macOS / Linux）",
         "bashPath": "bash.exe 的绝对路径",
         "bashPathHint": "可填写 dsh-ops 随包的 Niubash。路径不可用时保留官方 Shell。受限模式请选 PowerShell。",
+        "boardAcceptance": "验收",
+        "boardAsk": "要做什么",
+        "boardAssignee": "领取者 {name}",
+        "boardAuthor": "发布者 {name}",
+        "boardBackground": "背景",
+        "boardCountHint": "共 {count} 张",
+        "boardEmpty": "还没有票据。对话在上下文快用完或需要交接时，可以把要交接的工作发布到这里。",
+        "boardEmptyFilter": "这个筛选条件下没有票据。",
+        "boardEventClaimed": "领取",
+        "boardEventCompleted": "完成",
+        "boardEventCreated": "发布",
+        "boardEventReleased": "释放",
+        "boardEventReopened": "重新打开",
+        "boardEventUpdated": "更新",
+        "boardFilter_all": "全部",
+        "boardFilter_claimed": "已领取",
+        "boardFilter_done": "已完成",
+        "boardFilter_open": "待领取",
+        "boardHoursAgo": "{n} 小时前",
+        "boardIntro": "本工作区的共享看板。任务卡留在对话里；票据给其他对话看和领取。",
+        "boardJustNow": "刚刚",
+        "boardLoadFailed": "读取共享看板失败",
+        "boardLoading": "正在读取共享看板…",
+        "boardMinutesAgo": "{n} 分钟前",
+        "boardRefresh": "刷新",
+        "boardStat_all": "全部",
+        "boardStat_claimed": "已领取",
+        "boardStat_done": "已完成",
+        "boardStat_open": "待领取",
+        "boardStatus_claimed": "已领取",
+        "boardStatus_done": "已完成",
+        "boardStatus_open": "待领取",
+        "boardSwitch": "共享看板",
+        "boardSwitchHint": "工作区里的所有 Deeper PTC 对话共用一块看板：对话可发布票据，其他对话可看到并领取。关闭后不显示共享看板，模型也不再看到 board 工具和提示。",
+        "boardTimeline": "时间线",
+        "boardTitle": "共享看板",
+        "boardUpdated": "更新于 {when}",
+        "boardYou": "本对话",
         "briefAcceptance": "验收",
         "briefAcceptanceProgress": "验收 {done}/{total}",
         "briefAdd": "+ 添加一条",
@@ -6182,6 +6301,44 @@
         "bash": "Native Bash (macOS / Linux)",
         "bashPath": "Absolute path to bash.exe",
         "bashPathHint": "You can use the Niubash bundled with dsh-ops. An unavailable path keeps the official shell. Choose PowerShell for confined work.",
+        "boardAcceptance": "Acceptance",
+        "boardAsk": "What to do",
+        "boardAssignee": "claimed by {name}",
+        "boardAuthor": "by {name}",
+        "boardBackground": "Background",
+        "boardCountHint": "{count} tickets",
+        "boardEmpty": "No tickets yet. A conversation can post work here when its context is running out or work needs a handoff.",
+        "boardEmptyFilter": "No tickets match this filter.",
+        "boardEventClaimed": "claimed",
+        "boardEventCompleted": "completed",
+        "boardEventCreated": "created",
+        "boardEventReleased": "released",
+        "boardEventReopened": "reopened",
+        "boardEventUpdated": "updated",
+        "boardFilter_all": "All",
+        "boardFilter_claimed": "Claimed",
+        "boardFilter_done": "Done",
+        "boardFilter_open": "Open",
+        "boardHoursAgo": "{n} h ago",
+        "boardIntro": "The shared board for this workspace. Task cards stay in the conversation; tickets are for other conversations to see and claim.",
+        "boardJustNow": "just now",
+        "boardLoadFailed": "Could not load the shared board",
+        "boardLoading": "Loading the shared board…",
+        "boardMinutesAgo": "{n} min ago",
+        "boardRefresh": "Refresh",
+        "boardStat_all": "All",
+        "boardStat_claimed": "Claimed",
+        "boardStat_done": "Done",
+        "boardStat_open": "Open",
+        "boardStatus_claimed": "Claimed",
+        "boardStatus_done": "Done",
+        "boardStatus_open": "Open",
+        "boardSwitch": "Shared board",
+        "boardSwitchHint": "Every Deeper PTC conversation in this workspace shares one board: conversations can publish tickets, and other conversations can see and claim them. When off, the section disappears and the model sees neither the board tool nor its prompt.",
+        "boardTimeline": "Timeline",
+        "boardTitle": "Shared board",
+        "boardUpdated": "updated {when}",
+        "boardYou": "this conversation",
         "briefAcceptance": "Acceptance",
         "briefAcceptanceProgress": "Acceptance {done}/{total}",
         "briefAdd": "+ Add an item",
@@ -6847,6 +7004,31 @@
       "dpt-agent-meta",
       "dpt-agent-name",
       "dpt-agents-list",
+      "dpt-board",
+      "dpt-board-detail",
+      "dpt-board-empty",
+      "dpt-board-error",
+      "dpt-board-event",
+      "dpt-board-event-text",
+      "dpt-board-field",
+      "dpt-board-filter",
+      "dpt-board-filter-count",
+      "dpt-board-filters",
+      "dpt-board-head-tools",
+      "dpt-board-id",
+      "dpt-board-intro",
+      "dpt-board-item",
+      "dpt-board-item-head",
+      "dpt-board-item-meta",
+      "dpt-board-item-title",
+      "dpt-board-items",
+      "dpt-board-refresh",
+      "dpt-board-stat",
+      "dpt-board-stat-label",
+      "dpt-board-stat-value",
+      "dpt-board-stats",
+      "dpt-board-status",
+      "dpt-board-timeline",
       "dpt-btn",
       "dpt-btn-block",
       "dpt-btn-danger",

@@ -34,7 +34,7 @@ export function createPanelHost({ React, h, ReactDOM, HOST, PLUGIN, Boundary, SE
 
   const readPlacement = () => { const value = readStored(CAPSULE_KEY); return PLACEMENTS.includes(value) ? value : 'hidden'; };
 
-  const readLocation = () => { const value = readStored(LOCATION_KEY); return LOCATIONS.includes(value) ? value : 'beside'; };
+  const readLocation = () => { const value = readStored(LOCATION_KEY); return LOCATIONS.includes(value) ? value : 'sidebar'; };
 
   // Viewer preferences (collapsed, width, capsule placement) and each conversation's open state, shared
   // by the panel host in the composer dock, the capsule wherever it sits, and the right-sidebar tab.

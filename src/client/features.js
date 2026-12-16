@@ -10,6 +10,7 @@ export function createFeatures({ React }) {
     mobileCards: ['conversationCards'],
     noticeAnswers: ['conversationCards'],
     projectCards: [],
+    sharedBoard: ['projectCards'],
     creativeMode: [],
     virtualDsh: ['creativeMode'],
       sounds: [],

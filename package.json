@@ -102,6 +102,7 @@
     "./skill-manager": "./lib/skill/skill-manager.mjs",
     "./context-tool": "./lib/context/context-tool-row.mjs",
     "./project-tool": "./lib/project/project-tool.mjs",
+    "./board-tool": "./lib/board/board-tool-row.mjs",
     "./task-tool": "./lib/tasks/task-tool-row.mjs",
     "./presence": "./lib/interaction/presence.mjs",
     "./virtual-dsh-tool": "./lib/creative/virtual-dsh-tool.mjs",
