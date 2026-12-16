@@ -77,3 +77,15 @@ test('the fusion persona no longer grants shortcuts around the task card and pla
   assert.match(text, /任务卡确认之后，多步目标先用 `timeline_tree`/u);
   assert.match(text, /`pwsh` 连只读命令也不可用/u);
 });
+
+test('the fusion persona carries the new-workspace kickoff flow', () => {
+  const text = persona().suffix;
+  const start = text.indexOf('## 新工作区起步：先问形式，再 grill，再出票');
+  assert.ok(start >= 0, 'the kickoff section is missing');
+  const next = text.indexOf('\n## ', start + 1);
+  const section = next === -1 ? text.slice(start) : text.slice(start, next);
+  for (const needle of ['没有任何工程文件', '/setup-matt-pocock-skills', '`deeper-ptc-grill`', '`deeper-ptc-to-spec`', '`deeper-ptc-to-tickets`', '`Blocked by`', '先让用户在问题卡里确认拆分', '不豁免计划闸门和任务卡规则']) {
+    assert.ok(section.includes(needle), 'the kickoff section is missing ' + needle);
+  }
+  assert.match(section, /先问形式/u);
+});
