@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — upstream sync to 2.9.8 (2026-12-17)
+
+- **上游 2.9.8 同步。** 桌面通知在 DSH 0.3 上改用 `dsh-app://app` 主框架的 `dshDesktop.fileActions.save` 能力判定（远程浏览器仍不跟随）；删掉通知点击时的 `openDesktop` 二次启动，按 `hostPid` 只恢复、显示并聚焦所属窗口一次。多题通知补回 WPF 翻页动画并让动画失败只降级，`Turn` 的渲染失败不再结束弹窗进程。卡片草稿按权威账本清理全部已结算版本，成功提交后保持锁定直到投影确认，只有被拒绝才解锁；聊天区与等待栏行为一致。
+
+- **Upstream 2.9.8 is synced in.** Desktop notices accept the DSH 0.3 `dsh-app://app` main document through its `dshDesktop.fileActions.save` product API (remote browsers still do not follow); opening a notice no longer launches a second desktop app and restores, shows and focuses only the host window once via `hostPid`. Multi-question notices restore the WPF page animation with a degrading failure path, and a render failure inside `Turn` no longer ends the popup process. Card drafts clear every settled revision from the authoritative ledger, stay locked after a successful submit until the projection confirms it, and unlock only on a rejected command; the chat area and waiting dock agree.
+
 ## 3.4.0 — 2026-12-16
 
 - **上游 2.9.2、2.9.6、2.9.7 同步。** cherry-pick 了三个 release：2.9.2（子代理沙箱处理、宿主关闭风险改为任务修改、输入框特效跟随布局、`ui_card` 按钮只认 `actions`）、2.9.6（未发送的卡片草稿跨会话按版本保留，聊天区与等待栏共用）、2.9.7（任务卡修改意见作为独立消息保留并校验来源，整条短修订意见也可引用）。2.9.5 的 Deep Group 负责人/评级/团队功能与 2.8.9 的 Deep Group Codex 追加未并入；3.1.0 已移除 Deep Group。
