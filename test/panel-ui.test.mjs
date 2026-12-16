@@ -27,6 +27,7 @@ function fakeDocument() {
 
 const CAPSULE_KEY = 'dsh-deeper-ptc:capsule-placement';
 const EFFECTS_KEY = 'dsh-deeper-ptc:visual-effects';
+const LOCATION_KEY = 'dsh-deeper-ptc:panel-location';
 
 function fixture({ snapshot, mutate = async () => true, outcome = { ok: true, value: { commandId: 'c', result: { kind: 'success' } } },
   storage = new Map(), browser = {}, activeEffects = false, jobsService, localeId, sidebar, betterSidebar, seed = true,
@@ -35,6 +36,7 @@ function fixture({ snapshot, mutate = async () => true, outcome = { ok: true, va
   if (seed) {
     if (!storage.has(CAPSULE_KEY)) storage.set(CAPSULE_KEY, 'dock');
     if (!storage.has(EFFECTS_KEY)) storage.set(EFFECTS_KEY, '1');
+    if (!storage.has(LOCATION_KEY)) storage.set(LOCATION_KEY, 'beside');
   }
   let plugin;
   const document = browser.document ?? fakeDocument();
@@ -160,7 +162,7 @@ test('the panel holds the environment switch, outputs, SSH and tool state', asyn
     assert.equal(checked(view), 'PowerShell');
     assert.match(text(view), /envForNew/u, 'the switch applies to new sessions');
     assert.ok(view.root.findAllByType('button').some(node => node.props['aria-label'] === 'toolReset'));
-    assert.deepEqual(sections(view), ['environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'agentsTitle', 'jobsTitle', 'outputsTitle', 'sshTitle', 'toolsSection']);
+    assert.deepEqual(sections(view), ['environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'boardTitle', 'agentsTitle', 'jobsTitle', 'outputsTitle', 'sshTitle', 'toolsSection']);
     assert.equal(view.root.findAllByProps({ role: 'switch', 'aria-label': 'visualEffects' }).length, 0, 'the effects switch lives in settings');
     assert.ok(view.root.findAll(node => node.props.title === 'outputsEmpty').length > 0);
     assert.ok(view.root.findAll(node => node.props.title === 'sshEmpty').length > 0);
@@ -251,7 +253,7 @@ test('subagents keep live state indicators and show only their names and same-ro
     assert.deepEqual(rows.map(visibleText), [' Research', ' Report 1m 15s', ' Live']);
     assert.equal(rows[1].children.at(-1).props.className, 'dpt-agent-duration');
     assert.equal(rows[1].props['aria-label'], 'Report · Done', 'the state remains accessible without visible status text');
-    assert.deepEqual(sections(view).slice(0, 6), ['Execution environment', 'Deep sleep mode', 'Deep creative mode', 'Project cards', 'Subagents', 'Background jobs']);
+    assert.deepEqual(sections(view).slice(0, 7), ['Execution environment', 'Deep sleep mode', 'Deep creative mode', 'Project cards', 'Shared board', 'Subagents', 'Background jobs']);
   });
 });
 
@@ -731,7 +733,7 @@ test('auto placement docks the capsule below the composer and moves it into the 
 });
 
 test('the capsule position is a remembered choice, and hidden leaves the sidebar tab as the way back', async () => {
-  const storage = new Map();
+  const storage = new Map([['dsh-deeper-ptc:panel-location', 'beside']]);
   const f = fixture({ snapshot: windows(), storage, seed: false });
   const page = f.slots.get('settings.section#deeper-ptc');
   let settings;
@@ -892,7 +894,7 @@ test('opening an older layout drops retired sections and preserves the remaining
   const f = fixture({ snapshot: windows(), storage });
   await withPanel(f, {}, async view => {
     assert.deepEqual(sections(view).slice(0, 2), ['sshTitle', 'environment']);
-    assert.deepEqual(JSON.parse(storage.get(key)), ['ssh', 'environment', 'sleep', 'creative', 'project', 'agents', 'jobs', 'outputs', 'tools']);
+    assert.deepEqual(JSON.parse(storage.get(key)), ['ssh', 'environment', 'sleep', 'creative', 'project', 'board', 'agents', 'jobs', 'outputs', 'tools']);
   });
 });
 
@@ -914,24 +916,24 @@ test('panel sections reorder by drag or keyboard, and the order is remembered', 
       assert.equal(view.root.findAll(node => node.props?.className === 'dpt-sortable' && node.props['data-drop']).length, 1, 'a drop line shows');
       await act(async () => gripOf(key).props.onPointerUp({ clientX: 0, clientY }));
     };
-    assert.deepEqual(order(), ['environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'agentsTitle', 'jobsTitle', 'outputsTitle', 'sshTitle', 'toolsSection']);
+    assert.deepEqual(order(), ['environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'boardTitle', 'agentsTitle', 'jobsTitle', 'outputsTitle', 'sshTitle', 'toolsSection']);
     // Drag SSH onto the upper half of the environment section: it moves to the top.
     await drag('ssh', 10);
-    assert.deepEqual(order(), ['sshTitle', 'environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'agentsTitle', 'jobsTitle', 'outputsTitle', 'toolsSection']);
+    assert.deepEqual(order(), ['sshTitle', 'environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'boardTitle', 'agentsTitle', 'jobsTitle', 'outputsTitle', 'toolsSection']);
     // Drag SSH onto the lower half of output files: it lands after them.
     under = { key: 'outputs', top: 0 };
     await drag('ssh', 90);
-    assert.deepEqual(order(), ['environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'agentsTitle', 'jobsTitle', 'outputsTitle', 'sshTitle', 'toolsSection']);
+    assert.deepEqual(order(), ['environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'boardTitle', 'agentsTitle', 'jobsTitle', 'outputsTitle', 'sshTitle', 'toolsSection']);
     under = { key: 'environment', top: 0 };
     await drag('ssh', 10);
-    assert.deepEqual(order(), ['sshTitle', 'environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'agentsTitle', 'jobsTitle', 'outputsTitle', 'toolsSection']);
+    assert.deepEqual(order(), ['sshTitle', 'environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'boardTitle', 'agentsTitle', 'jobsTitle', 'outputsTitle', 'toolsSection']);
     // Keyboard: the tool state section moves up one place.
-    await act(async () => grips()[8].props.onKeyDown({ key: 'ArrowUp', preventDefault() {} }));
-    assert.deepEqual(order(), ['sshTitle', 'environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'agentsTitle', 'jobsTitle', 'toolsSection', 'outputsTitle']);
+    await act(async () => grips()[9].props.onKeyDown({ key: 'ArrowUp', preventDefault() {} }));
+    assert.deepEqual(order(), ['sshTitle', 'environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'boardTitle', 'agentsTitle', 'jobsTitle', 'toolsSection', 'outputsTitle']);
     await act(async () => grips()[0].props.onKeyDown({ key: 'ArrowDown', preventDefault() {} }));
-    assert.deepEqual(order(), ['environment', 'sshTitle', 'sleepSection', 'creativeSwitch', 'projectTab', 'agentsTitle', 'jobsTitle', 'toolsSection', 'outputsTitle']);
+    assert.deepEqual(order(), ['environment', 'sshTitle', 'sleepSection', 'creativeSwitch', 'projectTab', 'boardTitle', 'agentsTitle', 'jobsTitle', 'toolsSection', 'outputsTitle']);
   });
-  assert.deepEqual(JSON.parse(storage.get('dsh-deeper-ptc:panel-order')), ['environment', 'ssh', 'sleep', 'creative', 'project', 'agents', 'jobs', 'tools', 'outputs'], 'hidden sections keep a place too');
+  assert.deepEqual(JSON.parse(storage.get('dsh-deeper-ptc:panel-order')), ['environment', 'ssh', 'sleep', 'creative', 'project', 'board', 'agents', 'jobs', 'tools', 'outputs'], 'hidden sections keep a place too');
 });
 
 test('the panel location setting moves the whole panel into the right sidebar tab', async () => {
@@ -1143,7 +1145,7 @@ test('the host session panel hosts the Deeper PTC controls, and the sidecar stan
   try {
     assert.equal(native.root.findAll(node => node.props.className === 'dpt-native-panel').length, 1);
     assert.ok(native.root.findAll(node => node.props.className === 'dpt-panel').length > 0, 'the whole panel is drawn in the host section');
-    assert.deepEqual(sections(native), ['environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'agentsTitle', 'jobsTitle', 'outputsTitle', 'sshTitle', 'toolsSection']);
+    assert.deepEqual(sections(native), ['environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'boardTitle', 'agentsTitle', 'jobsTitle', 'outputsTitle', 'sshTitle', 'toolsSection']);
     // The same conversation's composer dock draws the capsule, but no second copy of the panel.
     const dock = await mount(f, f.dock);
     try {
@@ -1158,7 +1160,7 @@ test('the host panel drops the sections it already draws, and the sidecar return
   const f = fixture({ snapshot: windows(), sectionIds: ['environment', 'subagents', 'outputs', 'ssh'], activityIds: ['background-jobs'] });
   const native = await mount(f, f.slots.get(NATIVE_SECTION));
   try {
-    assert.deepEqual(sections(native), ['environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'toolsSection'],
+    assert.deepEqual(sections(native), ['environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'boardTitle', 'toolsSection'],
       'subagents, background jobs, output files and SSH stay in the host panel');
     assert.match(text(native), /sleepNeedsConfirmation/u, 'the sleep section says how it starts, compactly');
     assert.match(text(native), /"title":"sleepHintOff"/u, 'the long explanation stays as its tooltip');
@@ -1182,4 +1184,68 @@ test('a section whose feature is off is named, not silently missing', async () =
     assert.match(JSON.stringify(native.toJSON()), /panelFeatureOff/u, 'the closed section says it is off in settings');
     assert.ok(sections(native).includes('creativeSwitch'), 'its title stays in place');
   } finally { await act(async () => native.unmount()); }
+});
+
+test('a fresh browser opens the panel in the right sidebar by default, while a saved beside choice wins', async () => {
+  const fresh = fixture({ snapshot: windows(), storage: new Map(), seed: false });
+  await withSettings(fresh, async settings => {
+    const group = settings.root.findByProps({ role: 'radiogroup', 'aria-label': 'panelLocation' });
+    const chosen = group.findAll(node => node.props.role === 'radio' && node.props['aria-checked']).map(node => node.props.children);
+    assert.deepEqual(chosen, ['locationSidebar'], 'without a saved location the panel chooses the sidebar');
+  });
+  assert.deepEqual(plain(fresh.tabTypes.at(-1).guide.map(entry => entry.id)), ['deeper-ptc'], 'the sidebar page is offered in the new-tab guide');
+  const saved = fixture({ snapshot: windows(), storage: new Map([['dsh-deeper-ptc:panel-location', 'beside']]), seed: false });
+  await withSettings(saved, async settings => {
+    const group = settings.root.findByProps({ role: 'radiogroup', 'aria-label': 'panelLocation' });
+    assert.equal(group.findAll(node => node.props.role === 'radio' && node.props.children === 'locationBeside')[0].props['aria-checked'], true, 'an explicit choice is kept');
+  });
+});
+
+test('the shared board section shows stats, filters tickets and expands their details', async () => {
+  const board = { ok: true, workspace: 'D:\\repo', counts: { all: 2, open: 1, claimed: 1, done: 0 }, tickets: [
+    { id: 'T1', title: '接续实现 X', background: '上半段已完成', ask: '完成 X', acceptance: '测试通过', status: 'open', rev: 1,
+      author: { sessionId: 'other', title: '前一个对话' }, assignee: null, createdAt: '2026-12-17T00:00:00.000Z', updatedAt: '2026-12-17T00:00:00.000Z',
+      events: [{ at: '2026-12-17T00:00:00.000Z', type: 'created', by: { sessionId: 'other', title: '前一个对话' } }] },
+    { id: 'T2', title: '修复 Y', background: '', ask: '修复 Y', acceptance: '', status: 'claimed', rev: 2,
+      author: { sessionId: 'deep', title: '本对话' }, assignee: { sessionId: 'deep', title: '本对话' }, createdAt: '2026-12-17T00:01:00.000Z', updatedAt: '2026-12-17T00:02:00.000Z',
+      events: [{ at: '2026-12-17T00:01:00.000Z', type: 'created', by: { sessionId: 'deep', title: '本对话' } },
+        { at: '2026-12-17T00:02:00.000Z', type: 'claimed', by: { sessionId: 'deep', title: '本对话' }, text: '领取说明' }] },
+  ] };
+  const calls = [];
+  const fetch = async (url, options) => { calls.push({ url, options }); return { ok: true, status: 200, json: async () => board }; };
+  const f = fixture({ snapshot: windows(), localeId: 'en', browser: { fetch } });
+  await withPanel(f, {}, async view => {
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
+    const boardView = () => view.root.findByProps({ 'aria-label': 'Shared board' });
+    assert.equal(calls.length, 1, 'the section reads the workspace board once');
+    assert.match(calls[0].url, /\/deeper-ptc\/board\?sessionId=deep$/u);
+    const stats = boardView().findAllByProps({ className: 'dpt-board-stat-value' }).map(node => node.props.children);
+    assert.deepEqual(stats, ['2', '1', '1', '0']);
+    const filters = boardView().findAll(node => node.props.role === 'tab');
+    assert.deepEqual(filters.map(node => node.props['aria-selected']), [true, false, false, false]);
+    assert.deepEqual(filters.map(node => node.props.children[0]), ['All', 'Open', 'Claimed', 'Done']);
+    assert.match(visibleText(boardView()), /接续实现 X/u);
+    assert.match(visibleText(boardView()), /by 前一个对话/u);
+    assert.match(visibleText(boardView()), /by this conversation/u, 'a ticket from this conversation says so');
+    await act(async () => { boardView().findAll(node => node.props.role === 'tab')[1].props.onClick(); });
+    assert.equal(boardView().findAllByProps({ className: 'dpt-board-item' }).length, 1);
+    assert.match(visibleText(boardView()), /接续实现 X/u);
+    assert.doesNotMatch(visibleText(boardView()), /修复 Y/u);
+    await act(async () => { boardView().findAll(node => node.props.role === 'tab')[0].props.onClick(); });
+    const heads = () => boardView().findAllByProps({ className: 'dpt-board-item-head' });
+    assert.equal(heads().length, 2);
+    assert.equal(heads()[0].props['aria-expanded'], false);
+    await act(async () => { heads()[0].props.onClick(); });
+    assert.equal(heads()[0].props['aria-expanded'], true);
+    const opened = visibleText(boardView());
+    assert.match(opened, /上半段已完成/u);
+    assert.match(opened, /完成 X/u);
+    assert.match(opened, /测试通过/u);
+    assert.match(opened, /Timeline/u);
+    assert.match(opened, /created/u);
+    await act(async () => { heads()[1].props.onClick(); });
+    assert.match(visibleText(boardView()), /领取说明/u, 'the claimed ticket shows its timeline note');
+    assert.match(visibleText(boardView()), /Open/u);
+    assert.match(visibleText(boardView()), /Claimed/u);
+  });
 });

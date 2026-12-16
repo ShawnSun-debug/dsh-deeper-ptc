@@ -82,7 +82,7 @@ test('per-conversation state stays in session projections; the profile config ho
     'compactToolCatalog', 'conversationCards', 'creativeMode', 'deepSleep', 'disabledShellTools', 'environment', 'foregroundSeconds',
     'hostPlatform', 'mcpCache', 'mcpMask', 'mobileCards', 'noticeAnswers', 'notifyCardSound', 'notifyDone', 'notifyDoneSound', 'notifyHost', 'notifyPopup',
     'notifySound', 'notifyVolume', 'personaFusion', 'personaSource', 'planGate', 'pluginLab', 'presetCompat', 'presetFallback', 'presetSupport', 'projectCards',
-    'projectProposals', 'questionCards', 'shellChoices', 'shellExecutable', 'sounds', 'sshClient', 'sshHosts', 'surface', 'taskBrief',
+    'projectProposals', 'questionCards', 'sharedBoard', 'shellChoices', 'shellExecutable', 'sounds', 'sshClient', 'sshHosts', 'surface', 'taskBrief',
     'taskSystem', 'toolCompatibility', 'toolOverrides', 'toolPreferences', 'virtualDsh', 'wslDistribution',
   ]);
 });

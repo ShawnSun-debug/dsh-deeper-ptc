@@ -221,6 +221,9 @@ window.__ModuleLoader__.load({ id: 'dsh-deeper-ptc', factory: require => {
   // @client project-cards
   const { PROJECT_COMMAND_NAME, runProjectCommand, ProjectView, ProjectInline } = createProjectCards({ React, h, tf, DecisionCard, commandError, commandCode, stripCode, projectionValue, useFormValue, useCardReceipts, cardDrafts, openTab: openConversationTab, TaskSection: props => h(TaskProjectSection, props) });
 
+  // @client shared-board
+  const { SharedBoardSection } = createSharedBoard({ React, h, tf, PLUGIN, HOST });
+
 
   // @client task-panel
   const { TaskDock, TaskProjectSection, LegacyBriefInline } = createTaskPanel({ React, h, tf, projectionValue, useFeatures, ItemGroups });
@@ -291,7 +294,7 @@ window.__ModuleLoader__.load({ id: 'dsh-deeper-ptc', factory: require => {
   const readStored = key => { try { return localStorage.getItem(key); } catch { return null; } };
   const writeStored = (key, value) => { try { localStorage.setItem(key, value); } catch { /* kept in memory */ } };
   // @client side-panel
-  const { subagentRows, DeepPtcPanel } = createSidePanel({ React, h, tf, HOST, PLUGIN, formValue, featureTree, ToolStateControls, EnvironmentSection, BackgroundJobs, LiveBackgroundJobs, OutputsSection, SshSection, CreativeSection, ProjectSection, DeepSleepSection, projectionValue, readStored, writeStored });
+  const { subagentRows, DeepPtcPanel } = createSidePanel({ React, h, tf, HOST, PLUGIN, formValue, featureTree, ToolStateControls, EnvironmentSection, BackgroundJobs, LiveBackgroundJobs, OutputsSection, SshSection, CreativeSection, ProjectSection, DeepSleepSection, SharedBoardSection, projectionValue, readStored, writeStored });
   // @client panel-host
   const { PLACEMENTS, LOCATIONS, PANEL, usePanel, useCompactComposer, resolvePlacement, DockHost, ToolbarHost, SidebarPanel, SessionPanelSection, TabHost, TabTitle } = createPanelHost({ React, h, ReactDOM, HOST, PLUGIN, Boundary, SESSIONS, appearancePlugin, envLabel, useSettingsForm, projectionValue, BETTER_TAB, BETTER, TAB_KIND, readStored, writeStored, subagentRows, DeepPtcPanel });
 

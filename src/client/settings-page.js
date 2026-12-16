@@ -161,6 +161,7 @@ export function createSettingsPage({ React, h, tf, appearancePlugin, getEffects,
     taskSystem: ['taskSwitch', 'taskSwitchHint'], deepSleep: ['sleepSwitch', 'sleepSwitchHint'],
     projectProposals: ['proposalSwitch', 'proposalSwitchHint'], mobileCards: ['mobileSwitch', 'mobileSwitchHint'],
     noticeAnswers: ['noticeAnswerSwitch', 'noticeAnswerSwitchHint'], projectCards: ['projectSwitch', 'projectSwitchHint'],
+    sharedBoard: ['boardSwitch', 'boardSwitchHint'],
     creativeMode: ['creativeModeSwitch', 'creativeModeSwitchHint'], virtualDsh: ['virtualSwitch', 'virtualSwitchHint'],
     sounds: ['soundsSwitch', 'soundsSwitchHint'], notifySound: ['noticeSound', 'noticeSoundHint'], notifyDone: ['noticeDone', 'noticeDoneHint'],
   };
@@ -176,7 +177,7 @@ export function createSettingsPage({ React, h, tf, appearancePlugin, getEffects,
 
   function CardsSettingsSection({ form, t }) {
     return h(React.Fragment, null, ...rows(form, t, [['conversationCards', 0], ['questionCards', 1], ['taskSystem', 2], ['deepSleep', 3],
-      ['projectProposals', 1], ['mobileCards', 1], ['noticeAnswers', 1], ['projectCards', 0]]));
+      ['projectProposals', 1], ['mobileCards', 1], ['noticeAnswers', 1], ['projectCards', 0], ['sharedBoard', 1]]));
   }
 
   const PLACEMENT_LABELS = { auto: 'placementAuto', dock: 'placementDock', toolbar: 'placementToolbar', hidden: 'placementHidden' };
