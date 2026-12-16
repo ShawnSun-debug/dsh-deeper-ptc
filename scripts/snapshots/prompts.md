@@ -2818,6 +2818,66 @@ For visual direction (color, type, spacing, light and dark themes) load `deeper-
 
 ````
 
+<!-- piece: Skill deeper-ptc-grill (bundled-skills) -->
+````text
+Grill a plan, design or new project with the user: walk a design tree in frontier rounds, ask through ui_card question cards, verify facts yourself and leave decisions to the user.
+
+# Grill（拷问）
+
+反复拷问用户，直到双方对同一件事的理解一致。把它画成一棵**设计树**：每个决定都分出依赖它的后续决定。
+
+这是 Deeper PTC 新工作区起步流程里的需求访谈。先把落盘形式问清，不要在理解一致前写实现；访谈结束后交给 `deeper-ptc-to-spec`。
+
+## 设计树与轮次
+
+按**轮次**推进这棵树。**前沿（frontier）** 是那些前置条件已经落定的决定——你现在就能问、不需要猜还没听到的答案的问题。一轮把整条前沿问完，等用户答完再算下一轮。
+
+用户每答一轮，树就变形：落定的决定把前沿往外推，解开了依赖它们的问题。重新计算前沿，再问下一轮。**一个问题的答案依赖本轮里另一个还没答的问题，它就属于更后面的一轮**，不属于这一轮。
+
+## 用问题卡问，不要用散文
+
+Deeper PTC 里一轮走 `ui_card`（`kind: "question"`），一张卡带上整条前沿，一个问题一个条目。它把前沿摆成可点的选项：答起来快，结构也直接回到你手里。
+
+- 每个条目给稳定的 `id`、两三个词的短标题（命名这个决定，不是复述问题）。
+- 问题措辞要让「接受你的推荐」成为最省力的路径。
+- 推荐答案放在 `options` **第一位**，标签后加「（推荐）」。每个选项都要一句 hint 说清选它意味着接受什么。
+- 只有选项真的能共存时才 `multi`，否则别开。
+- 一轮控制在一屏以内。前沿超过大约五问，就挑最能解锁后续的五个问，并一句话说明还剩什么排队。
+- 空答案（跳过）**不是许可、也不是决定**：记下来，问完这一轮，最后在用散文重提一次；不要第二次再塞回问题卡。
+- 答案可能带自定义文字；文字与选项冲突时，以文字为准。
+
+以下情况退回散文：问题卡不可用、一个问题需要好几段上下文塞不进选项、或用户要求纯文本。散文轮的格式，问题措辞要让「是」等于接受推荐答案：
+
+```
+❓ **Q1** — **<问题标题>**：<问题正文，可多段，可含多个选项>
+
+➡️ <你的推荐答案>
+
+---
+
+❓ **Q2** — **<问题标题>**：<问题正文>
+
+➡️ <你的推荐答案>
+```
+
+被跳过或搁置的决定，也在散文里重提。
+
+## 事实归你查，决策归用户
+
+找**事实**是你的活，永远不是用户的。前沿上的某个问题需要环境事实（文件系统、工具、版本）时，用只读工具自己查；需要独立核实的复杂事实交给子代理去查。**不要**问用户任何你自己能查的东西。不要为此阻塞：正在跑的探查是一个未落定的前置，只有它下游的问题等它，前沿其余问题现在照问。**决定**是用户的：逐条摆给他，然后等。
+
+## 模式
+
+- **默认**：只问，不写盘。谈成的规格与票由 `deeper-ptc-to-spec`、`deeper-ptc-to-tickets` 在访谈结束后产出。
+- **Workflow 规格**：如果被拷问的是用户想建的 workflow，而不是计划或设计，仍然用同一套协议，但把问题对准规格词汇：目标、输入输出、触发与边界、失败与重试、完成定义。
+- 长期约定需要留痕时，等双方认可后走 `project_cards` 提案，或写进后续的票；不要在访谈中途擅自改 `GLOSSARY.md` 或 ADR。
+
+## 收尾
+
+前沿空了，这场访谈就结束：设计树每个分支都走到，没有哪个假设被悄悄留下。**在你确认双方理解一致之前，不要动手实现。** 结束后交给 `deeper-ptc-to-spec`。
+
+````
+
 <!-- piece: Skill deeper-ptc-local-web-testing (bundled-skills) -->
 ````text
 Verify a local web interaction in a real browser: locate controls, trigger the action, check what the user sees and how many requests ran (Playwright).
@@ -2963,6 +3023,201 @@ Use the Deep PTC task tool for assigned work, including investigation and review
 - Update verified items promptly with `action=progress` and evidence. Post measured results with `ui_card`. Local view changes, such as switching a tab, never count as approval. Use a dedicated question for a real choice.
 - When the user asks to wait or interrupts the run, stop and end the turn. Do not resume or recreate the task on your own; the user's next message resumes it. Report separately any external jobs still running.
 - Before delivery read the current checklist using `action=complete` without verdicts. Verify each goal and acceptance item, then submit verdicts with evidence. If the version changed, check again. For an unmet requirement ask with `action=adjust` and `blocked:true`. Never invent a pass.
+
+````
+
+<!-- piece: Skill deeper-ptc-to-spec (bundled-skills) -->
+````text
+Synthesize the current conversation into a spec without re-interviewing: problem, solution, user stories, implementation and testing decisions; write a local .scratch spec or a tracker issue.
+
+# To Spec
+
+Turn the current conversation into a spec: no interview, just synthesis of what has already been discussed. In the Deeper PTC kickoff this runs after `deeper-ptc-grill`; do not reopen the interview.
+
+## Pick the output form
+
+The kickoff already asked the user which form they want. Use that answer:
+
+- **Local executable tickets** → write the spec to `.scratch/<feature-slug>/spec.md`.
+- **Matt Pocock engineering flow** → follow `docs/agents/issue-tracker.md` for where the spec lives. If that file is missing, the setup has not happened: ask the user to run `/setup-matt-pocock-skills` (or otherwise finish that setup) before publishing.
+
+If the conversation does not record the chosen form, ask with a `ui_card` question card before writing anything.
+
+## Process
+
+1. Explore the repo to understand the current state of the codebase, if you haven't already. Use the project's domain glossary vocabulary throughout the spec, and respect any ADRs in the area you're touching.
+
+2. Sketch out the seams at which you're going to test the feature. Existing seams should be preferred to new ones. Use the highest seam possible. If new seams are needed, propose them at the highest point you can. The fewer seams across the codebase, the better - the ideal number is one.
+
+Check with the user that these seams match their expectations.
+
+3. Write the spec using the template below. In the local form, write the file; in the tracker form, publish it and apply the `ready-for-agent` triage label unless the tracker doc says otherwise.
+
+4. Confirm the finished spec with the user before moving on, then hand it to `deeper-ptc-to-tickets`.
+
+<spec-template>
+
+## Problem Statement
+
+The problem that the user is facing, from the user's perspective.
+
+## Solution
+
+The solution to the problem, from the user's perspective.
+
+## User Stories
+
+A LONG, numbered list of user stories. Each user story should be in the format of:
+
+1. As an <actor>, I want a <feature>, so that I have a <benefit>
+
+<user-story-example>
+1. As a mobile bank customer, I want to see balance on my accounts, so that I can make better informed decisions about my spending
+</user-story-example>
+
+This list of user stories should be extremely extensive and cover all aspects of the feature.
+
+## Implementation Decisions
+
+A list of implementation decisions that were made. This can include:
+
+- The modules that will be built/modified
+- The interfaces of those modules that will be modified
+- Technical clarifications from the developer
+- Architectural decisions
+- Schema changes
+- API contracts
+- Specific interactions
+
+Do NOT include specific file paths or code snippets. They may end up being outdated very quickly.
+
+Exception: if a prototype produced a snippet that encodes a decision more precisely than prose can (state machine, reducer, schema, type shape), inline it within the relevant decision and note briefly that it came from a prototype. Trim to the decision-rich parts, not a working demo, just the important bits.
+
+## Testing Decisions
+
+A list of testing decisions that were made. Include:
+
+- A description of what makes a good test (only test external behavior, not implementation details)
+- Which modules will be tested
+- Prior art for the tests (i.e. similar types of tests in the codebase)
+
+## Out of Scope
+
+A description of the things that are out of scope for this spec.
+
+## Further Notes
+
+Any further notes about the feature.
+
+</spec-template>
+
+````
+
+<!-- piece: Skill deeper-ptc-to-tickets (bundled-skills) -->
+````text
+Break a spec or conversation into tracer-bullet tickets with acceptance criteria and Blocked by edges; approve the breakdown with ui_card, then write local .scratch ticket files or tracker issues.
+
+# To Tickets
+
+Break a spec, plan, or the current conversation into a set of **tickets**: tracer-bullet vertical slices, each declaring the tickets that **block** it. This is the last step of the Deeper PTC kickoff: once the breakdown is approved, the tickets wait in the tracker for the normal task card flow; do not start implementing them here.
+
+## Process
+
+### 1. Gather context
+
+Work from whatever is already in the conversation context. If the user passes a reference (a spec path, an issue number or URL) as an argument, fetch it and read its full body and comments.
+
+### 2. Explore the codebase (optional)
+
+If you have not already explored the codebase, do so to understand the current state of the code. Ticket titles and descriptions should use the project's domain glossary vocabulary, and respect ADRs in the area you're touching.
+
+Look for opportunities to prefactor the code to make the implementation easier. "Make the change easy, then make the easy change."
+
+### 3. Draft vertical slices
+
+Break the work into **tracer bullet** tickets.
+
+<vertical-slice-rules>
+
+- Each slice cuts a narrow but COMPLETE path through every layer (schema, API, UI, tests): vertical, NOT a horizontal slice of one layer
+- A completed slice is demoable or verifiable on its own
+- Each slice is sized to fit in a single fresh context window
+- Any prefactoring should be done first
+
+</vertical-slice-rules>
+
+Give each ticket its **blocking edges**: the other tickets that must complete before it can start. A ticket with no blockers can start immediately.
+
+**Wide refactors are the exception to vertical slicing.** A **wide refactor** is one mechanical change (rename a column, retype a shared symbol) whose **blast radius** fans across the whole codebase, so a single edit breaks thousands of call sites at once and no vertical slice can land green. Don't force it into a tracer bullet; sequence it as **expand–contract**. First expand: add the new form beside the old so nothing breaks. Then migrate the call sites over in batches sized by blast radius (per package, per directory), each batch its own ticket blocked by the expand, keeping CI green batch to batch because the old form still exists. Finally contract: delete the old form once no caller remains, in a ticket blocked by every migrate batch. When even the batches can't stay green alone, keep the sequence but let them share an integration branch that all block a final integrate-and-verify ticket; green is promised only there.
+
+### 4. Quiz the user
+
+Present the proposed breakdown as a numbered list. For each ticket, show:
+
+- **Title**: short descriptive name
+- **Blocked by**: which other tickets (if any) must complete first
+- **What it delivers**: the end-to-end behaviour this ticket makes work
+
+Ask the user with a `ui_card` question card (`kind: "question"`), not plain prose:
+
+- Does the granularity feel right? (too coarse / too fine)
+- Are the blocking edges correct: does each ticket only depend on tickets that genuinely gate it?
+- Should any tickets be merged or split further?
+
+Iterate until the user approves the breakdown.
+
+### 5. Publish the tickets to the chosen form
+
+Use the form chosen at kickoff; the tickets are the same either way, only the shape of the blocking edges changes:
+
+- **Local executable tickets** → write one file per ticket under `.scratch/<feature-slug>/issues/<NN>-<slug>.md`, numbered from `01` in dependency order (blockers first). Each file's "Blocked by" lists the numbers/titles it depends on. Use the local ticket template below: one ticket per file, never a single combined file.
+- **Matt Pocock engineering flow** → follow `docs/agents/issue-tracker.md`. Publish one issue per ticket in dependency order (blockers first) so each ticket's blocking edges can reference real identifiers. Use the platform's native blocking relationship where it has one; otherwise set each ticket's "Blocked by" to the blocking issues. If the source was an existing issue, make each ticket its sub-issue (tracker doc's operation). Apply the `ready-for-agent` triage label unless instructed otherwise; the tickets are agent-grabbable by construction.
+
+If `docs/agents/issue-tracker.md` is missing in the tracker form, the setup has not happened: ask the user to run `/setup-matt-pocock-skills` first. If the chosen form is not recorded in the conversation, ask with a `ui_card` question card before writing.
+
+Work the **frontier**: any ticket whose blockers are all done. For a purely linear chain that means top to bottom.
+
+Do NOT close or modify any parent issue.
+
+Do NOT implement the tickets. Each ticket still goes through the plan gate and task card confirmation when work starts.
+
+<local-ticket-template>
+
+# <NN>: <Ticket title>
+
+**What to build:** the end-to-end behaviour this ticket makes work, from the user's perspective, not a layer-by-layer implementation list.
+
+**Blocked by:** the numbers/titles of the tickets that gate this one, or "None (can start immediately)".
+
+**Status:** ready-for-agent
+
+- [ ] Acceptance criterion 1
+- [ ] Acceptance criterion 2
+
+</local-ticket-template>
+
+<issue-template>
+
+## Parent
+
+A reference to the parent issue on the tracker (if the source was an existing issue, otherwise omit this section).
+
+## What to build
+
+The end-to-end behaviour this ticket makes work, from the user's perspective, not layer-by-layer implementation.
+
+## Acceptance criteria
+
+- [ ] Criterion 1
+- [ ] Criterion 2
+
+## Blocked by
+
+- A reference to each blocking ticket, or "None (can start immediately)". Omit this section when blockers were set as native edges.
+
+</issue-template>
+
+In either form, avoid specific file paths or code snippets: they go stale fast. Exception: if a prototype produced a snippet that encodes a decision more precisely than prose can (state machine, reducer, schema, type shape), inline it and note briefly that it came from a prototype. Trim to the decision-rich parts, not a working demo, just the important bits.
 
 ````
 
