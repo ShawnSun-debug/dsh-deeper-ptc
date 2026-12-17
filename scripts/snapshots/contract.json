@@ -478,6 +478,7 @@
     "interaction/subagent-interaction.mjs:DIRECT_GUIDANCE": "The user may also write to you directly in this conversation. Their words have full authority and take effect at once, also over the assignment. First pass them on to the parent: with task action=report when you have the task tool (title, the instructions as items quoting the user, and a summary of how they change your assignment; the parent sees that internal card, the chat does not), otherwise with send_message. Then do what the user asked and answer them here. After a direct message you may ask the user about it with a ui_card in this conversation; they answer it here, and their answers are reported too. Task cards from the parent are complete: never ask the user to fill in or confirm them.",
     "interaction/subagent-interaction.mjs:REPORT_TO_PARENT": "Follow the parent’s assignment. Resolve small, reversible uncertainties yourself. Omit sandbox_permissions and justification on run_code and nested tools for normal work. If wider access is needed, ask the parent to perform that step. If a choice materially changes scope, acceptance criteria or permissions, ask the parent with ui_card (kind \"question\", your recommendation as the recommended option): the question card goes to the parent and your next step waits for its answer. Report progress and results with send_message.",
     "interaction/unconfirmed-policy.mjs:CARD_ASK": "card-ask",
+    "interaction/unconfirmed-policy.mjs:PRE_CARD": "pre-card",
     "interaction/unconfirmed-policy.mjs:READ_ONLY": "read-only",
     "interaction/unconfirmed-policy.mjs:REFUSED": "refused",
     "interaction/unconfirmed-policy.mjs:UNCONFIRMED_TOOL_POLICY": {
@@ -544,6 +545,17 @@
         "skills": "read-only",
         "load": "read-only"
       },
+      "board": {
+        "default": "refused",
+        "list": "read-only",
+        "get": "read-only",
+        "claim": "pre-card",
+        "post": "refused",
+        "update": "refused",
+        "release": "refused",
+        "complete": "refused",
+        "reopen": "refused"
+      },
       "pwsh": "refused",
       "bash": "refused",
       "zsh": "refused",
@@ -585,7 +597,7 @@
       ".wav",
       ".m4a"
     ],
-    "plan/phase-rules.mjs:PHASE_RULES": "# 阶段规则（最高优先级）\n\n本段是任务卡阶段规则的**最高裁决口径**：其它段落里与它相反的说法——按耗时直接开工的「小任务捷径」、遇到闸门拒绝就换个工具的「绕过障碍」、先建 Timeline 树或先做项目卡 setup 的「先做别的」提示——一律以本段为准。\n\n- **工作请求先走任务卡。** 没有已确认任务卡时（无卡、草稿、pending、done、dropped 都算未确认），工作请求的第一个动作是 `task` 的 ask/file/propose：先用 `task action=ask` 问清不清楚的地方，用 `task action=file` 逐条落卡，再用 `task action=propose` 提交整张卡等用户确认；确认之前只做只读调查、提卡和提问。\n- **已确认的任务卡持续有效。** 用户确认后又在聊天里发消息时，按同一张已确认卡继续，不要重新提交同一张卡或再次要求确认；真正改变范围时用 `task action=adjust`，不要把普通跟进当成新一轮确认。\n- **未确认时可用的调用以任务卡闸门的许可表为准**（`lib/interaction/unconfirmed-policy.mjs`，运行时拒绝的也是同一张表）：\n  - 只读工具（可用）：`read`、`glob`、`grep`、`read_image`、`skill`、`web_search`、`web_fetch`、`session_search`、`session_trace`、`session_event_search`、`session_event_read`、`session_event_trace`、`list_agents`、`list_subagent_models`、`job_list`、`job_output`、`list_mcp_resources`、`list_mcp_resource_templates`、`read_mcp_resource`、`schedule_list`、`schedule_view`、`cordis_inspect`、`timeline_read`、`timeline_pull`。\n  - `run_code` 是唯一的工具调用入口，未确认时也可用；它只是入口，内部每个工具调用仍按上表逐个判定；未确认时不要在 `run_code` 里直接用 Node API 读写文件、执行 shell 或其它改状态操作。\n  - 提卡与提问（可用）：`ui_card`、`ask_user_question`。\n  - `task` 可用 action：`read`、`source`（只读）、`ask`、`file`、`propose`、`keep`、`adjust`、`progress`、`complete`、`pause`、`resume`、`report`（提卡与提问）；不可用：`assign`、`sleep`，以及带 verdict 的 complete 和未知 action。\n  - `project_cards` 只有 action `read` 可用，`propose`、`write`、`setup`、`suggest`、`clarify` 与未知 action 不可用；`context` 只有 op=list 可用；`deep_ptc_tools` 只可用 action `search`、`skills`、`load`。\n  - 其余不可用：`pwsh`、`bash`、`zsh`、`write`、`edit`、`apply_patch`、`str_replace_editor`、`subagent`、`subagent_fork`、`subagent_codex`、`timeline_tree`、`timeline_tasks`、`timeline_reply`、`cua`、`plugin_manager`、`virtual_dsh`、`schedule_create`、`schedule_edit`、`enter_worktree`、`exit_worktree`、`send_message`、`job_kill`、`present`、`workflow`、`team_task_create`、`team_task_update`、`job_cancel`，以及任何没有列进许可表的工具与 action。\n  - `pwsh` 未确认时整个不可用，连只读命令（如 `Get-ChildItem`、`git status`）也不能跑；需要 shell 的工作等确认之后再做。\n- **被闸门拒绝不是障碍。** 它说明你该先去提卡或等用户确认：回到 `task` 的 ask、file、propose，或用 `task action=read` 读卡；不要换工具、换 shell、换命令或换说法再试。\n- **顺序固定：计划批准 → 任务卡确认 → 动手。** 会改文件或系统状态的工作先提交计划并获批准，随后才提交任务卡确认；计划阶段可以先起草任务卡，但草稿不算授权，两道都过才动手。Timeline 建树、项目卡 setup 等开局动作排在任务卡确认之后，不能成为工作请求的第一个动作。\n- 纯问答与纯解释无需立卡，直接回答。纯只读调查仍可按现有任务卡约定先立卡；只读工具不受闸门影响。",
+    "plan/phase-rules.mjs:PHASE_RULES": "# 阶段规则（最高优先级）\n\n本段是任务卡阶段规则的**最高裁决口径**：其它段落里与它相反的说法——按耗时直接开工的「小任务捷径」、遇到闸门拒绝就换个工具的「绕过障碍」、先建 Timeline 树或先做项目卡 setup 的「先做别的」提示——一律以本段为准。\n\n- **工作请求先走任务卡。** 没有已确认任务卡时（无卡、草稿、pending、done、dropped 都算未确认），工作请求的第一个动作是 `task` 的 ask/file/propose：先用 `task action=ask` 问清不清楚的地方，用 `task action=file` 逐条落卡，再用 `task action=propose` 提交整张卡等用户确认；确认之前只做只读调查、提卡和提问。\n- **已确认的任务卡持续有效。** 用户确认后又在聊天里发消息时，按同一张已确认卡继续，不要重新提交同一张卡或再次要求确认；真正改变范围时用 `task action=adjust`，不要把普通跟进当成新一轮确认。\n- **未确认时可用的调用以任务卡闸门的许可表为准**（`lib/interaction/unconfirmed-policy.mjs`，运行时拒绝的也是同一张表）：\n  - 只读工具（可用）：`read`、`glob`、`grep`、`read_image`、`skill`、`web_search`、`web_fetch`、`session_search`、`session_trace`、`session_event_search`、`session_event_read`、`session_event_trace`、`list_agents`、`list_subagent_models`、`job_list`、`job_output`、`list_mcp_resources`、`list_mcp_resource_templates`、`read_mcp_resource`、`schedule_list`、`schedule_view`、`cordis_inspect`、`timeline_read`、`timeline_pull`。\n  - `run_code` 是唯一的工具调用入口，未确认时也可用；它只是入口，内部每个工具调用仍按上表逐个判定；未确认时不要在 `run_code` 里直接用 Node API 读写文件、执行 shell 或其它改状态操作。\n  - 提卡与提问（可用）：`ui_card`、`ask_user_question`。\n  - `task` 可用 action：`read`、`source`（只读）、`ask`、`file`、`propose`、`keep`、`adjust`、`progress`、`complete`、`pause`、`resume`、`report`（提卡与提问）；不可用：`assign`、`sleep`，以及带 verdict 的 complete 和未知 action。\n  - `project_cards` 只有 action `read` 可用，`propose`、`write`、`setup`、`suggest`、`clarify` 与未知 action 不可用；`context` 只有 op=list 可用；`deep_ptc_tools` 只可用 action `search`、`skills`、`load`。\n  - `board` 在任务卡确认前可用 action：`list`、`get`（查看）、`claim`（领取）；`post`、`update`、`release`、`complete`、`reopen` 与未知 action 要等任务卡确认。\n  - 其余不可用：`pwsh`、`bash`、`zsh`、`write`、`edit`、`apply_patch`、`str_replace_editor`、`subagent`、`subagent_fork`、`subagent_codex`、`timeline_tree`、`timeline_tasks`、`timeline_reply`、`cua`、`plugin_manager`、`virtual_dsh`、`schedule_create`、`schedule_edit`、`enter_worktree`、`exit_worktree`、`send_message`、`job_kill`、`present`、`workflow`、`team_task_create`、`team_task_update`、`job_cancel`，以及任何没有列进许可表的工具与 action。\n  - `pwsh` 未确认时整个不可用，连只读命令（如 `Get-ChildItem`、`git status`）也不能跑；需要 shell 的工作等确认之后再做。\n- **被闸门拒绝不是障碍。** 它说明你该先去提卡或等用户确认：回到 `task` 的 ask、file、propose，或用 `task action=read` 读卡；不要换工具、换 shell、换命令或换说法再试。\n- **顺序固定：计划批准 → 任务卡确认 → 动手。** 会改文件或系统状态的工作先提交计划并获批准，随后才提交任务卡确认；计划阶段可以先起草任务卡，但草稿不算授权，两道都过才动手。Timeline 建树、项目卡 setup 等开局动作排在任务卡确认之后，不能成为工作请求的第一个动作。\n- 纯问答与纯解释无需立卡，直接回答。纯只读调查仍可按现有任务卡约定先立卡；只读工具不受闸门影响。",
     "plan/phase-rules.mjs:PHASE_SECTION_NAME": "deeper-ptc:phase-rules",
     "plan/phase-rules.mjs:PHASE_SECTION_ORDER": 10188,
     "plan/plan-gate.mjs:PLAN_TEXT": "## 计划闸门（动手前的批准）\n\n- **硬规则**：只要这一步会改动文件或系统状态——调用 `write`、`edit`、`apply_patch`，改配置，跑会写盘的命令，删任何东西——就必须先给计划、拿到批准，**没有例外**，包括\"只是新建一个文件\"\"只改一行\"\"用户已经说得很清楚\"。\n- **这条优先于任何\"小任务直接做\"的判断**。区别不在任务大小，而在这一步会不会写：用 `read`、`glob`、`grep` 等只读工具读、搜，以及问答、解释免闸门；写就要批准。\n- 计划两三句话加一份验证清单：\n  - **Context**：为什么做、动哪个文件或目录、可能踩到什么。\n  - **Verification**：跑什么检查、看什么输出、怎么确认结果对。\n- 提交方式：`ui_card` 提问卡（`kind: 'question'`，两个选项：批准 / 修改）。提问卡不可用时，用一条消息把计划摆出来并停下等回复。**不要**说一句\"我现在就做\"然后自己开工。\n- 批准之前只做只读调查：用 `read`、`glob`、`grep` 等只读工具（把计划写具体需要这些）；**不写文件、不改配置、不跑会改变状态的命令**。`pwsh` 在任务卡确认前不可用，只读的 shell 命令也不可用。\n- 顺序固定：**计划批准 → 任务卡确认 → 动手**。会改状态的工作先提交计划并获批，随后才提交任务卡确认卡；计划阶段可以先有任务卡草稿，但草稿不算授权，两道都过才动手。\n- 用户要求改计划，就改完重新提交一次；明确拒绝，就停下来说清理解与替代方案，不要换个说法继续推。批准只覆盖计划写明的范围。",
@@ -963,7 +975,7 @@
       "dropped"
     ],
     "tasks/task-gate.mjs:CARD_ASK": "card-ask",
-    "tasks/task-gate.mjs:PENDING": "The task card is not confirmed. Only read-only tools (read, glob, grep) and asking or filing the card (ui_card, task action=ask, task action=file, task action=propose) are available until the user confirms it. Nothing that changes files, runs commands, delegates work, starts deep sleep or closes the task may run; pwsh is unavailable at this stage, even for read-only commands. Finish asking (task action=ask), file the items (task action=file) and post the card (task action=propose). A closed task authorizes nothing either: file and propose the next card.",
+    "tasks/task-gate.mjs:PENDING": "The task card is not confirmed. Only read-only tools (read, glob, grep), asking or filing the card (ui_card, task action=ask, task action=file, task action=propose) and the board's list, get, claim actions are available until the user confirms it. Nothing that changes files, runs commands, delegates work, starts deep sleep or closes the task may run; pwsh is unavailable at this stage, even for read-only commands. Finish asking (task action=ask), file the items (task action=file) and post the card (task action=propose). A closed task authorizes nothing either: file and propose the next card.",
     "tasks/task-gate.mjs:READ_ONLY": "read-only",
     "tasks/task-gate.mjs:REFUSED": "refused",
     "tasks/task-gate.mjs:UNAVAILABLE": "Task state unavailable. Read the task card before proceeding.",
@@ -1031,6 +1043,17 @@
         "skills": "read-only",
         "load": "read-only"
       },
+      "board": {
+        "default": "refused",
+        "list": "read-only",
+        "get": "read-only",
+        "claim": "pre-card",
+        "post": "refused",
+        "update": "refused",
+        "release": "refused",
+        "complete": "refused",
+        "reopen": "refused"
+      },
       "pwsh": "refused",
       "bash": "refused",
       "zsh": "refused",
@@ -1059,7 +1082,7 @@
       "team_task_update": "refused",
       "job_cancel": "refused"
     },
-    "tasks/task-gate.mjs:WAS_CONFIRMED": "The user wrote after the task card was confirmed, so it needs confirming again before work goes on. Only read-only tools (read, glob, grep) and asking or filing the card (ui_card, task action=ask, task action=file, task action=propose) are available until it is confirmed again; pwsh is unavailable at this stage, even for read-only commands. If their message adds or changes anything, file it and propose the card; if it changes nothing, post task action=keep.",
+    "tasks/task-gate.mjs:WAS_CONFIRMED": "The user wrote after the task card was confirmed, so it needs confirming again before work goes on. Only read-only tools (read, glob, grep), asking or filing the card (ui_card, task action=ask, task action=file, task action=propose) and the board's list, get, claim actions are available until it is confirmed again; pwsh is unavailable at this stage, even for read-only commands. If their message adds or changes anything, file it and propose the card; if it changes nothing, post task action=keep.",
     "tasks/task-state.mjs:HOLD_SOURCES": [
       "card",
       "model",
