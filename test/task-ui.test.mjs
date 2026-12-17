@@ -2,13 +2,12 @@
 // waiting dock, the chat timeline nodes and the read-only assignment a subagent receives.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import vm from 'node:vm';
-import { readFileSync } from 'node:fs';
 import React from 'react';
 import Renderer, { act } from 'react-test-renderer';
 import { blankTask, foldTask, taskView } from '../lib/tasks/task-state.mjs';
 import { LEDGER_EVENT, blankLedger, foldLedger, records } from '../lib/interaction/ledger-state.mjs';
 import { readQuestionInput } from '../lib/cards/card-questions.mjs';
+import { loadClient } from './harness.mjs';
 
 function fixture({ formValue = {} } = {}) {
   let plugin;
@@ -17,9 +16,7 @@ function fixture({ formValue = {} } = {}) {
   const calls = [];
   const snapshot = { status: 'ready', writable: true, revision: 1, value: { ...formValue } };
   const form = { getSnapshot: () => snapshot, subscribe: () => () => {}, async mutate() { return true; } };
-  vm.runInNewContext(readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8'), {
-    window: { __ModuleLoader__: { load: definition => { plugin = definition.factory(() => React); } } },
-  });
+  plugin = loadClient({ React });
   const ctx = { uiConversation: { events: { register(d) { definitions.set(d.kind, d); } } }, locale: { bind: () => (key, values) => values ? key + JSON.stringify(values) : key, register() {} }, effect: fn => fn(),
     configForms: { get: () => form, whileServed: (names, fn) => fn() },
     remote: {

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { contextTool, installContextTool } from '../lib/context/context-tool.mjs';
 import { registerPart } from '../lib/context/context-parts.mjs';
 import { CONTEXT_EVENT, NOTE_KIND, NOTE_PREFIX, foldContext, blankContext } from '../lib/context/context-notes.mjs';
+import { schemaProblems as problems } from './harness.mjs';
 
 // A session log with DSH's surface semantics: appended events become nodes, a replace swaps one
 // node, and log-only events (plugin records, compaction brackets) stay out of the surface.
@@ -77,17 +78,6 @@ async function setup({ services = {}, id = 's1' } = {}) {
 }
 
 test('the context tool stays inside the SDK schema subset, so the model sees typed arguments', () => {
-  const KEYWORDS = new Set(['type', 'oneOf', 'properties', 'required', 'additionalProperties', 'items', 'enum', 'const',
-    'description', 'title', 'default', 'examples', 'deprecated']);
-  const problems = (schema, path = 'schema') => {
-    if (schema === null || typeof schema !== 'object' || Array.isArray(schema)) return [`${path}: not a schema object`];
-    const found = [];
-    for (const key of Object.keys(schema)) if (!KEYWORDS.has(key)) found.push(`${path}.${key}: unsupported keyword`);
-    if (schema.type !== undefined && typeof schema.type !== 'string') found.push(`${path}.type: use one type string`);
-    for (const [name, child] of Object.entries(schema.properties ?? {})) found.push(...problems(child, `${path}.properties.${name}`));
-    for (const [index, child] of (schema.oneOf ?? []).entries()) found.push(...problems(child, `${path}.oneOf.${index}`));
-    return found;
-  };
   assert.equal(contextTool.name, 'context');
   assert.deepEqual(problems(contextTool.parameters), []);
   assert.deepEqual(contextTool.parameters.properties.op.enum, ['list', 'append', 'drop', 'restore', 'pin', 'unpin', 'replace', 'compact']);

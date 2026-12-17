@@ -192,14 +192,14 @@ function toolLayer() {
 
 // A host whose registry lists this layer's own wrapper registrations beside the MCP definitions: the
 // case that put `mcp_rea_analyze_function` in the tool table twice while the long name disappeared.
-function listingHost(definition) {
+function listingHost(definition, { listsRegistrations = true } = {}) {
   const live = new Map([[definition.name, definition]]);
   const registered = new Map();
   const events = new Map();
   const tools = {
     get: (name, agent, admitted) => !admitted || admitted.has(name) ? live.get(name) ?? registered.get(name) : undefined,
     getAll: () => [...live.values()],
-    definitions: () => [...live.values(), ...registered.values()],
+    definitions: () => listsRegistrations ? [...live.values(), ...registered.values()] : [...live.values()],
     guard: () => {},
     register(wrapper) {
       if (live.has(wrapper.name) || registered.has(wrapper.name)) throw new Error('duplicate registration');
@@ -322,22 +322,7 @@ test('off leaves the catalog, the load result and the tool table exactly as the 
 test('the compatibility layer registers a forwarding wrapper and refreshes it on every assembly', async () => {
   const calls = [];
   const definition = { ...analyzeFunction, execute: (args, exec) => { calls.push({ args, exec, generation: 1 }); return { value: 'first' }; } };
-  const live = new Map([[definition.name, definition]]);
-  const registered = new Map();
-  const events = new Map();
-  const tools = {
-    get: name => live.get(name) ?? registered.get(name),
-    getAll: () => [...live.values()],
-    definitions: () => [...live.values()],
-    guard: () => {},
-    register(wrapper) {
-      if (registered.has(wrapper.name)) throw new Error('duplicate registration');
-      registered.set(wrapper.name, wrapper);
-      return () => registered.delete(wrapper.name);
-    },
-  };
-  const ctx = { tools, systemPrompt: { section() {}, context() {} }, logger: { warn() {} },
-    on: (name, listener) => { events.set(name, listener); return () => events.delete(name); }, effect: () => {} };
+  const { live, registered, events, tools, ctx } = listingHost(definition, { listsRegistrations: false });
   const mask = createMcpMask({ mode: 'trim' });
   const state = installToolCompatibility(ctx, { mask });
   assert.deepEqual([...registered.keys()], ['mcp_rea_analyze_function'], 'the wrapper is what the host now holds');

@@ -17,6 +17,7 @@ import { unfiledText } from '../lib/tasks/task-text.mjs';
 import { settingsOf } from '../lib/core/settings.mjs';
 import { FEATURES, featureTree } from '../lib/core/features.mjs';
 import { cardDecisions } from '../lib/cards/decisions.mjs';
+import { memoryLedger } from './harness.mjs';
 
 test('host shutdown is revision-only even through raw commands and mobile decisions, then a changed scope needs confirmation', async () => {
   const c = conversation();
@@ -73,36 +74,28 @@ const session = { id: 's1', header: { agentPreset: 'deeper-ptc' } };
 
 // One conversation log: every event goes through both folds, in order.
 function conversation() {
-  let seq = 0, cards = blankLedger(), task = blankTask();
+  let task = blankTask();
   const delivered = [];
-  const event = data => { seq += 1; const e = { ...data, seq }; cards = foldLedger(cards, e); task = foldTask(task, e); return e; };
-  const store = {
-    enabled: () => true,
-    read: () => cards,
-    async append(_s, record) { event({ type: LEDGER_EVENT, data: record }); },
-    async post(_s, id, body, extra = {}) {
-      await store.append(session, ledgerRecords.show(cards, id, body, extra));
-      return { state: cards, version: latestOf(cards, id) };
-    },
-  };
+  const store = memoryLedger({ afterEvent: event => { task = foldTask(task, event); } });
+  const event = data => store.event(data);
   const api = { enabled: () => true, read: () => task, async append(_s, record) { event({ type: TASK_EVENT, data: record }); },
     ctx: { logger: { warn() {} }, get: () => undefined } };
   const agent = { id: 'a1', session, steer: message => delivered.push(message) };
-  const say = text => event({ type: 'user/message', data: { role: 'user', content: [{ type: 'text', text }], source: { kind: 'user', rpcId: 'r' + seq } } });
+  const say = text => event({ type: 'user/message', data: { role: 'user', content: [{ type: 'text', text }], source: { kind: 'user', rpcId: 'r' + store.seq } } });
   const tool = taskToolDefinition({ api });
   const call = args => tool.execute(args, { agent, rootCallId: 'root' });
   const answer = async (id, answers, via = 'chat') => {
-    const version = latestOf(cards, id);
+    const version = latestOf(store.read(), id);
     return act({ logger: { warn() {} } }, { agent, rawInput: JSON.stringify({ id, rev: version.rev, action: 'answer', answers, sessionId: session.id, via }) }, store);
   };
   // What installUnanswered does on session/event in a real conversation: the user's message retires
   // every waiting card before the next tool call.
   const unanswerWaiting = async () => {
-    for (const version of waiting(cards)) {
+    for (const version of waiting(store.read())) {
       await act({ logger: { warn() {} } }, { agent, rawInput: JSON.stringify({ id: version.id, rev: version.rev, action: 'unanswer', sessionId: session.id, via: 'message' }) }, store);
     }
   };
-  return { store, api, agent, say, call, answer, unanswerWaiting, delivered, event, task: () => task, cards: () => cards };
+  return { store, api, agent, say, call, answer, unanswerWaiting, delivered, event, task: () => task, cards: () => store.read() };
 }
 
 async function requestRevision(c, answers) {
@@ -392,7 +385,7 @@ test('deep sleep: the switch, a run and its cap; the user\'s message voids a run
   assert.equal(state.phase, 'done');
   assert.equal(state.runs, 2);
   fold({ type: SLEEP_EVENT, data: sleepRecords.toggle(false, 5) });
-  assert.deepEqual([state.on, state.phase, state.task], [false, 'off', undefined]);
+  assert.deepEqual([state.on, state.phase, state.run], [false, 'off', undefined]);
   fold({ type: SLEEP_EVENT, data: { v: 1, op: 'toggle', on: true } });
   assert.equal(state.on, true, 'a switch written by an earlier release carries over');
 });

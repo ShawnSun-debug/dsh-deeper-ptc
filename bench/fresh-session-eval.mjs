@@ -16,7 +16,6 @@
 import { fork } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { appendFileSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -26,12 +25,12 @@ import { connect } from '../lib/creative/virtual-client.mjs';
 import { summarize } from '../lib/creative/virtual-turn.mjs';
 import { removeTree } from '../lib/creative/virtual-cleanup.mjs';
 import { LEDGER_EVENT, blankLedger, foldLedger, waiting } from '../lib/interaction/ledger-state.mjs';
+import { applySwitches, waitFor } from './launcher-shared.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PREVIEW = fileURLToPath(new URL('../lib/creative/preview.mjs', import.meta.url));
 const PROFILE = 'virtual';
 const SWITCHES = { personaFusion: true, planGate: true };
-const yaml = createRequire(import.meta.url)('js-yaml');
 const sleep = ms => new Promise(done => setTimeout(done, ms));
 const say = line => console.log('[' + new Date().toISOString() + '] ' + line);
 
@@ -259,33 +258,6 @@ function parseArgs(argv) {
   if (!options.outDir) throw new Error('--out is required');
   for (const name of options.scenarios) if (!SCENARIOS[name]) throw new Error('unknown scenario ' + name);
   return options;
-}
-
-function readStatus(file) { try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return {}; } }
-
-async function waitFor(file, timeoutMs, sayLine, accept = () => true) {
-  const until = Date.now() + timeoutMs;
-  let last = '';
-  for (;;) {
-    const status = readStatus(file);
-    const line = (status.state ?? 'unknown') + (status.error ? ' (' + status.error + ')' : '');
-    if (line !== last) { sayLine('launcher: ' + line.slice(0, 1200)); last = line; }
-    if (status.state === 'running' && accept(status)) return status;
-    if (status.state === 'failed') throw new Error('the virtual DSH failed: ' + String(status.error ?? 'no detail').slice(0, 1500));
-    if (status.state === 'stopped') throw new Error('the virtual DSH stopped before it was ready');
-    if (Date.now() > until) throw new Error('timed out waiting for the virtual DSH (last: ' + line.slice(0, 1500) + ')');
-    await sleep(2000);
-  }
-}
-
-/** Set the plugin's switches in the profile config, leaving every other row untouched. */
-export function applySwitches(text, switches) {
-  const tree = yaml.load(text);
-  if (!Array.isArray(tree)) throw new Error('the profile config is not a list');
-  const row = tree.find(entry => entry?.id === 'deeper-ptc-settings');
-  if (!row) throw new Error('the profile config has no deeper-ptc-settings row');
-  row.config = { ...(row.config ?? {}), ...switches };
-  return yaml.dump(tree, { lineWidth: -1 });
 }
 
 function prepareFixture(fixture, target) {

@@ -22,6 +22,7 @@
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';
+import { parseAsar, walkAsar } from './asar.mjs';
 
 const [archivePath, mode, target, outFile] = process.argv.slice(2);
 
@@ -31,25 +32,13 @@ if (!archivePath || !mode) {
 }
 
 const buf = readFileSync(archivePath);
-const headerPickleSize = buf.readUInt32LE(4);
-const jsonLength = buf.readUInt32LE(12);
-const header = JSON.parse(buf.toString('utf8', 16, 16 + jsonLength));
-const dataBase = 8 + headerPickleSize;
-
-/** Depth-first walk over the header tree. */
-function* walk(node, prefix = '') {
-  for (const [name, entry] of Object.entries(node.files ?? {})) {
-    const path = prefix ? `${prefix}/${name}` : name;
-    if (entry.files) yield* walk(entry, path);
-    else yield { path, entry };
-  }
-}
+const { header, dataBase } = parseAsar(buf);
 
 const wanted = (target ?? '').replace(/^\/+/, '');
 
 if (mode === '--list') {
   let count = 0;
-  for (const { path, entry } of walk(header)) {
+  for (const { path, entry } of walkAsar(header)) {
     if (wanted && !path.startsWith(wanted)) continue;
     console.log(`${entry.size}\t${path}`);
     count += 1;
@@ -63,7 +52,7 @@ if (mode === '--list') {
     process.exit(1);
   }
 } else if (mode === '--has') {
-  for (const { path } of walk(header)) {
+  for (const { path } of walkAsar(header)) {
     if (path === wanted) {
       console.log(`present: ${wanted}`);
       process.exit(0);
@@ -73,7 +62,7 @@ if (mode === '--list') {
   process.exit(1);
 } else if (mode === '--read') {
   let found = null;
-  for (const item of walk(header)) {
+  for (const item of walkAsar(header)) {
     if (item.path === wanted) {
       found = item;
       break;

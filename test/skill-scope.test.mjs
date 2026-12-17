@@ -3,7 +3,6 @@ import test, { afterEach } from 'node:test';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { FEATURES, featureTree } from '../lib/core/features.mjs';
 import { bindFeatureVisibility, featureSkills, hiddenSkills, managedSkill, visibilityRuntime } from '../lib/skill/feature-skills.mjs';
@@ -14,6 +13,7 @@ import { installSkillManager } from '../lib/skill/skill-manager.mjs';
 import { PLUGIN_SKILLS } from '../lib/skill/plugin-skills.mjs';
 import { builtinSkills, installSkillRoutes, SKILL_ROUTE_PREFIX } from '../lib/skill/skill-routes.mjs';
 import { createSkillStore } from '../lib/skill/skill-store.mjs';
+import { callRoute as call } from './harness.mjs';
 
 afterEach(() => { visibilityRuntime.features = undefined; });
 
@@ -78,19 +78,6 @@ function managerHost({ config = {}, skills = [], store }) {
   return { ctx, registered, agent, preStep };
 }
 
-function call(slot, method, path, body) {
-  return new Promise((resolve, reject) => {
-    const response = { statusCode: 0, headers: {}, body: '',
-      writeHead(code, headers) { this.statusCode = code; this.headers = headers; },
-      end(chunk) { this.body = String(chunk ?? ''); resolve(this); },
-      destroy() { reject(new Error('response destroyed')); } };
-    const request = Readable.from(body === undefined ? [] : [Buffer.from(JSON.stringify(body))]);
-    request.method = method;
-    request.url = path;
-    request.headers = {};
-    slot.handler(request, response);
-  });
-}
 
 test('every managed skill is registered here and maps to a real feature', () => {
   const known = new Set(builtinSkills().map(row => row.name));

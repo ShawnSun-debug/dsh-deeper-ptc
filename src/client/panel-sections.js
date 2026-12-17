@@ -1,7 +1,7 @@
 // The sections of the Deeper PTC side panel: tool state, execution environment, background jobs, output
 // files, SSH, deep creative mode with the virtual DSH, project cards with their scope tree, and deep
 // sleep. side-panel.js arranges them.
-export function createPanelSections({ React, h, tf, commandCode, stripCode, commandText, HOST, PLUGIN, SkillSwitch, commandError, useFormValue, allowedEnvironments, effectiveEnvironment, envLabel, shellLabel, useSettingsForm, projectionValue, openConversationTab }) {
+export function createPanelSections({ React, h, tf, commandCode, stripCode, commandText, HOST, PLUGIN, SkillSwitch, commandError, commandResult, commandFailure, useFormValue, allowedEnvironments, effectiveEnvironment, envLabel, shellLabel, useSettingsForm, projectionValue, openConversationTab }) {
   function ToolStateControls({ sessionId, useProjection, reset, t }) {
     const [busy, setBusy] = React.useState(false);
     const [message, setMessage] = React.useState(null);
@@ -22,13 +22,13 @@ export function createPanelSections({ React, h, tf, commandCode, stripCode, comm
       try {
         const outcome = await reset();
         if (current !== generation.current) return;
-        if (outcome?.ok === false) throw new Error(outcome.error?.message);
-        const reply = outcome?.ok === true ? outcome.value : outcome;
-        if (reply === undefined) {
+        const failure = commandFailure(outcome);
+        if (failure !== undefined) throw new Error(failure);
+        const result = commandResult(outcome);
+        if (result === undefined) {
           setMessage({ key: 'toolResetFailed', reason: 'toolResetUnavailable' });
           return;
         }
-        const result = reply?.result ?? reply;
         if (result?.kind !== 'success') throw new Error(result?.text);
         setMessage({ key: 'toolResetDone' });
       } catch (error) {
@@ -369,9 +369,9 @@ export function createPanelSections({ React, h, tf, commandCode, stripCode, comm
       setMessage(null);
       try {
         const outcome = await runCreative({ action: next ? 'on' : 'off' });
-        if (outcome?.ok === false) throw new Error(outcome.error?.message);
-        const reply = outcome?.ok === true ? outcome.value : outcome;
-        const result = reply?.result ?? reply;
+        const failure = commandFailure(outcome);
+        if (failure !== undefined) throw new Error(failure);
+        const result = commandResult(outcome);
         if (result?.kind === 'error') throw new Error(result.text);
       } catch (error) { setMessage(String(error?.message ?? error).slice(0, 180)); }
       finally { setBusy(false); }
@@ -396,7 +396,7 @@ export function createPanelSections({ React, h, tf, commandCode, stripCode, comm
     const call = React.useCallback(async payload => {
       let result;
       try { result = await runVirtual(payload); } catch (error) { setStatus({ state: 'failed', error: String(error?.message ?? error) }); return; }
-      const text = (result?.value?.result ?? result?.value)?.text;
+      const text = commandResult(result)?.text;
       if (commandCode(text) === 'virtual') { try { setStatus(JSON.parse(stripCode(text))); return; } catch { /* below */ } }
       setStatus({ state: 'failed', error: commandError(result, t) ?? stripCode(text) });
     }, [runVirtual, t]);
@@ -572,7 +572,7 @@ export function createPanelSections({ React, h, tf, commandCode, stripCode, comm
       setNote(undefined);
       // The server tells the model in its structured form; an older server leaves it to this text.
       const asked = typeof runProject === 'function' ? await runProject({ op: 'ask', kind: cards.length === 0 ? 'guide-first' : 'guide-more' }).catch(() => undefined) : undefined;
-      const notified = commandCode((asked?.value?.result ?? asked?.value)?.text) === 'notified';
+      const notified = commandCode(commandResult(asked)?.text) === 'notified';
       const sent = notified || (typeof reply === 'function' ? await reply(t(cards.length === 0 ? 'projectMsgGuideFirst' : 'projectMsgGuideMore')) : false);
       if (sent === false) { setNote(t('cardReplyFailed')); return; }
       // The guidance happens in the main conversation: show it there.
@@ -606,9 +606,9 @@ export function createPanelSections({ React, h, tf, commandCode, stripCode, comm
       setMessage(undefined);
       try {
         const outcome = await runSleep({ action: next ? 'on' : 'off' });
-        if (outcome?.ok === false) throw new Error(outcome.error?.message);
-        const reply = outcome?.ok === true ? outcome.value : outcome;
-        const result = reply?.result ?? reply;
+        const failure = commandFailure(outcome);
+        if (failure !== undefined) throw new Error(failure);
+        const result = commandResult(outcome);
         if (result?.kind === 'error') throw new Error(result.text);
       } catch (error) {
         setMessage(String(error?.message ?? error).slice(0, 180));

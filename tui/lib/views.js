@@ -4,6 +4,8 @@
 // sleep, skills) and turns them into one small, stable snapshot per session so the
 // panels and dialogs never touch projection internals.
 
+import { isWaiting, owned } from 'dsh-deeper-ptc/card-state';
+
 export const KEYS = Object.freeze({
   task: 'deepPtcTask',
   project: 'deepPtcProject',
@@ -82,11 +84,6 @@ export function projectView(state, sessionId = '') {
     proposals: mine, pending: mine.find(p => p.stale !== true) ?? mine[0] };
 }
 
-// A card that waits for the user (lib/interaction/ledger-state.mjs isWaiting): open and unsettled, of a
-// kind that waits. A display card waits only when it has buttons.
-const waits = version => (version.phase === 'open' && !version.result
-  && ((version.kind ?? 'card') !== 'card' || (Array.isArray(version.actions) && version.actions.length > 0))) || version.phase === 'stopping';
-
 /** What one waiting card needs from the terminal, by kind. */
 function cardDetail(version) {
   const blocks = Array.isArray(version.blocks) ? version.blocks : [];
@@ -128,11 +125,10 @@ export function cardsView(state) {
     if (prior === undefined || (version.rev ?? 0) >= (prior.rev ?? 0)) latest.set(id, version);
   }
   // A fork's inherited cards belong to its parent's conversation.
-  const owned = version => !state.delegated || (version.posted ?? 0) >= (state.own ?? 0);
   const all = [...latest.values()].map(version => ({
-    id: version.id, rev: version.rev, kind: version.kind ?? 'card', title: clip(version.title, 60), phase: version.phase, waits: waits(version) && owned(version),
+    id: version.id, rev: version.rev, kind: version.kind ?? 'card', title: clip(version.title, 60), phase: version.phase, waits: isWaiting(version) && owned(state, version),
   }));
-  const waiting = [...latest.values()].filter(version => waits(version) && owned(version)).sort((a, b) => (a.rev ?? 0) - (b.rev ?? 0)).map(cardDetail);
+  const waiting = [...latest.values()].filter(version => isWaiting(version) && owned(state, version)).sort((a, b) => (a.rev ?? 0) - (b.rev ?? 0)).map(cardDetail);
   const mine = waiting.filter(card => !card.toParent);
   return { available: true, latest: mine[0], waiting, all };
 }
@@ -140,7 +136,7 @@ export function cardsView(state) {
 export function sleepView(state) {
   if (state === null || typeof state !== 'object') return { available: false, on: false, phase: '', rounds: 0, runs: 0 };
   return { available: true, on: state.on === true, phase: text(state.phase),
-    rounds: Number.isSafeInteger(state.rounds) ? state.rounds : 0, runs: Number.isSafeInteger(state.runs) ? state.runs : 0,
+    rounds: Number.isSafeInteger(state.run?.roundBudget) ? state.run.roundBudget : 0, runs: Number.isSafeInteger(state.runs) ? state.runs : 0,
     ended: text(state.ended) };
 }
 

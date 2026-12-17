@@ -1,6 +1,6 @@
 // The waiting bar above the input box (#69): every card that waits for the user, listed straight from
 // the ledger projection, answerable here. It never depends on the card being drawn in the chat.
-export function createWaitingDock({ React, h, tf, commandError, projectionValue, useFeatures, waitingVersions, CardVersion, cardDrafts }) {
+export function createWaitingDock({ React, h, tf, guardedRun, projectionValue, useFeatures, waitingVersions, CardVersion, cardDrafts }) {
   const KIND_LABEL = { card: 'waitKind_card', question: 'waitKind_question', 'task-ask': 'waitKind_taskAsk',
     'task-confirm': 'waitKind_taskConfirm', 'task-adjust': 'waitKind_taskAdjust', 'sleep-confirm': 'waitKind_sleep' };
 
@@ -13,14 +13,8 @@ export function createWaitingDock({ React, h, tf, commandError, projectionValue,
     if (!list.length || typeof run !== 'function') return null;
     const key = version => cardDrafts.ledgerKey(sessionId, version) ?? version.id + ':' + version.rev;
     const current = list.find(version => key(version) === open);
-    const bound = version => async (action, extra) => {
-      const pendingKey = key(version);
-      setBusy(pendingKey);
-      let result;
-      try { result = await run(version.id, action, { rev: version.rev, ...extra }); } catch (error) { result = { ok: false, error }; }
-      if (commandError(result, t) !== undefined) setBusy(current => current === pendingKey ? undefined : current);
-      return result;
-    };
+    const bound = version => async (action, extra) => guardedRun(version, action, extra, { run, t, pendingKey: key(version),
+      setPending: (pendingKey, pending) => setBusy(current => pending ? pendingKey : current === pendingKey ? undefined : current) });
     return h('section', { className: 'dpt-wait', 'aria-label': t('waitTitle') },
       h('div', { className: 'dpt-wait-head' },
         h('span', { className: 'dpt-wait-dot', 'aria-hidden': 'true' }),

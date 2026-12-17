@@ -1,5 +1,7 @@
 # Deeper PTC 2.8.2 重构设计（讨论稿）
 
+> **历史文档（2.8.2 设计稿，已被 3.x 取代）**：本文只记录 2026-12-08 的讨论与决定，不是当前实现说明。现状以 [README.md](../README.md) 与 [CHANGELOG.md](../CHANGELOG.md) 为准。已知失效点：任务卡确认一次就够，用户后续聊天不会让它退回「曾被确认」；普通模式与深睡的轮次上限是固定的 `DEFAULT_CAP = 256`，没有设置项；卡片结算命令是 `deeper-ptc-card-act`（不是 `deeper-ptc-card`）；`provenance/` 没有按本文单独成目录，来源标记与排队在 `lib/interaction/`。
+
 基线：main 上的 2.8.1（普通版），宿主 DSH 0.2.2-rc.5。工作树 `D:\code学习\deepptc-2.8.2`，分支 `refactor/2.8.2`。
 本文件只记录讨论与决定；标「待定」的地方需要你拍板后才动手。
 

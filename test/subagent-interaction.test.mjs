@@ -11,29 +11,10 @@ import { outboxRuntime } from '../lib/interaction/outbox.mjs';
 import { isValidInteraction } from '../lib/interaction/sources.mjs';
 import { blankTask, currentVersion, foldTask, taskStatus } from '../lib/tasks/task-state.mjs';
 import { interventionRuntime } from '../lib/interaction/intervention.mjs';
-import { delegatedRegistry } from '../lib/interaction/subagent-sandbox.mjs';
 import { createApprovalJobs } from '../lib/environment/approval-jobs.mjs';
-import { directRuntime } from '../lib/interaction/subagent-direct.mjs';
+import { memoryLedger } from './harness.mjs';
 
-test('the delegated run_code declaration omits permission controls without changing the host or a directly contacted child', () => {
-  const entry = { name: 'run_code', parameters: { properties: { code: {}, timeoutMs: {}, sandbox_permissions: {}, justification: {} } } };
-  const Registry = delegatedRegistry(class {
-    get(name) { if (name === entry.name) return entry; }
-    getAll() { return [entry]; }
-  });
-  const registry = new Registry();
-  const copy = registry.getAll(child)[0];
-  assert.equal(copy, registry.get('run_code', child));
-  assert.equal(copy.origin, entry);
-  assert.deepEqual(Object.keys(copy.parameters.properties), ['code', 'timeoutMs']);
-  assert.equal(registry.getAll(parent)[0], entry);
-  assert.ok(entry.parameters.properties.sandbox_permissions);
-  const prior = directRuntime.read;
-  try {
-    directRuntime.read = () => ({ direct: 2 });
-    assert.equal(registry.getAll(child)[0], entry);
-  } finally { directRuntime.read = prior; }
-});
+const subagentInitial = session => ({ ...blankLedger(), ...(session?.header?.parentSession ? { delegated: true, own: 0 } : {}) });
 
 test('outer and nested non-widening calls reach host validation, escalation never queues a child approval', () => {
   const hooks = new Map();
@@ -64,23 +45,6 @@ test('outer and nested non-widening calls reach host validation, escalation neve
 const parent = { id: 'main', session: { id: 'main', header: { agentPreset: 'deeper-ptc' } } };
 const child = { id: 'child', session: { id: 'child', header: { agentPreset: 'deeper-ptc', parentSession: parent.id, label: 'importer' } } };
 
-// A ledger over the real fold, one state per conversation.
-function ledger() {
-  const states = new Map();
-  let seq = 0;
-  const read = session => states.get(session.id) ?? { ...blankLedger(), ...session.header?.parentSession ? { delegated: true, own: 0 } : {} };
-  const store = {
-    enabled: () => true,
-    read,
-    async append(session, record) { states.set(session.id, foldLedger(read(session), { type: LEDGER_EVENT, seq: ++seq, data: record })); },
-    async post(session, id, body, extra = {}) {
-      await store.append(session, records.show(read(session), id, body, extra));
-      return { state: read(session), version: latestOf(read(session), id) };
-    },
-  };
-  return { store };
-}
-
 test('a subagent the user is not talking to keeps native questions and approvals away from the user; a question card goes to its parent', async () => {
   const hooks = new Map();
   installSubagentInteraction({ on: (name, listener) => hooks.set(name, listener) });
@@ -107,7 +71,7 @@ test('a subagent the user is not talking to keeps native questions and approvals
 });
 
 test('cards for the user, task drafts and project proposals are refused in such a subagent before anything is posted', async () => {
-  const { store } = ledger();
+  const store = memoryLedger({ perSession: true, initial: subagentInitial });
   const runtime = { store };
   const exec = { agent: child };
   await assert.rejects(cardToolDefinition(runtime).execute({ action: 'show', title: 'Results' }, exec), /parent/u);
@@ -121,7 +85,7 @@ test('cards for the user, task drafts and project proposals are refused in such 
 });
 
 test('a subagent asks its parent with the one card tool; its step waits until the parent answers with the same tool', async () => {
-  const { store } = ledger();
+  const store = memoryLedger({ perSession: true, initial: subagentInitial });
   const runtime = { store };
   const inbox = { child: [], main: [] };
   const agents = new Map([[parent.id, { ...parent, steer: message => inbox.main.push(message) }], [child.id, { ...child, steer: message => inbox.child.push(message) }]]);
@@ -165,7 +129,7 @@ test('a subagent asks its parent with the one card tool; its step waits until th
 });
 
 test('the user writing to the subagent settles a question for the parent; a late answer is refused', async () => {
-  const { store } = ledger();
+  const store = memoryLedger({ perSession: true, initial: subagentInitial });
   const agents = new Map([[parent.id, { ...parent, steer() {} }], [child.id, { ...child, steer() {} }]]);
   const prior = { ctx: parentRuntime.ctx, notify: outboxRuntime.notify };
   parentRuntime.ctx = { get: name => name === 'agents' ? agents : undefined };
@@ -260,7 +224,7 @@ const questionCard = title => ({ kind: 'question', title, questions: [{ id: 'go'
   options: [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }] }] });
 
 test('an answer that reaches the subagent but whose card cannot be recorded reports both facts, and a retry never delivers twice', async () => {
-  const { store } = ledger();
+  const store = memoryLedger({ perSession: true, initial: subagentInitial });
   const inbox = { child: [] };
   const agents = new Map([[parent.id, { ...parent, steer() {} }], [child.id, { ...child, steer: message => inbox.child.push(message) }]]);
   const prior = { ctx: parentRuntime.ctx, notify: outboxRuntime.notify };
@@ -296,7 +260,7 @@ test('an answer that reaches the subagent but whose card cannot be recorded repo
 });
 
 test('a parent with no session id owns no child whose header has no parentSession', async () => {
-  const { store } = ledger();
+  const store = memoryLedger({ perSession: true, initial: subagentInitial });
   const delivered = [];
   const orphan = { id: 'orphan', session: { id: 'orphan', header: { agentPreset: 'deeper-ptc' } }, steer: message => delivered.push(message) };
   const nameless = { id: 'nameless', session: { header: { agentPreset: 'deeper-ptc' } }, steer() {} };

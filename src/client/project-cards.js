@@ -1,16 +1,14 @@
-export function createProjectCards({ React, h, tf, DecisionCard, commandError, commandCode = () => undefined, stripCode = text => text, projectionValue, useFormValue, useCardReceipts, cardDrafts, openTab = () => false, TaskSection }) {
+export function createProjectCards({ React, h, tf, DecisionCard, commandError, runCommand, commandResult, commandCode = () => undefined, stripCode = text => text, projectionValue, useFormValue, useCardReceipts, cardDrafts, openTab = () => false, TaskSection }) {
   const proposalKey = (sessionId, state, p) => cardDrafts.key(sessionId, 'proposal', state?.path, p.id, p.baseRev, p.rev, p.anchor);
   const PROJECT_COMMAND_NAME = 'deeper-ptc-project';
   async function runProjectCommand(child, sessionId, payload) {
-    const execute = child.remote?.commands?.execute;
-    if (typeof execute !== 'function') return { ok: false, error: { message: 'unavailable' } };
-    return execute(sessionId, `/${PROJECT_COMMAND_NAME} ` + JSON.stringify({ ...payload, serverNotice: true }), []);
+    return runCommand(child, sessionId, `/${PROJECT_COMMAND_NAME} ` + JSON.stringify({ ...payload, serverNotice: true }));
   }
   // The command's success text, or an error text.
   function projectOutcome(result, t) {
     const error = commandError(result, t);
     if (error !== undefined) return { error };
-    const outcome = result?.value?.result ?? result?.value;
+    const outcome = commandResult(result);
     const raw = typeof outcome?.text === 'string' ? outcome.text : '';
     // `notified`: the server already told the model (and the setup guide), so the view sends nothing.
     return { text: stripCode(raw), notified: commandCode(raw) === 'notified' };
@@ -37,6 +35,8 @@ export function createProjectCards({ React, h, tf, DecisionCard, commandError, c
   };
   const shortDate = value => typeof value === 'string' && value.length >= 10 ? value.slice(5, 10).replace('-', '/') : '';
   const PROJECT_CATEGORIES = ['stack', 'conventions', 'constraints', 'workflow', 'product', 'other'];
+  const PROPOSAL_OUTCOME_LABEL = { approved: 'projectProposalApproved', returned: 'briefReturned', rejected: 'projectProposalRejected', unanswered: 'projectProposalUnanswered' };
+  const proposalOutcomeLabel = outcome => PROPOSAL_OUTCOME_LABEL[outcome] ?? PROPOSAL_OUTCOME_LABEL.rejected;
   const draftOf = card => ({ title: card?.title ?? '', category: card?.category ?? 'other', items: (card?.items ?? []).map(item => typeof item === 'string' ? { text: item } : { id: item.id, text: item.text }) });
 
   function ItemRows({ card, t, onQuestion, draftKey }) {
@@ -225,7 +225,7 @@ export function createProjectCards({ React, h, tf, DecisionCard, commandError, c
         h('div', { className: 'dpt-pv-card-titles' },
           h('span', { className: 'dpt-pv-card-title' }, created ? tf(t, 'projectProposalNew', { title }) : tf(t, 'projectProposalChange', { title })),
           proposal.reason ? h('span', { className: 'dpt-pv-meta' }, proposal.reason) : null,
-          settled ? h('span', { className: 'dpt-cc-pill', 'data-phase': 'archived' }, t(outcome === 'approved' ? 'projectProposalApproved' : outcome === 'returned' ? 'briefReturned' : outcome === 'unanswered' ? 'projectProposalUnanswered' : 'projectProposalRejected')) : null),
+          settled ? h('span', { className: 'dpt-cc-pill', 'data-phase': 'archived' }, t(proposalOutcomeLabel(outcome))) : null),
         h('span', { className: 'dpt-pv-meta' }, [proposal.id, ...(settled ? [] : [proposal.source === 'guide' ? t('projectGuide') : t('projectChatSource'), proposal.session])].filter(Boolean).join(' · '))),
       !settled && proposal.stale ? h('p', { role: 'status' }, t('projectProposalStale')) : null,
       h('ol', { className: 'dpt-pv-items' },
@@ -280,7 +280,7 @@ export function createProjectCards({ React, h, tf, DecisionCard, commandError, c
 
   function SettledProposal({ row, t }) {
     const [open, setOpen] = React.useState(false);
-    const outcome = row.outcome === 'approved' ? 'projectProposalApproved' : row.outcome === 'returned' ? 'briefReturned' : 'projectProposalRejected';
+    const outcome = proposalOutcomeLabel(row.outcome);
     if (open) return h('div', { className: 'dpt-cc-stub-open' },
       h('button', { type: 'button', className: 'dpt-cc-stub', 'aria-expanded': true, onClick: () => setOpen(false) }, tf(t, 'projectSettledStub', { title: row.title, outcome: t(outcome) })),
       h(DecisionCard, { kind: 'project', title: tf(t, 'projectContentQuestion', { title: row.title }), text: row.title, review: row.review, selected: row.selected,

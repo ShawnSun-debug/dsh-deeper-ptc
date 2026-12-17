@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Readable } from 'node:stream';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { builtinSkills, installSkillRoutes, SKILL_ROUTE_PREFIX } from '../lib/skill/skill-routes.mjs';
 import { createSkillStore } from '../lib/skill/skill-store.mjs';
+import { callRoute as call } from './harness.mjs';
 
 function setup({ agents = [], skills = [], store = createSkillStore({ directory: mkdtempSync(join(tmpdir(), 'dpt-skill-routes-')) }) } = {}) {
   let registered;
@@ -23,19 +23,6 @@ function setup({ agents = [], skills = [], store = createSkillStore({ directory:
   return { registered, store };
 }
 
-function call(slot, method, path, body) {
-  return new Promise((resolve, reject) => {
-    const response = { statusCode: 0, headers: {}, body: '',
-      writeHead(code, headers) { this.statusCode = code; this.headers = headers; },
-      end(chunk) { this.body = String(chunk ?? ''); resolve(this); },
-      destroy() { reject(new Error('response destroyed')); } };
-    const request = Readable.from(body === undefined ? [] : [Buffer.from(JSON.stringify(body))]);
-    request.method = method;
-    request.url = path;
-    request.headers = {};
-    slot.handler(request, response);
-  });
-}
 
 test('the built-in fallback lists the plugin skills once each', () => {
   const rows = builtinSkills();

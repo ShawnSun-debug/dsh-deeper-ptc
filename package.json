@@ -1,6 +1,6 @@
 {
   "name": "dsh-deeper-ptc",
-  "version": "3.5.0",
+  "version": "3.6.0",
   "description": "Deeper PTC for DeepSeek Harness: Deep Group multi-CLI collaboration (Codex, Claude Code, Antigravity) with MCP bridge, card-based messaging and user-authorized delegation; unified card waiting via a pre-step gate, the Deep task system, subagent task cards, interruptible jobs, selectable shells, interactive cards, project cards, per-skill model visibility, deep sleep mode, alert sounds, on-demand tools and skills, and a virtual DSH for testing plugins.",
   "type": "module",
   "keywords": [
@@ -105,6 +105,7 @@
     "./board-tool": "./lib/board/board-tool-row.mjs",
     "./task-tool": "./lib/tasks/task-tool-row.mjs",
     "./presence": "./lib/interaction/presence.mjs",
+    "./card-state": "./lib/interaction/ledger-state.mjs",
     "./virtual-dsh-tool": "./lib/creative/virtual-dsh-tool.mjs",
     "./client": "./lib/client.js",
     "./locale/*.json": "./locale/*.json",
@@ -121,8 +122,7 @@
     "prepack": "npm run check && npm test",
     "sync:snapshot": "node scripts/sync-snapshot.mjs",
     "test:tui": "node --import ./scripts/tui-local.mjs --test tui/test/*.test.mjs",
-    "check:tui": "node tui/scripts/check-manifest.mjs",
-    "smoke:group": "node scripts/smoke-deep-group.mjs"
+    "check:tui": "node tui/scripts/check-manifest.mjs"
   },
   "peerDependencies": {
     "@deepseek-ai/dsh-base": ">=0.2.2-rc.1",

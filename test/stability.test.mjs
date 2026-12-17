@@ -1,25 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { act } from '../lib/interaction/ledger.mjs';
-import { LEDGER_EVENT, blankLedger, foldLedger, records, latestOf } from '../lib/interaction/ledger-state.mjs';
+import { records, latestOf } from '../lib/interaction/ledger-state.mjs';
 import { installContinuation } from '../lib/tasks/continuation.mjs';
 import { blankTask } from '../lib/tasks/task-state.mjs';
+import { memoryLedger } from './harness.mjs';
 
 const session = { id: 'review', header: { agentPreset: 'deeper-ptc', cwd: process.cwd() } };
 
 async function duplicateAnswer() {
-  let state = blankLedger();
-  let seq = 0;
-  const store = {
-    read: () => state,
-    enabled: () => true,
-    append(_, data) { state = foldLedger(state, { type: LEDGER_EVENT, seq: ++seq, data }); },
-  };
-  store.append(session, records.show(state, 'card', {
+  const store = memoryLedger();
+  store.append(session, records.show(store.read(), 'card', {
     kind: 'question', title: 'Choose', questions: [{ id: 'q', prompt: 'Choose',
       options: [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }] }],
   }));
-  const rev = latestOf(state, 'card').rev;
+  const rev = latestOf(store.read(), 'card').rev;
   const delivered = [];
   const agent = { session, steer: msg => delivered.push(msg.content[0].text) };
   const handlers = new Map([['question', { answer: ({ answer }) => ({ text: JSON.stringify(answer) }) }]]);
@@ -29,7 +24,7 @@ async function duplicateAnswer() {
   const result = await Promise.all([submit('chat', 'a'), submit('mobile', 'b')]);
   assert.equal(result.filter(row => row.kind === 'success').length, 1);
   assert.equal(delivered.length, 1);
-  assert.deepEqual(JSON.parse(delivered[0]), latestOf(state, 'card').result.answers);
+  assert.deepEqual(JSON.parse(delivered[0]), latestOf(store.read(), 'card').result.answers);
 }
 
 async function continuationAfterError() {

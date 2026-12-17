@@ -13,42 +13,15 @@ import { installUnanswered } from '../lib/interaction/unanswered.mjs';
 import { CARD_SOURCE, isValidInteraction } from '../lib/interaction/sources.mjs';
 import { installGate } from '../lib/interaction/gate.mjs';
 import { createOutbox } from '../lib/interaction/outbox.mjs';
+import { memoryLedger } from './harness.mjs';
+import { gateHarness, gateMessage as msg } from './harness.mjs';
 
 const session = { id: 's1', header: { agentPreset: 'deeper-ptc' } };
 const question = { kind: 'question', title: 'Which?', questions: [{ id: 'q', prompt: 'Which?', options: [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }] }] };
 const logger = { warn() {} };
-
-function ledger() {
-  let state = blankLedger();
-  let seq = 0;
-  const store = {
-    enabled: () => true,
-    read: () => state,
-    async append(_session, record) { state = foldLedger(state, { type: LEDGER_EVENT, seq: ++seq, data: record }); },
-    async post(_session, id, body, extra = {}) {
-      await store.append(session, records.show(state, id, body, extra));
-      return { state, version: latestOf(state, id) };
-    },
-  };
-  return store;
-}
-
 const runtimeOf = store => ({ store, handlers: new Map(), sources: new Set() });
 
-function gateHarness() {
-  const listeners = new Map();
-  const ctx = { on: (name, fn) => listeners.set(name, fn), effect() {}, logger: { debug() {} } };
-  let waits = false, holding = false;
-  const outbox = createOutbox({ awaiting: () => waits || holding });
-  installGate(ctx, { awaiting: () => waits, held: () => holding, applies: () => true, outbox, pollMs: 5 });
-  const inbox = { nextStep: [], nextTurn: [],
-    claim(where) { const key = where === 'next-step' ? 'nextStep' : 'nextTurn'; const out = inbox[key]; inbox[key] = []; return out; } };
-  const agent = { id: 'a1', session, inbox, steer: message => inbox.nextStep.push(message) };
-  return { listeners, inbox, agent, outbox, listener: listeners.get('agent/pre-step'),
-    set: (w, h) => { waits = w; holding = h; } };
-}
 
-const msg = (kind, text = kind) => ({ id: text, source: { kind }, content: [{ type: 'text', text }] });
 
 // The receipt is its own block: the view text stays exactly what the model view module wrote.
 function receiptOf(message) {
@@ -60,7 +33,7 @@ function receiptOf(message) {
 }
 
 test('a question answer leaves a receipt the next request can read', async () => {
-  const store = ledger();
+  const store = memoryLedger();
   const off = registerCardHandlers();
   try {
     const { version } = await store.post(session, 'q', question);
@@ -78,7 +51,7 @@ test('a question answer leaves a receipt the next request can read', async () =>
 });
 
 test('a pressed button carries what was chosen and how it went', async () => {
-  const store = ledger();
+  const store = memoryLedger();
   const off = registerCardHandlers();
   try {
     const { version } = await store.post(session, 'b', { title: 'Apply?', note: 'Two fixes', actions: [{ id: 'go', label: 'Go', reply: true }] });
@@ -99,7 +72,7 @@ test('a pressed button carries what was chosen and how it went', async () => {
 });
 
 test('a close written in the user\'s words leaves a receipt with the comment', async () => {
-  const store = ledger();
+  const store = memoryLedger();
   const { version } = await store.post(session, 'b', { title: 'Apply?', note: 'Two fixes', actions: [{ id: 'go', label: 'Go', reply: true }] });
   const sent = [];
   const agent = { session, steer: message => { sent.push(message); return true; } };
@@ -110,7 +83,7 @@ test('a close written in the user\'s words leaves a receipt with the comment', a
 });
 
 test('only the current revision takes a decision; an old button or notice cannot resubmit', async () => {
-  const store = ledger();
+  const store = memoryLedger();
   const first = (await store.post(session, 'q', question)).version;
   const current = (await store.post(session, 'q', { ...question, title: 'Which one?' })).version;
   const sent = [];
@@ -132,7 +105,7 @@ test('only the current revision takes a decision; an old button or notice cannot
 });
 
 test('a message the user writes instead retires every card that was waiting', async () => {
-  const store = ledger();
+  const store = memoryLedger();
   await store.post(session, 'a', question);
   await store.post(session, 'b', { kind: 'question', title: 'Also?', questions: [{ id: 'x', prompt: 'Also?', options: [{ value: 'y', label: 'Y' }, { value: 'n', label: 'N' }] }] });
   assert.equal(waiting(store.read()).length, 2);
@@ -201,7 +174,7 @@ test('an idle cancellation is written into the session and opens no round', asyn
 // The contract the task layer uses when the user drops a task: the view names the event and the details,
 // the ledger turns them into the receipt, and an idle agent gets the receipt in its next input.
 test('a handler that cancels while the agent is idle writes the receipt into the session', async () => {
-  const store = ledger();
+  const store = memoryLedger();
   const appended = [];
   const steered = [];
   const agent = {
@@ -244,7 +217,7 @@ test('a cancellation while a step is open enters that step; a session that canno
 
 test('a lasting hold keeps a round that would open without the user', async () => {
   const g = gateHarness();
-  g.set(false, true);
+  g.set(false, { holding: true });
   let entered = false;
   const pending = g.listener({ agent: g.agent, messages: [msg('job', 'job done')], turn: 2, step: 1 },
     async () => { entered = true; return { kind: 'enter', messages: [] }; });
@@ -258,7 +231,7 @@ test('a lasting hold keeps a round that would open without the user', async () =
 
 test('a hold keeps the user\'s own turn and later steps of it, and queues notices behind the user', async () => {
   const g = gateHarness();
-  g.set(false, true);
+  g.set(false, { holding: true });
   await g.outbox.notify(g.agent, 'toggle', 'switched', undefined, { wake: false });
   assert.equal(g.outbox.pending(session.id), 1, 'a hold queues a notice that would otherwise open a round');
   let entered = 0;

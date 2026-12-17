@@ -8,26 +8,30 @@ export function createPresetLabels({ React, h, tf }) {
     ['conversation.session.header.actions', 'agent-preset', 'useAgentPresets', 'options'],
   ];
 
-    // The host publishes `deeper-ptc · <status>` (presetDescription in lib/model.mjs), readable as is in
-    // any language. This reads the status back so the picker can show it in the active language.
-    const STATUS_PREFIX = 'deeper-ptc · ';
-
-  const SAFE_LABEL = '安全模式 Safe mode';
-
-  const OFFICIAL_LABEL = '官方 Shell Official shell';
-
-  function presetStatus(description) {
-    if (typeof description !== 'string' || !description.startsWith(STATUS_PREFIX)) return undefined;
-    const text = description.slice(STATUS_PREFIX.length);
-    if (text.startsWith(SAFE_LABEL)) return { kind: 'safe', reason: text.slice(SAFE_LABEL.length).replace(/^:\s*/u, '') };
-    if (text === OFFICIAL_LABEL) return { kind: 'official' };
-    const environment = /^(WSL|PowerShell|Zsh|Bash)(?: \((.+)\))?$/u.exec(text);
-    return environment ? { kind: 'environment', label: environment[1], distribution: environment[2] } : undefined;
+  // The host builds the description from a structured status (lib/preset/model.mjs) and serves that
+  // same object on /deeper-ptc/preset-status. Both preset surfaces read it from here; until it has
+  // arrived the picker keeps the generic localized description.
+  let presetStatus;
+  const statusListeners = new Set();
+  const statusSnapshot = () => presetStatus;
+  function subscribeStatus(listener) { statusListeners.add(listener); return () => statusListeners.delete(listener); }
+  function setPresetStatus(next) {
+    if (JSON.stringify(next ?? null) === JSON.stringify(presetStatus ?? null)) return;
+    presetStatus = next ?? undefined;
+    for (const listener of statusListeners) listener();
+  }
+  async function refreshPresetStatus() {
+    try {
+      if (typeof fetch !== 'function') return;
+      const response = await fetch('/deeper-ptc/preset-status');
+      if (!response.ok) return;
+      const body = await response.json();
+      setPresetStatus(body?.status);
+    } catch { /* keep the generic localized description */ }
   }
 
-  function translatedPreset(row, t) {
+  function translatedPreset(row, t, status) {
     if (row?.id !== 'deeper-ptc') return row;
-    const status = presetStatus(row.description);
     let line;
     if (status?.kind === 'safe') line = status.reason ? tf(t, 'presetSafeReason', { reason: status.reason }) : t('presetSafeMode');
     else if (status?.kind === 'official') line = tf(t, 'presetEnvironment', { env: t('presetOfficial') });
@@ -35,7 +39,7 @@ export function createPresetLabels({ React, h, tf }) {
     return { ...row, name: t('presetName'), description: [t('presetDescription'), line].filter(Boolean).join(' ') };
   }
 
-  function presetSnapshotTranslator(rowsKey, t) {
+  function presetSnapshotTranslator(rowsKey, t, status) {
     const cache = new WeakMap();
     return snapshot => {
       if (!snapshot || typeof snapshot !== 'object') return snapshot;
@@ -46,8 +50,8 @@ export function createPresetLabels({ React, h, tf }) {
       const hasPresetError = error?.preset?.id === 'deeper-ptc';
       const localized = hasPreset || hasPresetError ? {
         ...snapshot,
-        ...(hasPreset ? { [rowsKey]: rows.map(row => translatedPreset(row, t)) } : {}),
-        ...(hasPresetError ? { error: { ...error, preset: translatedPreset(error.preset, t) } } : {}),
+        ...(hasPreset ? { [rowsKey]: rows.map(row => translatedPreset(row, t, status)) } : {}),
+        ...(hasPresetError ? { error: { ...error, preset: translatedPreset(error.preset, t, status) } } : {}),
       } : snapshot;
       cache.set(snapshot, localized);
       return localized;
@@ -72,7 +76,8 @@ export function createPresetLabels({ React, h, tf }) {
           if (!entry) return;
           function LocalizedPresetSlot(props) {
             const revision = useLocaleRevision();
-            const translate = React.useMemo(() => presetSnapshotTranslator(rows, t), [revision]);
+            const preset = React.useSyncExternalStore(subscribeStatus, statusSnapshot, statusSnapshot);
+            const translate = React.useMemo(() => presetSnapshotTranslator(rows, t, preset), [revision, preset]);
             const useRoster = props[hook];
             const useLocalizedRoster = React.useCallback((select, equal) => useRoster(
               snapshot => select(translate(snapshot)), equal), [useRoster, translate]);
@@ -89,5 +94,5 @@ export function createPresetLabels({ React, h, tf }) {
     }
   }
 
-  return { installPresetLabels };
+  return { installPresetLabels, refreshPresetStatus };
 }

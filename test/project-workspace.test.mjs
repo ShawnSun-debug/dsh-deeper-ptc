@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { within, workspaceRootOf } from '../lib/project/project-workspace.mjs';
+import { samePath } from '../lib/project/project-paths.mjs';
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'dpt-workspace-')));
 const project = join(root, 'repo');
@@ -43,6 +44,11 @@ test('containment compares whole path segments', () => {
   assert.equal(within(project, project), true);
   assert.equal(within(src, project), false);
   assert.equal(within(project, project + '2'), false);
+});
+
+test('workspace path comparison folds case only on Windows', () => {
+  assert.equal(samePath(project, project.toUpperCase()), process.platform === 'win32');
+  assert.equal(samePath(join(project, 'child'), join(project, 'CHILD')), process.platform === 'win32');
 });
 
 test('a conversation without a folder has no workspace', () => {

@@ -534,6 +534,14 @@ function Animate($element, $property, [double]$from, [double]$to, [int]$millisec
     [Console]::Error.WriteLine('notice animation skipped: ' + $_.Exception.Message)
   }
 }
+function ClearStateUi($ui) {
+  $ui.scroll.Visibility = 'Collapsed'
+  $ui.scroll.Content = $null
+  $ui.actions.Children.Clear()
+  foreach ($part in @($ui.prev, $ui.count, $ui.next)) { $part.Visibility = 'Collapsed' }
+  $ui.go.IsEnabled = $true
+}
+
 function Render($state, [int]$direction = 0) {
   if ($null -eq $state -or $null -eq $state.ui) { return }
   $ui = $state.ui
@@ -542,12 +550,9 @@ function Render($state, [int]$direction = 0) {
     $ui.kicker.Text = [string]$state.labels.app
     ShowText $ui.title ([string]$state.labels.aggregateTitle)
     ShowText $ui.subtitle ([string]$state.labels.aggregateNote)
-    $ui.scroll.Visibility = 'Collapsed'; $ui.scroll.Content = $null
     ShowText $ui.note ''
     ShowText $ui.error ''
-    $ui.actions.Children.Clear()
-    foreach ($part in @($ui.prev, $ui.count, $ui.next)) { $part.Visibility = 'Collapsed' }
-    $ui.go.IsEnabled = $true
+    ClearStateUi $ui
     return
   }
   if ($state.kind -eq 'done') {
@@ -559,12 +564,9 @@ function Render($state, [int]$direction = 0) {
     $ui.kicker.Text = [string]$data.kicker
     ShowText $ui.title ([string]$data.title)
     ShowText $ui.subtitle ([string]$data.subtitle)
-    $ui.scroll.Visibility = 'Collapsed'; $ui.scroll.Content = $null
     ShowText $ui.note ([string]$data.note)
     ShowText $ui.error ([string]$entry.error)
-    $ui.actions.Children.Clear()
-    foreach ($part in @($ui.prev, $ui.count, $ui.next)) { $part.Visibility = 'Collapsed' }
-    $ui.go.IsEnabled = $true
+    ClearStateUi $ui
     return
   }
   $pages = Pages $state
@@ -799,6 +801,14 @@ $script:soundTimer.Interval = [TimeSpan]::FromMilliseconds(60)
 $script:soundTimer.Add_Tick({ TickSounds })
 $script:soundTimer.Start()
 
+function StopNotices {
+  $script:ending = $true
+  foreach ($state in @($script:states.Values)) { if ($null -ne $state.window) { $state.window.Close() } }
+  if ($null -ne $script:doneState -and $null -ne $script:doneState.window) { $script:doneState.window.Close() }
+  if ($null -ne $script:aggregateState -and $null -ne $script:aggregateState.window) { $script:aggregateState.window.Close() }
+  [System.Windows.Threading.Dispatcher]::CurrentDispatcher.InvokeShutdown()
+}
+
 # ---- Messages --------------------------------------------------------------------------------
 function Handle($message) {
   switch ($message.op) {
@@ -814,13 +824,7 @@ function Handle($message) {
       }
     }
     'sound' { PlayAlert $message }
-    'exit' {
-      $script:ending = $true
-      foreach ($state in @($script:states.Values)) { if ($null -ne $state.window) { $state.window.Close() } }
-      if ($null -ne $script:doneState -and $null -ne $script:doneState.window) { $script:doneState.window.Close() }
-      if ($null -ne $script:aggregateState -and $null -ne $script:aggregateState.window) { $script:aggregateState.window.Close() }
-      [System.Windows.Threading.Dispatcher]::CurrentDispatcher.InvokeShutdown()
-    }
+    'exit' { StopNotices }
   }
 }
 $script:pending = $reader.ReadLineAsync()
@@ -830,11 +834,7 @@ $timer.Add_Tick({
   while ($script:pending.IsCompleted) {
     $line = $script:pending.Result
     if ($null -eq $line) {
-      $timer.Stop(); $script:ending = $true
-      foreach ($state in @($script:states.Values)) { if ($null -ne $state.window) { $state.window.Close() } }
-      if ($null -ne $script:doneState -and $null -ne $script:doneState.window) { $script:doneState.window.Close() }
-      if ($null -ne $script:aggregateState -and $null -ne $script:aggregateState.window) { $script:aggregateState.window.Close() }
-      [System.Windows.Threading.Dispatcher]::CurrentDispatcher.InvokeShutdown()
+      $timer.Stop(); StopNotices
       return
     }
     $script:pending = $reader.ReadLineAsync()

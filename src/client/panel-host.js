@@ -1,7 +1,7 @@
 // Where the Deeper PTC panel appears: its preferences (width, collapsed, capsule placement, location),
 // the capsule in the composer dock or toolbar, the panel docked beside the conversation or floating,
 // the right sidebar tab, and the resize handle. side-panel.js draws what is inside.
-export function createPanelHost({ React, h, ReactDOM, HOST, PLUGIN, Boundary, SESSIONS, appearancePlugin, envLabel, useSettingsForm, projectionValue, BETTER_TAB, BETTER, TAB_KIND, readStored, writeStored, subagentRows, DeepPtcPanel }) {
+export function createPanelHost({ React, h, ReactDOM, HOST, PLUGIN, Boundary, SESSIONS, appearancePlugin, envLabel, useSettingsForm, projectionValue, BETTER_TAB, BETTER, TAB_KIND, readStored, writeStored, subagentRows, useSubagentRows, DeepPtcPanel }) {
   const PANEL_WIDTH = 280;
 
   const PANEL_MIN_WIDTH = 240;
@@ -239,12 +239,7 @@ export function createPanelHost({ React, h, ReactDOM, HOST, PLUGIN, Boundary, SE
     const sessions = typeof useSessions === 'function' ? useSessions(state => state) : undefined;
     const tools = projectionValue(useProjection, 'deepPtcTools');
     const settings = useSettingsForm(form);
-    // The session store changes constantly while the agent streams; a summary a fraction of a second
-    // old is indistinguishable on screen and saves a full catalog walk on every update.
-    const rowsCache = React.useRef({ at: 0, rows: [] });
-    const now = Date.now();
-    if (now - rowsCache.current.at >= 400) rowsCache.current = { at: now, rows: subagentRows(sessions, sessionId, now) };
-    const rows = rowsCache.current.rows;
+    const rows = useSubagentRows(sessions, sessionId, Date.now());
     const running = rows.some(row => row.state === 'running');
     const failures = tools && typeof tools === 'object' ? (tools.report?.tools ?? []).length : 0;
     const environment = settings.status === 'ready' && settings.value ? envLabel(settings.value.environment ?? 'auto', t) : undefined;
@@ -379,10 +374,7 @@ export function createPanelHost({ React, h, ReactDOM, HOST, PLUGIN, Boundary, SE
       return () => { region.removeAttribute('data-dpt-panel-open'); region.style.removeProperty('--dpt-panel-width'); };
     }, [layout?.region, layout?.width, docked]);
     const sessions = typeof useSessions === 'function' ? useSessions(state => state) : undefined;
-    const runningRef = React.useRef({ at: 0, rows: [] });
-    const runningNow = Date.now();
-    if (runningNow - runningRef.current.at >= 400) runningRef.current = { at: runningNow, rows: subagentRows(sessions, sessionId, runningNow) };
-    const running = runningRef.current.rows.some(row => row.state === 'running');
+    const running = useSubagentRows(sessions, sessionId, Date.now()).some(row => row.state === 'running');
     React.useEffect(() => {
       SESSIONS.setWorking(sessionId, running);
       return () => SESSIONS.setWorking(sessionId, false);

@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import vm from 'node:vm';
-import { readFileSync } from 'node:fs';
 import React from 'react';
 import Renderer, { act } from 'react-test-renderer';
+import { loadClient } from './harness.mjs';
+import { byClass, cardStateOf as stateOf } from './harness.mjs';
 
 // The display side of the dynamic blocks: local tabs, a scenario slider, and table filtering and
 // sorting inside a view. None of it may reach the server.
@@ -11,9 +11,7 @@ function fixture() {
   let plugin;
   const slots = new Map();
   const calls = [];
-  vm.runInNewContext(readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8'), {
-    window: { __ModuleLoader__: { load: definition => { plugin = definition.factory(() => React); } } },
-  });
+  plugin = loadClient({ React });
   const ctx = { uiConversation: { events: { register() {} } }, locale: { bind: () => key => key, register() {} }, effect: fn => fn(),
     configForms: { get() {}, whileServed: () => () => {} },
     remote: { commands: { async execute(...args) { calls.push(args); return { ok: true }; } },
@@ -24,8 +22,6 @@ function fixture() {
   return { cards: slots.get('deeper-ptc-cards'), calls };
 }
 
-const stateOf = (cards, turn = 1) => ({ v: 2, seq: cards.length, turn,
-  versions: cards.map((card, index) => ({ rev: index + 1, turn: 1, anchor: 1, ...card })) });
 async function render(f, cards) {
   const injected = f.cards.slot.inject('session-A');
   let view;
@@ -33,7 +29,6 @@ async function render(f, cards) {
     turn: { turn: 1 }, useProjection: key => key === 'deepPtcCards' ? stateOf(cards) : undefined })); });
   return view;
 }
-const byClass = (view, className) => view.root.findAll(node => node.props?.className === className);
 const card = (blocks, extra = {}) => ({ id: 'x', title: 'X', phase: 'open', blocks, ...extra });
 const cellsOf = table => table.findAllByType('td').map(node => node.props.children);
 

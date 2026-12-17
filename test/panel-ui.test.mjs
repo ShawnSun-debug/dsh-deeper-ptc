@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import React from 'react';
 import Renderer, { act } from 'react-test-renderer';
+import { loadClient } from './harness.mjs';
 
 // Values built inside the vm realm are compared as plain JSON.
 const plain = value => JSON.parse(JSON.stringify(value));
@@ -64,15 +64,14 @@ function fixture({ snapshot, mutate = async () => true, outcome = { ok: true, va
       return ok;
     },
   };
-  vm.runInNewContext(readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8'), {
-    window: { __ModuleLoader__: { load: definition => { plugin = definition.factory(name => name === 'react-dom' ? { createPortal: node => node } : React); } },
-      innerWidth: 1200, innerHeight: 800, addEventListener() {}, removeEventListener() {} },
+  plugin = loadClient({ React, ReactDOM: { createPortal: node => node }, globals: {
+    window: { innerWidth: 1200, innerHeight: 800, addEventListener() {}, removeEventListener() {} },
     document, setInterval, clearInterval, setTimeout, clearTimeout, URLSearchParams,
     requestAnimationFrame: callback => setTimeout(callback, 0), cancelAnimationFrame: clearTimeout,
     navigator: { userAgent: 'test', clipboard: { writeText: async text => copies.push(text) } },
     localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
     ...browser,
-  });
+  } });
   const templated = ['jobsMore', 'jobsRunningCount', 'jobsDoneCount', 'jobsFailedCount', 'agentsCount', 'outputsMore', 'outputTurn', 'sshUsed', 'sshFailed'];
   const ctx = { locale: {
       bind: () => key => dictionaries?.[localeId]?.[key] ?? (templated.includes(key) ? `${key} {count}{turn}` : key),

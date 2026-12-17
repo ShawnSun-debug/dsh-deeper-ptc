@@ -17,6 +17,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { removeTree } from '../lib/creative/virtual-cleanup.mjs';
 import { runRound } from './run-round.mjs';
+import { applySwitches, waitFor } from './launcher-shared.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PREVIEW = fileURLToPath(new URL('../lib/creative/preview.mjs', import.meta.url));
@@ -24,35 +25,6 @@ const PROFILE = 'virtual';
 const FUSION = join(HERE, '..', 'lib', 'preset', 'persona-fusion.json');
 const yaml = createRequire(import.meta.url)('js-yaml');
 const sleep = ms => new Promise(done => setTimeout(done, ms));
-
-/** Set the plugin's switches in the profile config, leaving every other row untouched. */
-export function applySwitches(text, switches) {
-  const tree = yaml.load(text);
-  if (!Array.isArray(tree)) throw new Error('the profile config is not a list');
-  const row = tree.find(entry => entry?.id === 'deeper-ptc-settings');
-  if (!row) throw new Error('the profile config has no deeper-ptc-settings row');
-  row.config = { ...(row.config ?? {}), ...switches };
-  return yaml.dump(tree, { lineWidth: -1 });
-}
-
-function readStatus(file) {
-  try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return {}; }
-}
-
-async function waitFor(file, timeoutMs, say, accept = () => true) {
-  const until = Date.now() + timeoutMs;
-  let last = '';
-  for (;;) {
-    const status = readStatus(file);
-    const line = `${status.state ?? 'unknown'}${status.error ? ` (${status.error})` : ''}`;
-    if (line !== last) { say(`launcher: ${line}`); last = line; }
-    if (status.state === 'running' && accept(status)) return status;
-    if (status.state === 'failed') throw new Error(`the virtual DSH failed: ${status.error ?? 'no detail'}`);
-    if (status.state === 'stopped') throw new Error('the virtual DSH stopped before it was ready');
-    if (Date.now() > until) throw new Error(`timed out waiting for the virtual DSH (last: ${line})`);
-    await sleep(2000);
-  }
-}
 
 function parseArgs(argv) {
   const options = { runs: 2, waitSeconds: 300, personaFusion: true, planGate: false };

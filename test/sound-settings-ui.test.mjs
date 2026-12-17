@@ -1,9 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import vm from 'node:vm';
-import { readFileSync } from 'node:fs';
 import React from 'react';
 import Renderer, { act } from 'react-test-renderer';
+import { loadClient } from './harness.mjs';
 
 function setup() {
   let plugin;
@@ -25,10 +24,7 @@ function setup() {
       return true;
     },
   };
-  vm.runInNewContext(readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8'), {
-    window: { __ModuleLoader__: { load: definition => { plugin = definition.factory(name => { assert.equal(name, 'react'); return React; }); } } },
-    setTimeout, clearTimeout,
-  });
+  plugin = loadClient({ React, globals: { setTimeout, clearTimeout } });
   const ctx = {
     locale: { bind: () => key => dictionaries?.en?.[key] ?? key, register: (_, value) => { dictionaries = value; return () => {}; },
       getSnapshot: () => ({ revision }), subscribe(listener) { localeListeners.add(listener); return () => localeListeners.delete(listener); } },

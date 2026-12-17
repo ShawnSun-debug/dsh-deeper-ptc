@@ -62,49 +62,6 @@ test('a substantive message is long, has several clauses or carries a rule word'
   assert.equal(substantive('改一下标题，加个图标，再跑测试'), true);
 });
 
-// A host that folds every appended event into the projection, with a session surface.
-function fakeHost({ failRegister = 0 } = {}) {
-  const states = new Map();
-  const handlers = new Map();
-  const listeners = new Map();
-  let projection;
-  let registerCalls = 0;
-  const ctx = {
-    logger: { warn() {} },
-    effect(register) { const dispose = register(); return () => dispose?.(); },
-    on(name, listener) { listeners.set(name, listener); return () => {}; },
-    sessionProjections: { async register(definition) {
-      registerCalls += 1;
-      if (registerCalls <= failRegister) throw new Error('the projection key is already registered');
-      projection = definition;
-      return { stateOf: session => states.get(session), dispose() {} };
-    } },
-    commands: { register(definition) { handlers.set(definition.name, definition.handler); } },
-    get: () => undefined,
-  };
-  const fold = (session, event) => states.set(session, projection.apply(states.get(session) ?? projection.init(), event));
-  const records = async () => (session, type, data) => fold(session, { type, data });
-  function session(id) {
-    const log = [];
-    const s = { id, header: { agentPreset: 'deeper-ptc' }, surface: { nodes: [] },
-      eventAt: seq => log.find(event => event.seq === seq),
-      append(type, data, opts) {
-        const event = { seq: log.length + 1, type, data, ...opts };
-        log.push(event);
-        if (opts?.surfaceOp === 'append') s.surface.nodes.push(event.seq);
-        else if (opts?.surfaceOp?.op === 'replace') s.surface.nodes = s.surface.nodes.map(seq => seq === opts.surfaceOp.startSeq ? event.seq : seq);
-        fold(s, event);
-        listeners.get('session/event')?.(s, event);
-        return event;
-      } };
-    return s;
-  }
-  const say = (s, text) => s.append('user/message', { id: `u${Math.random()}`, role: 'user', content: [{ type: 'text', text }], source: { kind: 'user' } }, { surfaceOp: 'append' });
-  const out = { ctx, records, handlers, listeners, session, say, state: s => states.get(s), registerCalls: () => registerCalls };
-  // The context modules run their rebase steps in the request right after a compaction.
-  out.modules = { onRebase: step => { out.rebase = step; return () => {}; } };
-  return out;
-}
 
 test('a one-line task asks for work, while greetings and acknowledgements do not', () => {
   assert.equal(asksWork('好的谢谢'), false);
