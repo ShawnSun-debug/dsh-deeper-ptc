@@ -249,6 +249,7 @@
     "context/context-notes.mjs:NOTE_KIND": "deeper-ptc-context-note",
     "context/context-notes.mjs:NOTE_PREFIX": "deeper-ptc:context:",
     "context/context-notes.mjs:STATE_VERSION": 1,
+    "context/context-plan.mjs:CHARS_PER_TOKEN": 4,
     "context/context-tool-row.mjs:inject": [
       "tools"
     ],
@@ -519,6 +520,22 @@
       "task-adjust",
       "sleep-confirm"
     ],
+    "interaction/card-features.mjs:FEATURE_OF_KIND": {
+      "card": "conversationCards",
+      "question": "questionCards",
+      "task-ask": "taskSystem",
+      "task-confirm": "taskSystem",
+      "task-adjust": "taskSystem",
+      "sleep-confirm": "deepSleep"
+    },
+    "interaction/card-features.mjs:KINDS": [
+      "card",
+      "question",
+      "task-ask",
+      "task-confirm",
+      "task-adjust",
+      "sleep-confirm"
+    ],
     "interaction/card-result.mjs:RESULT_TAG": "[Deep PTC result]",
     "interaction/gate.mjs:CARD_WAITS": "A card waits for the user. Nothing that changes files, runs commands or delegates work may run until the user answers it or writes in the chat. Finish this program and end the step; the conversation resumes with their decision.",
     "interaction/gate.mjs:HOLD_POLL_MS": 1000,
@@ -686,6 +703,11 @@
     "notify/mobile-mirror.mjs:MIRROR_PREFIX": "dpt:",
     "notify/notice-open.mjs:NOTICE_OPEN_PREFIX": "/deeper-ptc/notices",
     "notify/notice-open.mjs:NOTICE_OPEN_TTL_MS": 30000,
+    "notify/sound-format.mjs:SOUND_EXTENSIONS": [
+      ".mp3",
+      ".wav",
+      ".m4a"
+    ],
     "notify/sound-routes.mjs:SOUND_ROUTE_PREFIX": "/deeper-ptc/sounds",
     "notify/sound-store.mjs:MAX_CLIP_SECONDS": 30,
     "notify/sound-store.mjs:MAX_SOUND_BYTES": 31457280,
@@ -778,6 +800,7 @@
       "agentPresets"
     ],
     "preset/preset-compat.mjs:name": "deeper-ptc-preset-compat",
+    "preset/preset-status-route.mjs:PRESET_STATUS_PATH": "/deeper-ptc/preset-status",
     "preset/upstream.mjs:BASE_DECLARATION_SPECIFIER": "@deepseek-ai/dsh-base/cordis.patch.yml",
     "preset/upstream.mjs:OFFICIAL_PACKAGE": "@deepseek-ai/dsh-web-app",
     "preset/upstream.mjs:OFFICIAL_PRESET_ID": "ptc",
