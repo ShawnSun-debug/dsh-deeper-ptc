@@ -80,12 +80,29 @@ test('the fusion persona no longer grants shortcuts around the task card and pla
 
 test('the fusion persona carries the new-workspace kickoff flow', () => {
   const text = persona().suffix;
-  const start = text.indexOf('## 新工作区起步：先问形式，再 grill，再出票');
+  const start = text.indexOf('## 新工作区起步');
   assert.ok(start >= 0, 'the kickoff section is missing');
   const next = text.indexOf('\n## ', start + 1);
   const section = next === -1 ? text.slice(start) : text.slice(start, next);
-  for (const needle of ['没有任何工程文件', '/setup-matt-pocock-skills', '`deeper-ptc-grill`', '`deeper-ptc-to-spec`', '`deeper-ptc-to-tickets`', '`Blocked by`', '先让用户在问题卡里确认拆分', '不豁免计划闸门和任务卡规则']) {
+  for (const needle of ['没有任何工程文件', '/setup-matt-pocock-skills', '`deeper-ptc-grill`', '`deeper-ptc-to-spec`', '`deeper-ptc-to-tickets`', '`Blocked by`', '确认这份规格', '确认拆分', '默认发布到共享看板', '`board`', '`title`', '`background`', '`ask`', '`acceptance`', '已确认任务卡', '不豁免计划闸门和任务卡规则']) {
     assert.ok(section.includes(needle), 'the kickoff section is missing ' + needle);
   }
   assert.match(section, /先问形式/u);
+});
+
+test('the kickoff flow names every step in order through shared-board publishing', () => {
+  const text = persona().suffix;
+  const start = text.indexOf('## 新工作区起步');
+  const next = text.indexOf('\n## ', start + 1);
+  const section = next === -1 ? text.slice(start) : text.slice(start, next);
+  const order = ['**每次先问形式**', '**再拷问需求**', '**再写规格**', '**再拆成票**', '**默认发布到共享看板**', '**出票不等于开工**'];
+  let at = -1;
+  for (const step of order) {
+    const found = section.indexOf(step);
+    assert.ok(found > at, `${step} is missing or out of order`);
+    at = found;
+  }
+  for (const needle of ['写规格', '拆成垂直切片票', '`board` 的 `list` 查重', '按依赖顺序', '不实现票里的活']) {
+    assert.ok(section.includes(needle), 'the kickoff flow is missing ' + needle);
+  }
 });
