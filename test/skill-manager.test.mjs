@@ -36,7 +36,7 @@ function sessionLog(seed = []) {
   };
 }
 
-function setup({ skills = [], hidden = [], owner = true, snapshot, session, readable = true, shadow, wrapTool = false, listOnly = false } = {}) {
+function setup({ skills = [], hidden = [], snapshot, session, readable = true, shadow, wrapTool = false, listOnly = false } = {}) {
   const directory = temporary();
   const store = createSkillStore({ directory });
   for (const name of hidden) store.setHidden(name, true);
@@ -49,7 +49,6 @@ function setup({ skills = [], hidden = [], owner = true, snapshot, session, read
       register(definition) { registered.set(definition.name, definition); return () => registered.delete(definition.name); },
       get(name) {
         if (listOnly) return undefined;
-        if (!owner) return { name: 'skill', foreign: true };
         const tool = registered.get(name);
         return wrapTool && tool ? { ...tool, execute: async (...args) => tool.execute(...args) } : tool;
       },

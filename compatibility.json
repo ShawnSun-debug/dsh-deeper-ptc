@@ -3,6 +3,6 @@
   "source": "@deepseek-ai/dsh-web-app/presets/ptc.patch.yml",
   "verifiedUpstream": "0.2.2-rc.5",
   "snapshotSha256": "838665e063dc8bcab4caf24e41ec848373c434df4262feb981306944e1cec7fd",
-  "verifiedHosts": ["0.2.2-rc.1", "0.2.2-rc.5", "0.2.3-alpha.4", "0.3.0-alpha.1"],
+  "verifiedHosts": ["0.2.2-rc.1", "0.2.2-rc.5", "0.2.3-alpha.4", "0.3.0-alpha.1", "0.3.0-rc.1"],
   "hostMatrix": "evidence/host-compat/00-alpha-support.md"
 }

@@ -34,6 +34,7 @@ test('both plugin routes register once the web server mounts after the plugin', 
   assert.deepEqual(routes.sort(), [
     '/deeper-ptc/cards/received',
     '/deeper-ptc/notices/open',
+    '/deeper-ptc/preset-status',
     '/deeper-ptc/skills',
     '/deeper-ptc/sounds',
     '/deeper-ptc/task/view',

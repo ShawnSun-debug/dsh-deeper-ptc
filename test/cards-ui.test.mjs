@@ -1,21 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import vm from 'node:vm';
-import { readFileSync } from 'node:fs';
 import React from 'react';
 import Renderer, { act } from 'react-test-renderer';
 import { readCardInput } from '../lib/cards/cards.mjs';
 import { CARD_EXAMPLES_REGISTRATION } from '../lib/cards/card-skill.mjs';
+import { loadClient } from './harness.mjs';
+import { byClass, cardStateOf as stateOf } from './harness.mjs';
 
 function fixture({ commandResult = { ok: true }, prompt = true, fetch, dict } = {}) {
   let plugin;
   const slots = new Map();
   const calls = [];
   const prompts = [];
-  vm.runInNewContext(readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8'), {
-    fetch,
-    window: { __ModuleLoader__: { load: definition => { plugin = definition.factory(() => React); } } },
-  });
+  plugin = loadClient({ React, fetch });
   const ctx = { uiConversation: { events: { register() {} } }, locale: { bind: () => key => (dict === undefined ? key : dict[key] ?? key), register() {} }, effect: fn => fn(),
     configForms: { get() {}, whileServed: () => () => {} },
     remote: {
@@ -38,8 +35,6 @@ const samples = () => [...CARD_EXAMPLES_REGISTRATION.content.matchAll(/```json\n
 const sample = id => samples().find(card => card.id === id);
 
 // Cards as versions posted in turn 1 (the current turn) unless a version says otherwise.
-const stateOf = (cards, turn = 1) => ({ v: 2, seq: cards.length, turn,
-  versions: cards.map((card, index) => ({ rev: index + 1, turn: 1, anchor: 1, ...card })) });
 async function render(f, cards, extra = {}) {
   const injected = f.live.slot.inject('session-A');
   let view;
@@ -47,7 +42,6 @@ async function render(f, cards, extra = {}) {
     turn: { turn: 1 }, useProjection: key => key === 'deepPtcCards' ? stateOf(cards) : undefined, ...extra })); });
   return view;
 }
-const byClass = (view, className) => view.root.findAll(node => node.props?.className === className);
 const button = (view, label) => view.root.find(node => node.type === 'button' && node.props.children === label);
 
 test('unsent text survives switching conversations, shares with the dock and never crosses a revision', async () => {

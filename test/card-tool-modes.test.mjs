@@ -7,23 +7,7 @@ import assert from 'node:assert/strict';
 import { cardToolDefinition } from '../lib/cards/card-tools.mjs';
 import { LEDGER_EVENT, blankLedger, foldLedger, isWaiting, latestOf, records } from '../lib/interaction/ledger-state.mjs';
 import { parentRuntime } from '../lib/interaction/parent-questions.mjs';
-
-// A ledger over the real fold, one state per conversation.
-function ledger() {
-  const states = new Map();
-  let seq = 0;
-  const read = session => states.get(session.id) ?? blankLedger();
-  const store = {
-    enabled: () => true,
-    read,
-    async append(session, record) { states.set(session.id, foldLedger(read(session), { type: LEDGER_EVENT, seq: ++seq, data: record })); },
-    async post(session, id, body, extra = {}) {
-      await store.append(session, records.show(read(session), id, body, extra));
-      return { state: read(session), version: latestOf(read(session), id) };
-    },
-  };
-  return { store };
-}
+import { memoryLedger } from './harness.mjs';
 
 const question = { kind: 'question', title: 'Which fixture?', questions: [{ id: 'dir', prompt: 'Which fixture?',
   options: [{ value: 'small', label: 'Small' }, { value: 'full', label: 'Full' }] }] };
@@ -33,7 +17,7 @@ const preset = name => ({ get: service => service === 'agentPresets' ? { presetF
 
 for (const [label, name] of [['safe mode', 'standard'], ['the official ptc preset', 'ptc']]) {
   test(`a question card in ${label} is refused where nothing holds the step, and names the host question tool`, async () => {
-    const { store } = ledger();
+    const store = memoryLedger({ perSession: true });
     const session = { id: `plain-${name}`, header: { agentPreset: name } };
     const agent = { id: session.id, session };
     const prior = parentRuntime.ctx;
@@ -51,7 +35,7 @@ for (const [label, name] of [['safe mode', 'standard'], ['the official ptc prese
 }
 
 test('a display card still posts on another preset: it never claims to wait', async () => {
-  const { store } = ledger();
+  const store = memoryLedger({ perSession: true });
   const session = { id: 'plain-display', header: { agentPreset: 'standard' } };
   const agent = { id: session.id, session };
   const prior = parentRuntime.ctx;
@@ -64,7 +48,7 @@ test('a display card still posts on another preset: it never claims to wait', as
 });
 
 test('a subagent on another preset is told to report to its parent with send_message', async () => {
-  const { store } = ledger();
+  const store = memoryLedger({ perSession: true });
   const session = { id: 'kid-plain', header: { agentPreset: 'ptc', parentSession: 'main' } };
   const agent = { id: session.id, session, rootCallId: 'r1' };
   const prior = parentRuntime.ctx;
@@ -81,7 +65,7 @@ test('a subagent on another preset is told to report to its parent with send_mes
 });
 
 test('answering a subagent card on another preset is refused and names send_message', async () => {
-  const { store } = ledger();
+  const store = memoryLedger({ perSession: true });
   const session = { id: 'plain-answer', header: { agentPreset: 'standard' } };
   const prior = parentRuntime.ctx;
   parentRuntime.ctx = preset('standard');
@@ -96,7 +80,7 @@ test('answering a subagent card on another preset is refused and names send_mess
 });
 
 test('a Deeper PTC conversation posts the same question card, and it still waits', async () => {
-  const { store } = ledger();
+  const store = memoryLedger({ perSession: true });
   const session = { id: 'deep', header: { agentPreset: 'deeper-ptc' } };
   const agent = { id: session.id, session, rootCallId: 'r2' };
   const prior = parentRuntime.ctx;
@@ -113,7 +97,7 @@ test('a Deeper PTC conversation posts the same question card, and it still waits
 });
 
 test('questions without the question kind are diagnosed as such, not as a card missing its body', async () => {
-  const { store } = ledger();
+  const store = memoryLedger({ perSession: true });
   const session = { id: 'deep-kind', header: { agentPreset: 'deeper-ptc' } };
   const agent = { id: session.id, session };
   const prior = parentRuntime.ctx;

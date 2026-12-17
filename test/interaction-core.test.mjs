@@ -9,30 +9,16 @@ import { CARD_WAITS, installGate } from '../lib/interaction/gate.mjs';
 import { createOutbox } from '../lib/interaction/outbox.mjs';
 import { CARD_SOURCE, PROJECT_SOURCE, SYSTEM_SOURCE, isValidInteraction } from '../lib/interaction/sources.mjs';
 import { PARENT_SOURCE } from '../lib/interaction/parent-questions.mjs';
+import { memoryLedger } from './harness.mjs';
+import { gateHarness, gateMessage as msg } from './harness.mjs';
 
 const session = { id: 's1', header: { agentPreset: 'deeper-ptc' } };
 const display = { title: 'Results', note: '48 rows' };
 const buttons = { title: 'Apply?', note: 'Two fixes', actions: [{ id: 'go', label: 'Go', reply: true }] };
 const question = { kind: 'question', title: 'Which?', questions: [{ id: 'q', prompt: 'Which?', options: [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }] }] };
 
-function ledger() {
-  let state = blankLedger();
-  let seq = 0;
-  const store = {
-    enabled: () => true,
-    read: () => state,
-    async append(_session, record) { state = foldLedger(state, { type: LEDGER_EVENT, seq: ++seq, data: record }); },
-    async post(_session, id, body, extra = {}) {
-      await store.append(session, records.show(state, id, body, extra));
-      return { state, version: latestOf(state, id) };
-    },
-    turn(turn) { state = foldLedger(state, { type: 'turn/start', seq: ++seq, data: { turn } }); },
-  };
-  return store;
-}
-
 test('the ledger keeps every version; only the newest takes actions, and a waiting card stays answerable in later turns', async () => {
-  const store = ledger();
+  const store = memoryLedger();
   store.turn(1);
   await store.post(session, 'd', display);
   await store.post(session, 'b', buttons);
@@ -58,7 +44,7 @@ test('the ledger keeps every version; only the newest takes actions, and a waiti
 });
 
 test('a malformed record changes nothing; a question for the parent keeps its address', async () => {
-  const store = ledger();
+  const store = memoryLedger();
   const before = store.read();
   await store.append(session, { v: 2, op: 'show', id: '', rev: 1, body: display });
   await store.append(session, { v: 2, op: 'show', id: 'x', rev: 1, body: { kind: 'question', questions: [] } });
@@ -79,7 +65,7 @@ test('a fork owns only the cards posted after it started', () => {
 });
 
 test('the card command settles a card only from a user surface, delivers the decision before recording it, and leaves the card open when a handler fails', async () => {
-  const store = ledger();
+  const store = memoryLedger();
   const runtime = { store, handlers: new Map(), sources: new Set() };
   const order = [];
   const agent = { session, steer: message => order.push(['steer', message.source.kind, isWaiting(latestOf(store.read(), 'q'))]) };
@@ -111,7 +97,7 @@ test('the card command settles a card only from a user surface, delivers the dec
 });
 
 test('a turned-off kind cannot be answered and does not wait; outside sources wait like cards', async () => {
-  const store = ledger();
+  const store = memoryLedger();
   const { version } = await store.post(session, 'q', question);
   const runtime = { store: { ...store, enabled: kind => kind !== 'question' }, handlers: new Map(), sources: new Set() };
   assert.equal(awaitingUser(session, runtime), false);
@@ -132,23 +118,7 @@ test('only the user\'s chat, their card decisions and project decisions are vali
 
 // ---- The gate ---------------------------------------------------------------------------------
 
-function gateHarness({ applies = () => true } = {}) {
-  const listeners = new Map();
-  const ctx = { on: (name, fn) => listeners.set(name, fn), effect() {}, logger: { debug() {} } };
-  let waits = false, busy = false;
-  const outbox = createOutbox({ awaiting: () => waits });
-  installGate(ctx, { awaiting: () => waits, busy: () => busy, applies, outbox, pollMs: 5 });
-  const inbox = {
-    nextStep: [], nextTurn: [],
-    claim(where) { const key = where === 'next-step' ? 'nextStep' : 'nextTurn'; const out = inbox[key]; inbox[key] = []; return out; },
-  };
-  const agent = { id: 'a1', session, inbox, steer: message => inbox.nextStep.push(message) };
-  const wake = () => listeners.get('agent/inbox/inserted')({ agent });
-  const step = messages => listeners.get('agent/pre-step')({ agent, messages, turn: 1 }, async () => ({ kind: 'enter', messages: [] }));
-  return { listeners, inbox, agent, outbox, wake, step, set: (w, b = false) => { waits = w; busy = b; } };
-}
 
-const msg = (kind, text = kind) => ({ id: text, source: { kind }, content: [{ type: 'text', text }] });
 
 test('the gate holds a step while a card waits, until the user writes; their message goes first', async () => {
   const g = gateHarness();
@@ -183,7 +153,7 @@ test('a settled card releases the held step with what arrived; nothing waits, no
 
 test('long work holds the step as well; stopping ends the wait without the model', async () => {
   const g = gateHarness();
-  g.set(false, true);
+  g.set(false, { busy: true });
   const controller = new AbortController();
   let entered = false;
   const pending = g.listeners.get('agent/pre-step')({ agent: g.agent, messages: [], signal: controller.signal }, async () => { entered = true; return { kind: 'enter', messages: [] }; });

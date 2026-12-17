@@ -29,10 +29,6 @@ function fakeHost() {
     } },
     commands: { register(definition) { commands.set(definition.name, definition); } },
   };
-  const append = (session, type, data) => {
-    appends.push({ session, type, data });
-    if (registered) for (const [key, state] of registered.states) registered.states.set(key, registered.definition.apply(state, { type, data, ignorable: true }));
-  };
   return { ctx, commands, effects, appends, get projection() { return registered; } };
 }
 

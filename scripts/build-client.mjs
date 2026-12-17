@@ -15,27 +15,7 @@ const read = path => readFileSync(new URL(path, root), 'utf8').replaceAll('\r\n'
 /** For each line, whether it starts inside a template literal (rough lexer: strings, comments, `${}`). */
 export function templateLines(source) {
   const inside = [false];
-  const stack = ['code'];
-  const depth = [0];
-  for (let i = 0; i < source.length; i++) {
-    const c = source[i];
-    const top = stack.at(-1);
-    if (c === '\n') { inside.push(stack.includes('template')); continue; }
-    if (top === 'template') {
-      if (c === '\\') { i++; continue; }
-      if (c === '`') { stack.pop(); continue; }
-      if (c === '$' && source[i + 1] === '{') { stack.push('code'); depth.push(0); i++; }
-      continue;
-    }
-    if (c === '/' && source[i + 1] === '/') { while (i + 1 < source.length && source[i + 1] !== '\n') i++; continue; }
-    if (c === '/' && source[i + 1] === '*') { const end = source.indexOf('*/', i + 2); for (let k = i; k < end; k++) if (source[k] === '\n') inside.push(false); i = end + 1; continue; }
-    if (c === "'" || c === '"') { const quote = c; i++; while (i < source.length && source[i] !== quote && source[i] !== '\n') { if (source[i] === '\\') i++; i++; } continue; }
-    if (c === '`') { stack.push('template'); continue; }
-    if (c === '{') depth[depth.length - 1]++;
-    else if (c === '}') {
-      if (depth.at(-1) === 0 && stack.length > 1) { stack.pop(); depth.pop(); } else depth[depth.length - 1]--;
-    }
-  }
+  scan(source, { onNewline: (inTemplate) => inside.push(inTemplate) });
   return inside;
 }
 
@@ -43,27 +23,55 @@ export function templateLines(source) {
 export function codeOnly(source) {
   const out = source.split('');
   const blank = (from, to) => { for (let k = from; k < to; k++) if (out[k] !== '\n') out[k] = ' '; };
+  scan(source, { onBlank: blank });
+  return out.join('');
+}
+
+// One lexer state machine: reports each line start's template context and the characters to blank.
+function scan(source, { onBlank = () => {}, onNewline = () => {} } = {}) {
   const stack = ['code'];
   const depth = [0];
   for (let i = 0; i < source.length; i++) {
     const c = source[i];
+    if (c === '\n') { onNewline(stack.includes('template')); continue; }
     if (stack.at(-1) === 'template') {
-      if (c === '\\') { blank(i, i + 2); i++; continue; }
+      if (c === '\\') { onBlank(i, i + 2); i++; continue; }
       if (c === '`') { stack.pop(); continue; }
       if (c === '$' && source[i + 1] === '{') { stack.push('code'); depth.push(0); i++; continue; }
-      blank(i, i + 1);
+      onBlank(i, i + 1);
       continue;
     }
-    if (c === '/' && source[i + 1] === '/') { const end = source.indexOf('\n', i); blank(i, end < 0 ? source.length : end); i = (end < 0 ? source.length : end) - 1; continue; }
-    if (c === '/' && source[i + 1] === '*') { const end = source.indexOf('*/', i + 2) + 2; blank(i, end); i = end - 1; continue; }
-    if (c === "'" || c === '"') { let k = i + 1; while (k < source.length && source[k] !== c && source[k] !== '\n') { if (source[k] === '\\') k++; k++; } blank(i + 1, k); i = k; continue; }
+    if (c === '/' && source[i + 1] === '/') {
+      const end = source.indexOf('\n', i);
+      const stop = end < 0 ? source.length : end;
+      onBlank(i, stop);
+      i = stop - 1;
+      continue;
+    }
+    if (c === '/' && source[i + 1] === '*') {
+      const close = source.indexOf('*/', i + 2);
+      const end = close < 0 ? source.length : close + 2;
+      for (let k = i; k < end; k++) if (source[k] === '\n') onNewline(false);
+      onBlank(i, end);
+      i = end - 1;
+      continue;
+    }
+    if (c === "'" || c === '"') {
+      let k = i + 1;
+      while (k < source.length && source[k] !== c && source[k] !== '\n') {
+        if (source[k] === '\\') k++;
+        k++;
+      }
+      onBlank(i + 1, k);
+      i = k;
+      continue;
+    }
     if (c === '`') { stack.push('template'); continue; }
     if (c === '{') depth[depth.length - 1]++;
     else if (c === '}') {
       if (depth.at(-1) === 0 && stack.length > 1) { stack.pop(); depth.pop(); } else depth[depth.length - 1]--;
     }
   }
-  return out.join('');
 }
 
 export function indent(source, prefix) {

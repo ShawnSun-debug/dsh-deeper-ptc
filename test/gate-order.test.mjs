@@ -5,30 +5,10 @@ import assert from 'node:assert/strict';
 import { installGate } from '../lib/interaction/gate.mjs';
 import { createOutbox } from '../lib/interaction/outbox.mjs';
 import { SYSTEM_SOURCE } from '../lib/interaction/sources.mjs';
+import { gateHarness, gateMessage as msg } from './harness.mjs';
 
 const session = { id: 's1', header: { agentPreset: 'deeper-ptc' } };
-const msg = (kind, text = kind) => ({ id: text, source: { kind }, content: [{ type: 'text', text }] });
 
-function gateHarness() {
-  const listeners = new Map();
-  const ctx = { on: (name, fn) => listeners.set(name, fn), effect() {}, logger: { debug() {} } };
-  let waits = false;
-  installGate(ctx, { awaiting: () => waits, applies: () => true, outbox: createOutbox({ awaiting: () => waits }), pollMs: 5 });
-  const inbox = {
-    nextStep: [], nextTurn: [],
-    claim(where) { const key = where === 'next-step' ? 'nextStep' : 'nextTurn'; const out = inbox[key]; inbox[key] = []; return out; },
-  };
-  const agent = { id: 'a1', session, inbox, steer: message => inbox.nextStep.push(message) };
-  // What the step hands down once the gate has ordered it.
-  const seen = [];
-  const step = async messages => {
-    const payload = { agent, messages, turn: 1 };
-    const decision = await listeners.get('agent/pre-step')(payload, async () => ({ kind: 'enter', messages: [] }));
-    seen.push(payload.messages.map(message => message.id));
-    return decision;
-  };
-  return { seen, step, set: value => { waits = value; } };
-}
 
 test('a job notice in front of the user\'s chat in one batch is moved behind it', async () => {
   const g = gateHarness();

@@ -10,7 +10,6 @@ import { check, assertDerivation, assertPeerCoverage, requiredPeerPackages } fro
 
 const fixtureUrl = name => new URL(`fixtures/${name}`, import.meta.url);
 const current = () => parseOfficialPreset(readFileSync(fixtureUrl('ptc-0.2.2-rc.5.patch.yml'), 'utf8'));
-const older = () => parseOfficialPreset(readFileSync(fixtureUrl('ptc-0.2.1-rc.3.patch.yml'), 'utf8'));
 const derive = (upstream, overrides = {}) => deriveDeepPtc(upstream, { environment: 'wsl', wslDistribution: '', ...overrides }, 'win32');
 
 test('loads the shipped declaration from a file and reports its source', () => {

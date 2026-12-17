@@ -68,3 +68,8 @@ test('the dsh-session/surface subpath matches what each line exported', () => {
     assert.equal(exportsList.includes('./surface'), known.surface, `${fixture.host}: ./surface export`);
   }
 });
+
+test('verifiedHosts lists exactly the recorded host fixtures', () => {
+  const compatibility = JSON.parse(readFileSync(new URL('../compatibility.json', import.meta.url), 'utf8'));
+  assert.deepEqual([...compatibility.verifiedHosts].sort(), fixtures.map(fixture => fixture.host).sort());
+});

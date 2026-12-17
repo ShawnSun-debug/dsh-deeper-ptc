@@ -22,6 +22,7 @@ import { homedir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import yaml from 'js-yaml';
+import { asarEntry, parseAsar } from './asar.mjs';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const bundleDir = join(repoRoot, 'fusion-preset');
@@ -81,19 +82,8 @@ if (!existsSync(patchPath)) {
     if (!existsSync(asarPath)) {
       console.log(`NOTE  no core.asar at ${asarPath}; package-existence check skipped`);
     } else {
-      const archive = readFileSync(asarPath);
-      const dataBase = 8 + archive.readUInt32LE(4);
-      const jsonLength = archive.readUInt32LE(12);
-      const header = JSON.parse(archive.toString('utf8', 16, 16 + jsonLength));
-      const lookup = (path) => {
-        let node = header;
-        for (const part of path.split('/')) {
-          node = node.files?.[part];
-          if (!node) return null;
-        }
-        return node;
-      };
-      void dataBase;
+      const { header } = parseAsar(readFileSync(asarPath));
+      const lookup = path => asarEntry(header, path);
       const missing = [];
       for (const plugin of plugins) {
         if (plugin.name === 'cordis:group' || plugin.name.startsWith('cordis:')) continue;

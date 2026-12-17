@@ -1,6 +1,6 @@
 // The skill card in the composer dock: shown only while a compaction asks which loaded skills stay.
 // Each skill has a switch; Confirm sends the choice. The turn waits for it once the card is on screen.
-export function createSkillCard({ React, h, tf, commandText, SkillSwitch, projectionValue, useCardReceipts }) {
+export function createSkillCard({ React, h, tf, commandText, runCommand, SkillSwitch, projectionValue, useCardReceipts }) {
   const SKILL_ROWS = 4;
 
   const SkillIcon = () => h('svg', { width: 16, height: 16, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
@@ -77,10 +77,8 @@ export function createSkillCard({ React, h, tf, commandText, SkillSwitch, projec
   const SKILL_COMMAND_NAME = 'deeper-ptc-skill-state';
 
   function runSkillCommand(child, sessionId, payload) {
-    const execute = child.remote?.commands?.execute;
-    if (typeof execute !== 'function') return Promise.resolve({ ok: false, error: { message: 'unavailable' } });
     // The remote command API takes the full line plus attachments. The JSON payload is command input.
-    return execute(sessionId, `/${SKILL_COMMAND_NAME} ` + JSON.stringify(payload), []);
+    return runCommand(child, sessionId, `/${SKILL_COMMAND_NAME} ` + JSON.stringify(payload));
   }
 
   return { SkillDock, SkillCommandRow, SKILL_COMMAND_NAME, runSkillCommand };

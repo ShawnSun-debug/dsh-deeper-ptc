@@ -5,7 +5,7 @@
 // plugin route /deeper-ptc/sounds (lib/sound-routes.mjs). The desktop host plays it itself; this panel
 // previews with the same files.
 
-export function createSoundSettings({ React, h, tf, useFormValue }) {
+export function createSoundSettings({ React, h, tf, useFormValue, audio }) {
   const API = '/deeper-ptc/sounds';
   const FALLBACK = { maxBytes: 30 * 1024 * 1024, extensions: ['.mp3', '.wav', '.m4a'], maxClipSeconds: 30, minClipSeconds: 0.2 };
 
@@ -40,7 +40,6 @@ export function createSoundSettings({ React, h, tf, useFormValue }) {
     const [upload, setUpload] = React.useState();
     const [status, setStatus] = React.useState();
     const [confirming, setConfirming] = React.useState();
-    const context = React.useRef();
     const throttle = React.useRef(0);
     const persist = React.useRef();
 
@@ -68,46 +67,13 @@ export function createSoundSettings({ React, h, tf, useFormValue }) {
     }
     React.useEffect(() => { void load(); }, []);
 
-    function audioContext() {
-      const Context = globalThis.AudioContext ?? globalThis.webkitAudioContext;
-      if (!Context) return undefined;
-      context.current ??= new Context();
-      void context.current.resume?.();
-      return context.current;
-    }
-
     function tone(percent) {
-      const ctx = audioContext();
-      if (ctx === undefined) return;
-      const level = Math.max(0, Math.min(100, Number(percent) || 0)) / 100;
-      for (const [start, frequency] of [[0, 659.25], [0.13, 987.77]]) {
-        for (const [ratio, base, length] of [[1, 0.16, 0.5], [2, 0.045, 0.35]]) {
-          const at = ctx.currentTime + 0.02 + start;
-          const gain = ctx.createGain();
-          const oscillator = ctx.createOscillator();
-          oscillator.frequency.value = frequency * ratio;
-          gain.gain.setValueAtTime(0.0001, at);
-          gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, base * level), at + 0.008);
-          gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
-          oscillator.connect(gain).connect(ctx.destination);
-          oscillator.start(at);
-          oscillator.stop(at + length + 0.05);
-        }
-      }
+      audio.synth('ask', Math.max(0, Math.min(100, Number(percent) || 0)) / 100, 'preview');
     }
 
     function playRow(row, percent, span) {
       if (row === undefined) return;
-      try {
-        const element = new Audio(API + '/clip/' + encodeURIComponent(row.id));
-        element.volume = Math.max(0, Math.min(1, (Number(percent) || 0) / 100));
-        element.addEventListener('loadedmetadata', () => {
-          try { element.currentTime = Math.max(0, Number(row.start) || 0); } catch { /* start from zero */ }
-          void element.play?.()?.catch?.(() => {});
-        }, { once: true });
-        const length = Math.max(0.2, (Number(row.end) || 0) - (Number(row.start) || 0));
-        setTimeout(() => { try { element.pause(); } catch { /* already gone */ } }, Math.min(length, span ?? length) * 1000 + 100);
-      } catch { /* a browser that blocks sound stays silent */ }
+      audio.playClip(row, Math.max(0, Math.min(1, (Number(percent) || 0) / 100)), { limit: span });
     }
 
     function preview(percent) {
@@ -146,10 +112,9 @@ export function createSoundSettings({ React, h, tf, useFormValue }) {
         const id = body.id;
         const objectUrl = URL.createObjectURL(file);
         void file.arrayBuffer().then(buffer => {
-          const Context = globalThis.AudioContext ?? globalThis.webkitAudioContext;
-          if (Context === undefined) throw new Error('no audio context');
-          context.current ??= new Context();
-          return context.current.decodeAudioData(buffer);
+          const ctx = audio.context();
+          if (ctx === undefined) throw new Error('no audio context');
+          return ctx.decodeAudioData(buffer);
         }).then(buffer => {
           const duration = Math.max(0, buffer.duration);
           const end = Math.min(duration, Math.max(limits.minClipSeconds, 3));
@@ -165,16 +130,7 @@ export function createSoundSettings({ React, h, tf, useFormValue }) {
 
     function previewDraft() {
       if (draft === undefined) return;
-      try {
-        const element = new Audio(draft.objectUrl);
-        element.volume = Math.max(0, Math.min(1, volume / 100));
-        element.addEventListener('loadedmetadata', () => {
-          try { element.currentTime = draft.start; } catch { /* from zero */ }
-          void element.play?.()?.catch?.(() => {});
-        }, { once: true });
-        const length = Math.max(0.2, draft.end - draft.start);
-        setTimeout(() => { try { element.pause(); } catch { /* gone */ } }, length * 1000 + 120);
-      } catch { /* silent */ }
+      audio.playClip({ start: draft.start, end: draft.end }, Math.max(0, Math.min(1, volume / 100)), { url: draft.objectUrl });
     }
 
     async function saveDraft() {

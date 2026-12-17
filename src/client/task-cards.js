@@ -61,18 +61,41 @@ export function createTaskCards({ React, h, tf, commandError, cardDrafts }) {
   const button = (label, onClick, { primary, danger, disabled } = {}) => h('button', { key: label, type: 'button', className: 'dpt-cc-btn',
     'data-primary': primary ? '' : undefined, 'data-danger': danger ? '' : undefined, disabled, onClick }, label);
 
+  function useAnswerRun(run, t) {
+    const [message, setMessage] = React.useState();
+    const send = async answers => { setMessage(await answer(run, answers, t)); };
+    return { message, setMessage, send };
+  }
+
+  function useRevision(run, t, draftKey, forced = false) {
+    const { message, setMessage, send } = useAnswerRun(run, t);
+    const [editing, setRevising] = cardDrafts.useField(draftKey, 'editing', false);
+    const [note, setNote] = cardDrafts.useField(draftKey, 'note', '');
+    const revising = forced || editing;
+    const onChange = event => { setNote(event.target.value); setMessage(undefined); };
+    const revise = extra => send({ decision: 'revise', ...(note.trim() ? { note } : {}), ...(extra ?? {}) });
+    return { message, setMessage, send, revising, setRevising, note, onChange, revise };
+  }
+
+  function ReviseNote({ t, note, onChange }) {
+    return h('textarea', { className: 'dpt-cq-text', value: note, placeholder: t('taskReviseNote'), 'aria-label': t('taskReviseNote'), onChange });
+  }
+
+  function reviseButtons({ t, pending, onBack, onSend, sendDisabled }) {
+    return [
+      onBack ? button(t('taskBack'), onBack, { disabled: pending }) : null,
+      button(t('taskSendRevision'), onSend, { primary: true, disabled: sendDisabled }),
+    ];
+  }
+
   // ---- task-confirm -----------------------------------------------------------------------------
   function TaskConfirmCard({ card, archived, run, pending, t, draftKey }) {
     const live = archived === undefined;
     const refused = card.requiresHostShutdown === true;
-    const [editing, setRevising] = cardDrafts.useField(draftKey, 'editing', false);
-    const revising = refused || editing;
+    const { message, setMessage, send, revising, setRevising, note, onChange, revise } = useRevision(run, t, draftKey, refused);
     const [notes, setNotes] = cardDrafts.useField(draftKey, 'notes', {});
-    const [note, setNote] = cardDrafts.useField(draftKey, 'note', '');
-    const [message, setMessage] = React.useState();
     const result = card.result?.answers;
     const decided = result?.decision === 'confirm' ? t('taskConfirmed') : result?.decision === 'revise' ? t('taskRevising') : undefined;
-    async function send(answers) { setMessage(await answer(run, answers, t)); }
     const kicker = refused ? 'taskHostRefused' : card.mode === 'keep' ? 'taskKeepKicker' : card.mode === 'reconfirm' ? 'taskReconfirmKicker' : 'taskConfirmKicker';
     const hasRevision = note.trim() !== '' || Object.values(notes).some(text => text.trim() !== '');
     return h('section', { className: 'dpt-cc dpt-cq dpt-tb', 'data-family': 'task', 'data-answered': card.phase === 'answered' ? '' : undefined,
@@ -83,13 +106,10 @@ export function createTaskCards({ React, h, tf, commandError, cardDrafts }) {
       h(ItemGroups, { items: card.items ?? [], notes, editing: live && revising, t,
         onNote: (id, text) => { setNotes(current => ({ ...current, [id]: text })); setMessage(undefined); } }),
       result?.decision === 'revise' ? h('p', { className: 'dpt-cq-answer' }, [result.note, ...Object.entries(result.notes ?? {}).map(([id, text]) => `${id}: ${text}`)].filter(Boolean).join('\n')) : null,
-      live && revising ? h('div', { className: 'dpt-tk-revise' },
-        h('textarea', { className: 'dpt-cq-text', value: note, placeholder: t('taskReviseNote'), 'aria-label': t('taskReviseNote'),
-          onChange: event => { setNote(event.target.value); setMessage(undefined); } })) : null,
+      live && revising ? h('div', { className: 'dpt-tk-revise' }, h(ReviseNote, { t, note, onChange })) : null,
       live ? h(Foot, { message, note: t(revising ? 'taskReviseHint' : card.mode === 'keep' ? 'taskKeepHint' : 'taskConfirmHint') },
         revising
-          ? [refused ? null : button(t('taskBack'), () => setRevising(false), { disabled: pending }),
-            button(t('taskSendRevision'), () => { void send({ decision: 'revise', ...note.trim() ? { note } : {}, notes }); }, { primary: true, disabled: pending || !hasRevision })]
+          ? reviseButtons({ t, pending, onBack: refused ? null : () => setRevising(false), onSend: () => { void revise({ notes }); }, sendDisabled: pending || !hasRevision })
           : [button(t('taskRevise'), () => setRevising(true), { disabled: pending }),
             button(t(card.mode === 'keep' ? 'taskKeep' : 'taskConfirm'), () => { void send({ decision: 'confirm' }); }, { primary: true, disabled: pending })])
         : null);
@@ -116,11 +136,10 @@ export function createTaskCards({ React, h, tf, commandError, cardDrafts }) {
     const result = card.result?.answers;
     const [skip, setSkip] = cardDrafts.useField(draftKey, 'skip', () => new Set(result?.skip ?? []));
     const [note, setNote] = cardDrafts.useField(draftKey, 'note', '');
-    const [message, setMessage] = React.useState();
+    const { message, setMessage, send } = useAnswerRun(run, t);
     const rows = card.rows ?? [];
     const decided = result?.decision === 'apply' ? t('taskApplied') : result?.decision === 'reject' ? t('taskRejected') : undefined;
     const toggle = key => setSkip(current => { const next = new Set(current); if (next.has(key)) next.delete(key); else next.add(key); return next; });
-    async function send(answers) { setMessage(await answer(run, answers, t)); }
     const kept = rows.filter(row => !skip.has(row.key)).length;
     return h('section', { className: 'dpt-cc dpt-cq dpt-tb', 'data-family': 'task', 'data-answered': card.phase === 'answered' ? '' : undefined,
       'data-archived': live ? undefined : archived, 'aria-label': card.title },
@@ -143,11 +162,8 @@ export function createTaskCards({ React, h, tf, commandError, cardDrafts }) {
     const live = archived === undefined;
     const result = card.result?.answers;
     const [quota, setQuota] = cardDrafts.useField(draftKey, 'quota', card.quota !== undefined ? String(card.quota) : '');
-    const [revising, setRevising] = cardDrafts.useField(draftKey, 'editing', false);
-    const [note, setNote] = cardDrafts.useField(draftKey, 'note', '');
-    const [message, setMessage] = React.useState();
+    const { message, setMessage, send, revising, setRevising, note, onChange, revise } = useRevision(run, t, draftKey);
     const decided = result?.decision === 'start' ? t('sleepStarted') : result?.decision === 'revise' ? t('taskRevising') : undefined;
-    async function send(answers) { setMessage(await answer(run, answers, t)); }
     const rows = [...card.rows ?? [], { label: t('sleepRounds'), value: String(card.rounds ?? '') }];
     return h('section', { className: 'dpt-cc dpt-cq', 'data-family': 'sleep', 'data-answered': card.phase === 'answered' ? '' : undefined,
       'data-archived': live ? undefined : archived, 'aria-label': card.title },
@@ -159,13 +175,11 @@ export function createTaskCards({ React, h, tf, commandError, cardDrafts }) {
           h('input', { className: 'dpt-cc-input', type: 'number', min: 20, max: 200, step: 1, inputMode: 'numeric', value: quota, placeholder: '20',
             onChange: event => { setQuota(event.target.value); setMessage(undefined); } }))
           : result?.quota ? h('p', { className: 'dpt-cc-note' }, tf(t, 'sleepQuotaChosen', { count: result.quota })) : null,
-        live && revising ? h('textarea', { className: 'dpt-cq-text', value: note, placeholder: t('taskReviseNote'), 'aria-label': t('taskReviseNote'),
-          onChange: event => { setNote(event.target.value); setMessage(undefined); } }) : null,
+        live && revising ? h(ReviseNote, { t, note, onChange }) : null,
         result?.note ? h('p', { className: 'dpt-cq-answer' }, result.note) : null),
       live ? h(Foot, { message, note: t(revising ? 'taskReviseHint' : 'sleepConfirmHint') },
         revising
-          ? [button(t('taskBack'), () => setRevising(false), { disabled: pending }),
-            button(t('taskSendRevision'), () => { void send({ decision: 'revise', ...note.trim() ? { note } : {} }); }, { primary: true, disabled: pending })]
+          ? reviseButtons({ t, pending, onBack: () => setRevising(false), onSend: () => { void revise(); }, sendDisabled: pending })
           : [button(t('taskRevise'), () => setRevising(true), { disabled: pending }),
             button(t('sleepStart'), () => { void send({ decision: 'start', ...quota.trim() ? { quota: quota.trim() } : {} }); }, { primary: true, disabled: pending })])
         : null);

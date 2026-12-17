@@ -19,7 +19,7 @@ export function createFeatures({ React }) {
   };
   // `taskBrief` (2.8.1 and earlier) keeps the task system off until `taskSystem` itself is written.
   const LEGACY = { taskSystem: 'taskBrief' };
-  // Which feature a card kind belongs to (lib/interaction/interaction.mjs FEATURE_OF_KIND).
+  // Which feature a card kind belongs to: a mirror of lib/interaction/card-features.mjs FEATURE_OF_KIND (client-parity test).
   const FEATURE_OF_KIND = { card: 'conversationCards', question: 'questionCards', 'task-ask': 'taskSystem',
     'task-confirm': 'taskSystem', 'task-adjust': 'taskSystem', 'sleep-confirm': 'deepSleep' };
 

@@ -1,17 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import vm from 'node:vm';
-import { readFileSync } from 'node:fs';
 import React from 'react';
 import Renderer, { act } from 'react-test-renderer';
+import { loadClient } from './harness.mjs';
 
 function fixture() {
   let plugin;
   const slots = new Map();
   const calls = [];
-  vm.runInNewContext(readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8'), {
-    window: { __ModuleLoader__: { load: definition => { plugin = definition.factory(() => React); } } },
-  });
+  plugin = loadClient({ React });
   const ctx = { uiConversation: { events: { register() {} } }, locale: { bind: () => key => key, register() {} }, effect: fn => fn(),
     configForms: { get() {}, whileServed: () => () => {} },
     remote: { commands: { async execute(...args) { calls.push(args); return { ok: true, value: { result: { kind: 'success' } } }; } } },
@@ -208,9 +205,7 @@ test('Deeper PTC skills show their summary in the display language; other skills
   let plugin;
   let dictionaries;
   const slots = new Map();
-  vm.runInNewContext(readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8'), {
-    window: { __ModuleLoader__: { load: definition => { plugin = definition.factory(() => React); } } },
-  });
+  plugin = loadClient({ React });
   const ctx = { uiConversation: { events: { register() {} } }, locale: { bind: () => key => key, register(_ns, value) { dictionaries = value; } }, effect: fn => fn(),
     configForms: { get() {}, whileServed: () => () => {} }, remote: { commands: { async execute() { return { ok: true }; } } },
     slots: { inject: (name, callback) => callback(), register: (slot, render) => { slots.set(slot.id ?? slot.key, { slot, render }); } } };

@@ -41,6 +41,14 @@ export function createSidePanel({ React, h, tf, HOST, PLUGIN, formValue, feature
     return rows;
   }
 
+  // The panel, capsule and working indicator all show the same subagent rows. A fraction of a
+  // second old is indistinguishable on screen and saves a full catalog walk on each streamed update.
+  function useSubagentRows(sessions, sessionId, now, enabled = true) {
+    const rowsRef = React.useRef({ at: 0, rows: [] });
+    if (enabled && now - rowsRef.current.at >= 400) rowsRef.current = { at: now, rows: subagentRows(sessions, sessionId, now) };
+    return enabled ? rowsRef.current.rows : [];
+  }
+
   function formatDuration(ms, t) {
     const total = Math.floor(Math.max(0, ms) / 1000);
     const h = Math.floor(total / 3600), m = Math.floor(total / 60) % 60, s = total % 60;
@@ -68,10 +76,9 @@ export function createSidePanel({ React, h, tf, HOST, PLUGIN, formValue, feature
     const activity = projectionValue(useProjection, 'deepPtcActivity');
     const [now, setNow] = React.useState(() => Date.now());
     const deep = preset === 'deeper-ptc';
-    const rowsRef = React.useRef({ at: 0, rows: [] });
-    if (deep && now - rowsRef.current.at >= 400) rowsRef.current = { at: now, rows: subagentRows(sessions, sessionId, now) };
+    const cachedRows = useSubagentRows(sessions, sessionId, now, deep);
     // The host's own panel lists the subagents; ours lists them only when it does not.
-    const rows = deep && !hostSections?.has('subagents') ? rowsRef.current.rows : [];
+    const rows = deep && !hostSections?.has('subagents') ? cachedRows : [];
     const running = rows.filter(row => row.state === 'running').length;
     React.useEffect(() => {
       if (running === 0) return undefined;
@@ -215,5 +222,5 @@ export function createSidePanel({ React, h, tf, HOST, PLUGIN, formValue, feature
       section.node)));
   }
 
-  return { subagentRows, DeepPtcPanel };
+  return { subagentRows, useSubagentRows, DeepPtcPanel };
 }

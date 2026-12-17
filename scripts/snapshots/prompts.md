@@ -185,10 +185,11 @@ Execution environment: native Windows PowerShell. Use the pwsh tool and PowerShe
   - 提卡与提问（可用）：`ui_card`、`ask_user_question`。
   - `task` 可用 action：`read`、`source`（只读）、`ask`、`file`、`propose`、`keep`、`adjust`、`progress`、`complete`、`pause`、`resume`、`report`（提卡与提问）；不可用：`assign`、`sleep`，以及带 verdict 的 complete 和未知 action。
   - `project_cards` 只有 action `read` 可用，`propose`、`write`、`setup`、`suggest`、`clarify` 与未知 action 不可用；`context` 只有 op=list 可用；`deep_ptc_tools` 只可用 action `search`、`skills`、`load`。
+  - `board` 在任务卡确认前可用 action：`list`、`get`（查看）、`claim`（领取）；`post`、`update`、`release`、`complete`、`reopen` 与未知 action 要等任务卡确认。
   - 其余不可用：`pwsh`、`bash`、`zsh`、`write`、`edit`、`apply_patch`、`str_replace_editor`、`subagent`、`subagent_fork`、`subagent_codex`、`timeline_tree`、`timeline_tasks`、`timeline_reply`、`cua`、`plugin_manager`、`virtual_dsh`、`schedule_create`、`schedule_edit`、`enter_worktree`、`exit_worktree`、`send_message`、`job_kill`、`present`、`workflow`、`team_task_create`、`team_task_update`、`job_cancel`，以及任何没有列进许可表的工具与 action。
   - `pwsh` 未确认时整个不可用，连只读命令（如 `Get-ChildItem`、`git status`）也不能跑；需要 shell 的工作等确认之后再做。
 - **被闸门拒绝不是障碍。** 它说明你该先去提卡或等用户确认：回到 `task` 的 ask、file、propose，或用 `task action=read` 读卡；不要换工具、换 shell、换命令或换说法再试。
-- **顺序固定：计划批准 → 任务卡确认 → 动手。** 会改文件或系统状态的工作先提交计划并获批准，随后才提交任务卡确认；计划阶段可以先起草任务卡，但草稿不算授权，两道都过才动手。Timeline 建树、项目卡 setup 等开局动作排在任务卡确认之后，不能成为工作请求的第一个动作。
+- 顺序固定：**计划批准 → 任务卡确认 → 动手**。会改状态的工作先提交计划并获批，随后才提交任务卡确认卡；计划阶段可以先有任务卡草稿，但草稿不算授权，两道都过才动手。 Timeline 建树、项目卡 setup 等开局动作排在任务卡确认之后，不能成为工作请求的第一个动作。
 - 纯问答与纯解释无需立卡，直接回答。纯只读调查仍可按现有任务卡约定先立卡；只读工具不受闸门影响。
 ````
 

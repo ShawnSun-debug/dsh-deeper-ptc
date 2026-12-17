@@ -29,6 +29,9 @@ window.__ModuleLoader__.load({ id: 'dsh-deeper-ptc', factory: require => {
   // The host context apply() received; modules read it when they act, through this holder.
   const HOST = { ctx: undefined };
 
+  // @client command
+  const { runCommand, commandResult, commandFailure, commandError, guardedRun } = createCommandHelpers({ commandText });
+
   // @client card-delivery
   const { useCardPresence, useCardReceipts } = createCardDelivery({ React });
 
@@ -105,7 +108,7 @@ window.__ModuleLoader__.load({ id: 'dsh-deeper-ptc', factory: require => {
   const { appearancePlugin, getEffects, getEffectsChoice, subscribeEffects, toggleEffects, watchActiveSession, diagnostics } = createEffects({ PLUGIN, COMPOSER, BUBBLE, SESSIONS });
 
   // @client skill-card
-  const { SkillDock, SkillCommandRow, SKILL_COMMAND_NAME, runSkillCommand } = createSkillCard({ React, h, tf, commandText, SkillSwitch, projectionValue, useCardReceipts });
+  const { SkillDock, SkillCommandRow, SKILL_COMMAND_NAME, runSkillCommand } = createSkillCard({ React, h, tf, commandText, runCommand, SkillSwitch, projectionValue, useCardReceipts });
 
   function SkillSwitch({ on, disabled, label, onChange }) {
     return h('button', { type: 'button', role: 'switch', className: 'dpt-switch', 'aria-checked': on, 'aria-label': label, title: label, disabled,
@@ -160,51 +163,63 @@ window.__ModuleLoader__.load({ id: 'dsh-deeper-ptc', factory: require => {
   }
 
   function runVirtualCommand(child, sessionId, payload) {
-    const execute = child.remote?.commands?.execute;
-    if (typeof execute !== 'function') return Promise.resolve({ ok: false, error: { message: 'unavailable' } });
-    return execute(sessionId, '/deeper-ptc-virtual-dsh ' + JSON.stringify(payload), []);
+    return runCommand(child, sessionId, '/deeper-ptc-virtual-dsh ' + JSON.stringify(payload));
   }
 
   // `via` names the surface the user acted on (the chat or the waiting bar): the ledger records it.
   async function runCardCommand(child, sessionId, payload, via = 'chat') {
-    const execute = child.remote?.commands?.execute;
-    if (typeof execute !== 'function') return Promise.resolve({ ok: false, error: { message: 'unavailable' } });
-    const result = await execute(sessionId, `/${CARD_COMMAND_NAME} ` + JSON.stringify({ ...payload, sessionId, via, codedReceipt: true }), []);
-    const outcome = result?.value?.result ?? result?.value;
+    const result = await runCommand(child, sessionId, `/${CARD_COMMAND_NAME} ` + JSON.stringify({ ...payload, sessionId, via, codedReceipt: true }));
+    const outcome = commandResult(result);
     if (result?.ok && outcome?.kind !== 'error') cardDrafts.clear(cardDrafts.ledgerKey(sessionId, payload));
     return result;
   }
 
+  // @client audio
+  const audio = createAudio();
+
   // @client notices
-  const { installNotices, installWaiting } = createNotices();
+  const { installNotices, installWaiting } = createNotices({ audio });
 
   // @client notice-open
   const { installOpenBridge } = createNoticeOpen();
 
   // @client sound-settings
-  const { SoundSettings } = createSoundSettings({ React, h, tf, useFormValue });
+  const { SoundSettings } = createSoundSettings({ React, h, tf, useFormValue, audio });
 
   // @client features
   const { FEATURE_OF_KIND, featureTree, useFeatures } = createFeatures({ React });
-
-  // The host command's outcome, reduced to an error text or nothing.
-  function commandError(result, t) {
-    if (result?.ok === false) return result.error?.message ?? 'failed';
-    const outcome = result?.value?.result ?? result?.value;
-    return outcome?.kind === 'error' ? commandText(outcome.text, t) : undefined;
-  }
 
   // @client card-drafts
   const cardDrafts = createCardDrafts({ React });
   // @client task-cards
   const { TaskConfirmCard, TaskAdjustCard, SleepConfirmCard, ItemGroups } = createTaskCards({ React, h, tf, commandError, cardDrafts });
 
+  // @client card-waiting
+  const cardWaiting = createCardWaiting();
+
+  // @client card-block-views
+  const cardBlocks = createCardBlockViews({ React, h, Boundary });
+
+  // @client card-questions
+  const cardQuestions = createCardQuestions({ React, h, tf, commandError, cardDrafts, ChoiceBlock: cardBlocks.ChoiceBlock, present: cardBlocks.present, svg: cardBlocks.svg, stroke: cardBlocks.stroke });
+
+  // @client card-layout
+  const { layoutSizes } = createCardLayout();
+
+  // @client card-ledger
+  const cardLedger = createCardLedger({ cardWaiting, FEATURE_OF_KIND });
+
   // @client conversation-cards
-  const { ConversationCards, DecisionCard, waitingVersions, CardVersion } = createConversationCards({ React, h, tf, commandError, Boundary, useCardReceipts,
-    useFeatures, FEATURE_OF_KIND, TaskConfirmCard, TaskAdjustCard, SleepConfirmCard, cardDrafts });
+  const { ConversationCards, DecisionCard, waitingVersions, CardVersion } = createConversationCards({ React, h, tf, commandError, useCardReceipts,
+    useFeatures, TaskConfirmCard, TaskAdjustCard, SleepConfirmCard, cardDrafts,
+    CardBlock: cardBlocks.CardBlock, initialValues: cardBlocks.initialValues, missingFor: cardBlocks.missingFor,
+    TONE_ICON: cardBlocks.TONE_ICON, CardIcon: cardBlocks.CardIcon, svg: cardBlocks.svg, stroke: cardBlocks.stroke,
+    QuestionCard: cardQuestions.QuestionCard, DecisionCard: cardQuestions.DecisionCard, layoutSizes,
+    needsDecision: cardLedger.needsDecision, archivedFor: cardLedger.archivedFor, shown: cardLedger.shown, waitingVersions: cardLedger.waitingVersions,
+    guardedRun });
 
   // @client waiting-dock
-  const { WaitingDock } = createWaitingDock({ React, h, tf, commandError, projectionValue, useFeatures, waitingVersions, CardVersion, cardDrafts });
+  const { WaitingDock } = createWaitingDock({ React, h, tf, guardedRun, projectionValue, useFeatures, waitingVersions, CardVersion, cardDrafts });
 
   // ---------------------------------------------------------------------------------------------
   // Settings switches for the two card features, and the 特点卡片 (project cards) view.
@@ -219,7 +234,7 @@ window.__ModuleLoader__.load({ id: 'dsh-deeper-ptc', factory: require => {
   }
 
   // @client project-cards
-  const { PROJECT_COMMAND_NAME, runProjectCommand, ProjectView, ProjectInline } = createProjectCards({ React, h, tf, DecisionCard, commandError, commandCode, stripCode, projectionValue, useFormValue, useCardReceipts, cardDrafts, openTab: openConversationTab, TaskSection: props => h(TaskProjectSection, props) });
+  const { PROJECT_COMMAND_NAME, runProjectCommand, ProjectView, ProjectInline } = createProjectCards({ React, h, tf, DecisionCard, commandError, runCommand, commandResult, commandCode, stripCode, projectionValue, useFormValue, useCardReceipts, cardDrafts, openTab: openConversationTab, TaskSection: props => h(TaskProjectSection, props) });
 
   // @client shared-board
   const { SharedBoardSection } = createSharedBoard({ React, h, tf, PLUGIN, HOST });
@@ -241,7 +256,7 @@ window.__ModuleLoader__.load({ id: 'dsh-deeper-ptc', factory: require => {
     : platform === 'win32' ? 'powershell' : platform === 'darwin' ? 'zsh' : 'bash';
   const envLabel = (value, t) => value === 'auto' ? t('envAuto') : ENV_SHORT[value] ?? value;
   // @client panel-sections
-  const { ToolStateControls, EnvironmentSection, BackgroundJobs, LiveBackgroundJobs, OutputsSection, SshSection, CreativeSection, ProjectSection, DeepSleepSection } = createPanelSections({ React, h, tf, commandCode, stripCode, commandText, HOST, PLUGIN, SkillSwitch, commandError, useFormValue, allowedEnvironments, effectiveEnvironment, envLabel, shellLabel, useSettingsForm, projectionValue, openConversationTab });
+  const { ToolStateControls, EnvironmentSection, BackgroundJobs, LiveBackgroundJobs, OutputsSection, SshSection, CreativeSection, ProjectSection, DeepSleepSection } = createPanelSections({ React, h, tf, commandCode, stripCode, commandText, HOST, PLUGIN, SkillSwitch, commandError, commandResult, commandFailure, useFormValue, allowedEnvironments, effectiveEnvironment, envLabel, shellLabel, useSettingsForm, projectionValue, openConversationTab });
 
   function shellLabel(label, t) {
     if (label === 'PowerShell 7 Preview') return t('shellPreview');
@@ -251,7 +266,7 @@ window.__ModuleLoader__.load({ id: 'dsh-deeper-ptc', factory: require => {
   }
 
   // @client preset-labels
-  const { installPresetLabels } = createPresetLabels({ React, h, tf });
+  const { installPresetLabels, refreshPresetStatus } = createPresetLabels({ React, h, tf });
 
   function useSettingsForm(form) {
     const subscribe = React.useCallback(listener => form ? form.subscribe(listener) : () => {}, [form]);
@@ -294,12 +309,12 @@ window.__ModuleLoader__.load({ id: 'dsh-deeper-ptc', factory: require => {
   const readStored = key => { try { return localStorage.getItem(key); } catch { return null; } };
   const writeStored = (key, value) => { try { localStorage.setItem(key, value); } catch { /* kept in memory */ } };
   // @client side-panel
-  const { subagentRows, DeepPtcPanel } = createSidePanel({ React, h, tf, HOST, PLUGIN, formValue, featureTree, ToolStateControls, EnvironmentSection, BackgroundJobs, LiveBackgroundJobs, OutputsSection, SshSection, CreativeSection, ProjectSection, DeepSleepSection, SharedBoardSection, projectionValue, readStored, writeStored });
+  const { subagentRows, useSubagentRows, DeepPtcPanel } = createSidePanel({ React, h, tf, HOST, PLUGIN, formValue, featureTree, ToolStateControls, EnvironmentSection, BackgroundJobs, LiveBackgroundJobs, OutputsSection, SshSection, CreativeSection, ProjectSection, DeepSleepSection, SharedBoardSection, projectionValue, readStored, writeStored });
   // @client panel-host
-  const { PLACEMENTS, LOCATIONS, PANEL, usePanel, useCompactComposer, resolvePlacement, DockHost, ToolbarHost, SidebarPanel, SessionPanelSection, TabHost, TabTitle } = createPanelHost({ React, h, ReactDOM, HOST, PLUGIN, Boundary, SESSIONS, appearancePlugin, envLabel, useSettingsForm, projectionValue, BETTER_TAB, BETTER, TAB_KIND, readStored, writeStored, subagentRows, DeepPtcPanel });
+  const { PLACEMENTS, LOCATIONS, PANEL, usePanel, useCompactComposer, resolvePlacement, DockHost, ToolbarHost, SidebarPanel, SessionPanelSection, TabHost, TabTitle } = createPanelHost({ React, h, ReactDOM, HOST, PLUGIN, Boundary, SESSIONS, appearancePlugin, envLabel, useSettingsForm, projectionValue, BETTER_TAB, BETTER, TAB_KIND, readStored, writeStored, subagentRows, useSubagentRows, DeepPtcPanel });
 
   // @client settings-page
-  const { Card, SettingsPage, SettingsIcon } = createSettingsPage({ React, h, tf, appearancePlugin, getEffects, getEffectsChoice, subscribeEffects, toggleEffects, diagnostics, SkillSwitch, SoundSettings, useFormValue, useFeatures, allowedEnvironments, shellLabel, PLACEMENTS, LOCATIONS, BETTER, PANEL, usePanel, useCompactComposer, resolvePlacement });
+  const { Card, SettingsPage, SettingsIcon } = createSettingsPage({ React, h, tf, appearancePlugin, getEffects, getEffectsChoice, subscribeEffects, toggleEffects, diagnostics, SkillSwitch, SoundSettings, useFormValue, useFeatures, allowedEnvironments, effectiveEnvironment, shellLabel, PLACEMENTS, LOCATIONS, BETTER, PANEL, usePanel, useCompactComposer, resolvePlacement });
 
   // When this conversation's model starts the virtual DSH, the user gets to see it: it opens in the right
   // sidebar once, when it runs, if the conversation is on screen.
@@ -339,21 +354,9 @@ window.__ModuleLoader__.load({ id: 'dsh-deeper-ptc', factory: require => {
         reply: text => sendReply(child, sessionId, text),
         runProject: payload => runProjectCommand(child, sessionId, payload),
         runVirtual: payload => runVirtualCommand(child, sessionId, payload),
-        reset: () => {
-          const execute = child.remote?.commands?.execute;
-          if (typeof execute !== 'function') return Promise.resolve({ ok: true, value: undefined });
-          return execute(sessionId, '/deeper-ptc-reset-tools', []);
-        },
-        runSleep: payload => {
-          const execute = child.remote?.commands?.execute;
-          if (typeof execute !== 'function') return Promise.resolve({ ok: false, error: { message: 'unavailable' } });
-          return execute(sessionId, '/deeper-ptc-sleep ' + JSON.stringify(payload), []);
-        },
-        runCreative: payload => {
-          const execute = child.remote?.commands?.execute;
-          if (typeof execute !== 'function') return Promise.resolve({ ok: false, error: { message: 'unavailable' } });
-          return execute(sessionId, '/deeper-ptc-creative ' + JSON.stringify(payload), []);
-        },
+        reset: () => runCommand(child, sessionId, '/deeper-ptc-reset-tools'),
+        runSleep: payload => runCommand(child, sessionId, '/deeper-ptc-sleep ' + JSON.stringify(payload)),
+        runCreative: payload => runCommand(child, sessionId, '/deeper-ptc-creative ' + JSON.stringify(payload)),
       };
       if (jobs?.state && typeof jobs.watchRows === 'function') {
         props.hooks = { jobs: jobs.state };
@@ -383,6 +386,14 @@ window.__ModuleLoader__.load({ id: 'dsh-deeper-ptc', factory: require => {
       : h('span', { hidden: true, 'data-dpt-hidden-command': key }) });
     ctx.effect(() => ctx.locale.register('deeper-ptc', dictionaries));
     installPresetLabels(ctx.slots, t, useLocaleRevision);
+    try {
+      const presetForm = ctx.configForms.get(NS);
+      ctx.effect(() => {
+        const stop = presetForm?.subscribe?.(() => { void refreshPresetStatus(); });
+        void refreshPresetStatus();
+        return () => { if (typeof stop === 'function') stop(); };
+      }, `${PLUGIN}: preset status`);
+    } catch { /* the preset surfaces keep the published description */ }
     try {
       ctx.inject?.(['remote', 'remote.session'], child => {
         REMOTE_SESSION.current = child;

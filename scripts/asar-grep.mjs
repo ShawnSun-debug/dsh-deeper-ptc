@@ -13,6 +13,7 @@
  */
 
 import { readFileSync } from 'node:fs';
+import { parseAsar, walkAsar } from './asar.mjs';
 
 const [archivePath, needle, ...rest] = process.argv.slice(2);
 
@@ -22,23 +23,12 @@ if (!archivePath || !needle) {
 }
 
 const buf = readFileSync(archivePath);
-const headerPickleSize = buf.readUInt32LE(4);
-const jsonLength = buf.readUInt32LE(12);
-const header = JSON.parse(buf.toString('utf8', 16, 16 + jsonLength));
-const dataBase = 8 + headerPickleSize;
-
-function* walk(node, prefix = '') {
-  for (const [name, entry] of Object.entries(node.files ?? {})) {
-    const path = prefix ? `${prefix}/${name}` : name;
-    if (entry.files) yield* walk(entry, path);
-    else yield { path, entry };
-  }
-}
+const { header, dataBase } = parseAsar(buf);
 
 if (needle === '--show') {
   const wanted = rest[0]?.replace(/^\/+/, '');
   const limit = Number(rest[1] ?? 0);
-  for (const { path, entry } of walk(header)) {
+  for (const { path, entry } of walkAsar(header)) {
     if (path !== wanted) continue;
     const text = buf.toString('utf8', dataBase + Number(entry.offset), dataBase + Number(entry.offset) + entry.size);
     process.stdout.write(limit > 0 ? text.split('\n').slice(0, limit).join('\n') : text);
@@ -51,7 +41,7 @@ if (needle === '--show') {
 const all = rest.includes('--all');
 const max = all ? Infinity : 20;
 let hits = 0;
-for (const { path, entry } of walk(header)) {
+  for (const { path, entry } of walkAsar(header)) {
   if (!/\.(js|mjs|cjs|json|yml|yaml|md|ts)$/u.test(path)) continue;
   const start = dataBase + Number(entry.offset);
   const text = buf.toString('utf8', start, start + entry.size);

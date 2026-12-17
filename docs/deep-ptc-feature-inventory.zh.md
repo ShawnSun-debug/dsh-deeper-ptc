@@ -1,5 +1,7 @@
 # Deeper PTC 非预设功能清单
 
+> **历史文档（2.8.8 功能清单，已被 3.x 取代）**：以下快照的对象是当时的 `dsh-deeper-ptc-mode@2.8.8`，不是当前实现。当前包为 `dsh-deeper-ptc@3.6.0`，现状以 [README.md](../README.md) 与 [CHANGELOG.md](../CHANGELOG.md) 为准。已知变化：Deep Group 已在 3.1.0 移除（第 9 节及 `deep_group` 均不再是现状）；之后新增了共享看板 `board` 等工具；TUI 包与主包同版。
+
 对象：本仓库 `dsh-deeper-ptc-mode@2.8.8` 内核。
 范围：**不含**预设本身（persona、`agentPresets` 声明、预设身份兼容/回退、preset 行装配）。
 用途：作为「把这些能力搬进一个独立插件」的范围基线。

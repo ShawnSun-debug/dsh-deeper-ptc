@@ -1,11 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import vm from 'node:vm';
-import { readFileSync } from 'node:fs';
 import React from 'react';
 import Renderer, { act } from 'react-test-renderer';
+import { loadClient } from './harness.mjs';
 
-function fixture({ formValue = {}, commandText = 'v2 · stack · +R3 ~R1', fetch } = {}) {
+function fixture({ formValue = {}, fetch } = {}) {
   let plugin;
   const slots = new Map();
   const calls = [];
@@ -23,14 +22,11 @@ function fixture({ formValue = {}, commandText = 'v2 · stack · +R3 ~R1', fetch
       return true;
     },
   };
-  vm.runInNewContext(readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8'), {
-    fetch,
-    window: { __ModuleLoader__: { load: definition => { plugin = definition.factory(() => React); } } },
-  });
+  plugin = loadClient({ React, fetch });
   const ctx = { uiConversation: { events: { register() {} } }, locale: { bind: () => (key, values) => values ? `${key}${JSON.stringify(values)}` : key, register() {} }, effect: fn => fn(),
     configForms: { get: () => form, whileServed: (names, fn) => fn() },
     remote: {
-      commands: { async execute(...args) { calls.push(args); return { ok: true, value: { result: { kind: 'success', text: commandText } } }; } },
+      commands: { async execute(...args) { calls.push(args); return { ok: true, value: { result: { kind: 'success', text: 'v2 · stack · +R3 ~R1' } } }; } },
       session: { async prompt(request) { prompts.push(request); return { ok: true }; } },
     },
     slots: { inject: (name, callback) => callback(), register: (slot, render) => {
@@ -284,4 +280,26 @@ test('a settled proposal stays in its turn as a read-only history card', async (
     assert.match(shown, /React 18/u);
     assert.match(shown, /React 19/u);
   } finally { await act(async () => view.unmount()); }
+});
+
+test('every settled outcome maps to its own label in the stub and the opened proposal', async () => {
+  const cases = [['approved', 'projectProposalApproved'], ['returned', 'briefReturned'], ['rejected', 'projectProposalRejected'], ['unanswered', 'projectProposalUnanswered']];
+  for (const [outcome, label] of cases) {
+    const f = fixture();
+    const tail = f.slots.get('conversation.chat.node#deeper-ptc-project-proposals');
+    const state = { ...project(), proposals: [], settled: [{ v: 1, id: 'P10', anchor: 7, card: 'stack', title: '技术栈', outcome,
+      created: false, turn: 2, before: [{ id: 'R1', text: 'React 18' }], after: [{ id: 'R1', text: 'React 19' }] }] };
+    let view;
+    await act(async () => { view = Renderer.create(React.createElement(tail.render, { ...tail.slot.inject('deep'), node: { data: { anchor: '7' } },
+      turn: 2, useProjection: key => key === 'deepPtcProject' ? state : undefined,
+      useChat: select => select({ timeline: { turnOrder: [1, 2] } }) })); });
+    try {
+      const stub = JSON.stringify(view.toJSON());
+      assert.ok(stub.includes(label), `${outcome} stub uses ${label}`);
+      await act(async () => view.root.findByProps({ className: 'dpt-cc-pill', 'aria-expanded': false }).props.onClick());
+      const opened = JSON.stringify(view.toJSON());
+      assert.ok(opened.includes(label), `${outcome} opened record uses ${label}`);
+      if (outcome === 'unanswered') assert.ok(!opened.includes('projectProposalRejected'), 'unanswered is not shown as rejected');
+    } finally { await act(async () => view.unmount()); }
+  }
 });

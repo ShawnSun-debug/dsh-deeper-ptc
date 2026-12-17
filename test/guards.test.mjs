@@ -2,11 +2,11 @@
 // dictionaries, and where per-conversation state lives (the 2.6.9 ownership audit, TEST_REPORT.md).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { bridgeHomes, bridgeProblems, conflicts, libSources } from '../scripts/check-live-update.mjs';
 import { contractDifferences } from '../scripts/contract.mjs';
 import { Config } from '../lib/index.mjs';
+import { loadClient } from './harness.mjs';
 
 const json = path => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
 
@@ -47,12 +47,10 @@ test('the contract allows new exported constants but no changed or missing one, 
 });
 
 test('the zh and en client dictionaries have the same keys', () => {
-  const source = readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8');
-  let plugin;
   let dictionaries;
   const anything = () => new Proxy(function () {}, { get: (_t, prop) => (prop === 'then' || typeof prop === 'symbol' ? undefined : anything()), apply: () => anything() });
   const react = { createElement: () => null, Component: class {}, useSyncExternalStore: () => 0 };
-  vm.runInNewContext(source, { window: { __ModuleLoader__: { load: ({ factory }) => { plugin = factory(name => { if (name === 'react') return react; throw new Error(name); }); } } } });
+  const plugin = loadClient({ React: react });
   const ctx = new Proxy({
     locale: { bind: () => key => key, register: (_ns, value) => { dictionaries = value; return () => {}; } },
     effect: run => { try { run(); } catch { /* only the registration matters here */ } },

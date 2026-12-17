@@ -1,7 +1,7 @@
 // Settings → Deeper PTC: the plugin manager card, and the settings page's three modules (basic, skills,
 // cards) with their sections: environment card, notices, appearance, capsule and panel placement,
 // diagnostics, the skill list and the card switches.
-export function createSettingsPage({ React, h, tf, appearancePlugin, getEffects, getEffectsChoice, subscribeEffects, toggleEffects, diagnostics, SkillSwitch, SoundSettings, useFormValue, useFeatures, allowedEnvironments, shellLabel, PLACEMENTS, LOCATIONS, BETTER, PANEL, usePanel, useCompactComposer, resolvePlacement }) {
+export function createSettingsPage({ React, h, tf, appearancePlugin, getEffects, getEffectsChoice, subscribeEffects, toggleEffects, diagnostics, SkillSwitch, SoundSettings, useFormValue, useFeatures, allowedEnvironments, effectiveEnvironment, shellLabel, PLACEMENTS, LOCATIONS, BETTER, PANEL, usePanel, useCompactComposer, resolvePlacement }) {
   function Card({ view, form, t }) {
     const subscribe = React.useCallback(listener => form.subscribe(listener), [form]);
     const read = React.useCallback(() => form.getSnapshot(), [form]);
@@ -54,9 +54,7 @@ export function createSettingsPage({ React, h, tf, appearancePlugin, getEffects,
         setFailed(true); setMessage('failed');
       } finally { setSaving(false); }
     }
-    const effective = environment === 'auto'
-      ? (state.value.hostPlatform === 'win32' ? 'powershell' : state.value.hostPlatform === 'darwin' ? 'zsh' : 'bash')
-      : environment;
+    const effective = effectiveEnvironment(environment, state.value.hostPlatform);
     const choices = (Array.isArray(state.value.shellChoices) ? state.value.shellChoices : [])
       .filter(item => item && item.family === effective && typeof item.id === 'string');
     const showShell = effective !== 'wsl' && choices.length > 0;

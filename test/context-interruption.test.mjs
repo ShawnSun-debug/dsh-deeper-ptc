@@ -8,32 +8,17 @@ import { LEDGER_EVENT, UNANSWERED, blankLedger, foldLedger, latestOf, records, w
 import { installUnanswered } from '../lib/interaction/unanswered.mjs';
 import { INTERRUPTION_PART } from '../lib/context/card-interruption.mjs';
 import { liveParts } from '../lib/context/context-parts.mjs';
+import { memoryLedger } from './harness.mjs';
 
 const logger = { warn() {} };
 const question = { kind: 'question', title: 'Which?', questions: [{ id: 'q', prompt: 'Which?', options: [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }] }] };
 const also = { kind: 'question', title: 'Also?', questions: [{ id: 'x', prompt: 'Also?', options: [{ value: 'y', label: 'Y' }, { value: 'n', label: 'N' }] }] };
-
-function ledger() {
-  let state = blankLedger();
-  let seq = 0;
-  const store = {
-    enabled: () => true,
-    read: () => state,
-    async append(_session, record) { state = foldLedger(state, { type: LEDGER_EVENT, seq: ++seq, data: record }); },
-    async post(_session, id, body, extra = {}) {
-      await store.append(_session, records.show(state, id, body, extra));
-      return { state, version: latestOf(state, id) };
-    },
-  };
-  return store;
-}
-
 const tick = () => new Promise(resolve => setTimeout(resolve, 20));
 const userMessage = (text, seq = 1) => ({ type: 'user/message', seq, data: { source: { kind: 'user' }, content: [{ type: 'text', text }] } });
 const assistantReply = (seq = 2) => ({ type: 'assistant/message', seq, data: { message: { role: 'assistant', content: [{ type: 'text', text: 'noted' }] } } });
 
 function harness() {
-  const store = ledger();
+  const store = memoryLedger();
   const runtime = { store, handlers: new Map(), sources: new Set() };
   const session = { id: 's-interrupt', header: { agentPreset: 'deeper-ptc' } };
   const agent = { session, steer: () => true };

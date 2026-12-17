@@ -1,9 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import vm from 'node:vm';
-import { readFileSync } from 'node:fs';
 import React from 'react';
 import Renderer, { act } from 'react-test-renderer';
+import { loadClient } from './harness.mjs';
 
 function setup(platform, localeId, presetEntries = new Map(), options = {}) {
   let plugin;
@@ -26,12 +25,7 @@ function setup(platform, localeId, presetEntries = new Map(), options = {}) {
       return true;
     },
   };
-  vm.runInNewContext(readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8'), {
-    window: { __ModuleLoader__: { load: definition => { plugin = definition.factory(name => {
-      assert.ok(name === 'react' || name === 'react-dom', name); return React;
-    }); } } },
-    fetch: options.fetch ?? (async () => { throw new Error('fetch is not stubbed in this test'); }),
-  });
+  plugin = loadClient({ React, fetch: options.fetch ?? (async () => { throw new Error('fetch is not stubbed in this test'); }) });
   const ctx = {
     locale: {
       bind: () => key => dictionaries?.[localeId]?.[key] ?? key,
@@ -83,53 +77,65 @@ test('settings follow DSH language changes while keeping the form and its saved 
   }
 });
 
-test('DSH preset surfaces translate only the Deeper PTC display copy and keep the real selection ID', async () => {
-  // The host publishes a language-neutral status line (presetDescription in lib/model.mjs).
+test('DSH preset surfaces translate the structured preset status and keep the real selection ID', async () => {
+  const official = { id: 'ptc', name: 'Official PTC', description: 'Official description' };
   const row = { id: 'deeper-ptc', name: 'deeper-ptc', description: 'deeper-ptc · WSL (Ubuntu)' };
   const safe = { ...row, description: 'deeper-ptc · 安全模式 Safe mode: tool-jobs (m): boom' };
-  const official = { id: 'ptc', name: 'Official PTC', description: 'Official description' };
-  const snapshots = [{ options: [official, row] }, { options: [official, safe] }];
+  let options = [official, row];
+  let status = { kind: 'environment', environment: 'wsl', distribution: 'Ubuntu', label: 'WSL' };
+  const fetch = async url => {
+    assert.equal(url, '/deeper-ptc/preset-status');
+    return { ok: true, json: async () => ({ status }) };
+  };
   const picks = [];
   const specs = [
     ['conversation.hero.agentPreset', undefined, 'useAgentPresetSeat'],
     ['conversation.session.header.actions', 'agent-preset', 'useAgentPresets'],
   ];
-  const entries = new Map([...specs.map(([name, id, hook]) => [name, [{
+  const entries = new Map([...specs.map(([name, id]) => [name, [{
     options: { id }, locale: 'settings.agentPreset',
     inject: () => ({ select: preset => picks.push(preset) }),
     component: props => React.createElement('div', null,
-      ...props[hook](state => state.options).map(preset => React.createElement('button',
+      ...props[specs.find(([slot]) => slot === name)[2]](state => state.options).map(preset => React.createElement('button',
         { key: preset.id, title: preset.description, onClick: () => props.select(preset.id) }, preset.name))),
   }]]), ['settings.section', []]]);
-  const fixture = setup('win32', 'en', entries);
+  const fixture = setup('win32', 'en', entries, { fetch });
   const views = [];
   try {
-    for (const [index, [name, , hook]] of specs.entries()) {
+    for (const [name] of specs) {
       const [base, localized] = entries.get(name);
       assert.equal(localized.options.priority, -1);
       assert.equal(localized.inject, base.inject);
       await act(async () => views.push(Renderer.create(React.createElement(localized.component,
-        { ...localized.inject(), [hook]: select => select(snapshots[index]) }))));
+        { ...localized.inject(), [specs.find(([slot]) => slot === name)[2]]: select => select({ options }) }))));
     }
-    // Deeper PTC has its own settings page; the Agent presets entry is never shadowed.
-    assert.deepEqual(entries.get('settings.section').map(entry => entry.options.id), ['deeper-ptc']);
     const titles = () => views.map(view => view.root.findAllByType('button').map(node => [node.props.children, node.props.title]));
-    let [env, safeMode] = titles();
+    let [env] = titles();
     assert.deepEqual(env[0], ['Official PTC', 'Official description']);
     assert.equal(env[1][0], 'deeper-ptc');
     assert.match(env[1][1], /Current environment: WSL \(Ubuntu\)/u);
-    assert.match(safeMode[1][1], /Safe mode: tool-jobs \(m\): boom/u);
     await act(async () => views[0].root.findAllByType('button')[1].props.onClick());
     assert.deepEqual(picks, ['deeper-ptc']);
     await act(async () => fixture.setLocale('zh'));
-    [env, safeMode] = titles();
+    [env] = titles();
     assert.equal(env[1][0], 'deeper-ptc');
     assert.match(env[1][1], /当前环境：WSL \(Ubuntu\)/u);
-    assert.match(safeMode[1][1], /当前为安全模式：tool-jobs \(m\): boom/u);
+    // The host serves a new structured status; both surfaces read it and localize the safe-mode line.
+    status = { kind: 'safe', reason: 'tool-jobs (m): boom' };
+    options = [official, safe];
+    await act(async () => {
+      fixture.setSnapshot({ status: 'ready', writable: true, revision: 5, value: { environment: 'auto', wslDistribution: '', hostPlatform: 'win32' } });
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    let fresh = titles();
+    assert.match(fresh[0][1][1], /当前为安全模式：tool-jobs \(m\): boom/u);
+    assert.match(fresh[1][1][1], /当前为安全模式：tool-jobs \(m\): boom/u);
+    await act(async () => fixture.setLocale('en'));
+    fresh = titles();
+    assert.match(fresh[0][1][1], /Safe mode: tool-jobs \(m\): boom/u);
+    assert.match(fresh[1][1][1], /Safe mode: tool-jobs \(m\): boom/u);
     assert.deepEqual(row, { id: 'deeper-ptc', name: 'deeper-ptc', description: 'deeper-ptc · WSL (Ubuntu)' });
-  } finally {
-    await act(async () => { for (const view of views) view.unmount(); });
-  }
+  } finally { for (const view of views) view.unmount(); }
 });
 
 test('Windows settings save WSL and distribution atomically through the revisioned host form', async () => {

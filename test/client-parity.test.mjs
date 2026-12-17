@@ -14,6 +14,9 @@ import { SLEEP_COMMAND } from '../lib/sleep/sleep-state.mjs';
 import { CREATIVE_COMMAND } from '../lib/creative/creative-state.mjs';
 import { VIRTUAL_COMMAND } from '../lib/creative/virtual-dsh.mjs';
 import { availableEnvironments } from '../lib/preset/model.mjs';
+import { FEATURE_TREE, FEATURES } from '../lib/core/features.mjs';
+import { FEATURE_OF_KIND, KINDS } from '../lib/interaction/card-features.mjs';
+import { createFeatures } from '../src/client/features.js';
 
 const client = readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8');
 const server = file => readFileSync(new URL(`../lib/${file}`, import.meta.url), 'utf8');
@@ -52,4 +55,12 @@ test('the settings offer the environments the server accepts on each platform', 
   assert.deepEqual(parse(match[1]), availableEnvironments('win32'));
   assert.deepEqual(parse(match[2]), availableEnvironments('linux'));
   assert.deepEqual(parse(match[2]), availableEnvironments('darwin'));
+});
+
+test('the client feature tree and kind features mirror the server tables', () => {
+  const client = createFeatures({ React: {} });
+  assert.deepEqual(client.FEATURE_TREE, FEATURE_TREE);
+  assert.deepEqual(Object.keys(client.FEATURE_TREE), FEATURES);
+  assert.deepEqual(client.FEATURE_OF_KIND, FEATURE_OF_KIND);
+  assert.deepEqual(Object.keys(client.FEATURE_OF_KIND), KINDS);
 });

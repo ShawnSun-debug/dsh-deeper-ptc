@@ -8,6 +8,7 @@ import { ANSWERED, DISMISSED, LEDGER_EVENT, OPEN, STOPPING, UNANSWERED, blankLed
 import { ledgerDigestWithClosed } from '../lib/interaction/dismissed-digest.mjs';
 import { waitingCards } from '../lib/interaction/ledger.mjs';
 import { TASK_EVENT, records as taskRecords } from '../lib/tasks/task-state.mjs';
+import { memoryLedger } from './harness.mjs';
 
 const session = { id: 's1' };
 
@@ -28,22 +29,20 @@ const TASK_CARDS = [['ask', taskAsk], ['confirm', taskConfirm], ['adjust', taskA
 
 // One conversation log: cards and task records in the order the session would hold them.
 function conversation() {
-  let state = blankLedger();
-  let seq = 0;
+  const store = memoryLedger();
   const step = (type, data) => {
-    seq += 1;
-    state = foldLedger(state, { type, seq, data });
-    return { state, seq };
+    const event = store.event({ type, data });
+    return { state: store.read(), seq: event.seq };
   };
   return {
     post(id, body) {
-      step(LEDGER_EVENT, records.show(state, id, body));
-      assert.ok(latestOf(state, id), `the card ${id} was stored`);
+      step(LEDGER_EVENT, records.show(store.read(), id, body));
+      assert.ok(latestOf(store.read(), id), `the card ${id} was stored`);
     },
-    phase(id, phase) { step(LEDGER_EVENT, records.phase(latestOf(state, id), phase)); },
+    phase(id, phase) { step(LEDGER_EVENT, records.phase(latestOf(store.read(), id), phase)); },
     close(status, card) { return step(TASK_EVENT, taskRecords.close(card === undefined ? { status } : { status, card })); },
     event(type, data) { return step(type, data); },
-    state: () => state,
+    state: () => store.read(),
   };
 }
 

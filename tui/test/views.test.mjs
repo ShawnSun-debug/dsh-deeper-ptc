@@ -66,14 +66,14 @@ test('the project view keeps this session proposals and reports stale ones', () 
 });
 
 test('sleep, skills, the composed waiting count and the panels', () => {
-  assert.deepEqual(sleepView({ on: true, phase: 'running', rounds: 40, runs: 1 }), { available: true, on: true, phase: 'running', rounds: 40, runs: 1, ended: '' });
+  assert.deepEqual(sleepView({ on: true, phase: 'running', run: { roundBudget: 40 }, runs: 1 }), { available: true, on: true, phase: 'running', rounds: 40, runs: 1, ended: '' });
   assert.deepEqual(skillsView({ phase: 'deciding', skills: [{ name: 'a' }, { name: 'b', decision: 'keep' }] }).skills.map(s => s.decision), ['', 'keep']);
   const view = composeView({
     deepPtcTask: confirmed,
     deepPtcProject: { path: 'p', exists: true, cards: [], proposals: [{ id: 'P1', card: 'c1', title: 'T', session: '' }] },
     deepPtcCards: { versions: [{ id: 'q1', rev: 1, kind: 'question', phase: 'open', questions: [{}], posted: 1 },
       { id: 'q2', rev: 2, kind: 'question', phase: 'open', to: 'parent', questions: [{}], posted: 2 }] },
-    deepPtcSleep: { on: true, phase: 'running', rounds: 40 },
+    deepPtcSleep: { on: true, phase: 'running', run: { roundBudget: 40 } },
   }, 's1');
   assert.equal(view.waiting, 2);
   assert.equal(view.forParent, 1);

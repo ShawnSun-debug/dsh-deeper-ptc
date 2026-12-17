@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { TASK_EVENT, blankTask, foldTask, records, taskStatus } from '../lib/tasks/task-state.mjs'
 import { PENDING, UNAVAILABLE, installConfirmGate, refusalFor, refusesWork } from '../lib/tasks/task-gate.mjs'
 import { HELD, advancesWork, installExecutionGate } from '../lib/tasks/execution-control.mjs'
-import { CARD_ASK, READ_ONLY, REFUSED, UNCONFIRMED_TOOL_POLICY, isAllowedUnconfirmed, toolNamesOf, unconfirmedAccess } from '../lib/interaction/unconfirmed-policy.mjs'
+import { CARD_ASK, PRE_CARD, READ_ONLY, REFUSED, UNCONFIRMED_TOOL_POLICY, isAllowedUnconfirmed, toolNamesOf, unconfirmedAccess } from '../lib/interaction/unconfirmed-policy.mjs'
 import { CARD_WAITS, installGate } from '../lib/interaction/gate.mjs'
 import { createOutbox } from '../lib/interaction/outbox.mjs'
 
@@ -59,6 +59,9 @@ const WORK = [
   ['project_cards', { action: 'clarify' }], ['project_cards', { action: 'made-up' }], ['project_cards', {}],
   ['context', { op: 'append', text: 'x' }], ['context', { op: 'compact' }], ['context', {}],
   ['deep_ptc_tools', { action: 'made-up' }],
+  ['board', { action: 'post' }], ['board', { action: 'update' }], ['board', { action: 'release' }],
+  ['board', { action: 'complete' }], ['board', { action: 'reopen' }], ['board', { action: 'made-up' }],
+  ['board', {}],
 ]
 const OPEN = [
   ['read', { file_path: 'x' }], ['glob', { pattern: '**' }], ['grep', { pattern: 'x' }], ['read_image', { file_path: 'x.png' }],
@@ -76,6 +79,7 @@ const OPEN = [
   ['task', { action: 'resume' }], ['task', { action: 'report' }], ['task', { action: 'complete' }],
   ['project_cards', { action: 'read' }], ['context', { op: 'list' }], ['deep_ptc_tools', { action: 'search' }],
   ['deep_ptc_tools', { action: 'skills' }], ['deep_ptc_tools', { action: 'load' }],
+  ['board', { action: 'list' }], ['board', { action: 'get', id: 'T1' }], ['board', { action: 'claim', id: 'T1' }],
   ['run_code', { code: 'await tools.read({ file_path: "x" })' }],
 ]
 
@@ -89,7 +93,7 @@ function gate(state) {
   return (name, args = {}) => pre({ name, arguments: args, agent: { session } }, allow)
 }
 
-test('the whitelist is one exported table with three classes, and composite tools are judged by action', () => {
+test('the whitelist is one exported table with four classes, and composite tools are judged by action', () => {
   assert.ok(Object.isFrozen(UNCONFIRMED_TOOL_POLICY), 'the policy is exported and frozen')
   assert.deepEqual(toolNamesOf(READ_ONLY).slice(0, 3), ['read', 'glob', 'grep'])
   assert.ok(toolNamesOf(READ_ONLY).includes('run_code'), 'the program entry is allowed')
@@ -119,6 +123,13 @@ test('the whitelist is one exported table with three classes, and composite tool
   assert.equal(unconfirmedAccess('context', { op: 'append' }), REFUSED, 'a mixed tool is refused outside its read-only action')
   assert.equal(unconfirmedAccess('deep_ptc_tools', { action: 'search' }), READ_ONLY)
   assert.equal(unconfirmedAccess('deep_ptc_tools', { action: 'nope' }), REFUSED)
+  assert.equal(unconfirmedAccess('board', { action: 'list' }), READ_ONLY)
+  assert.equal(unconfirmedAccess('board', { action: 'get', id: 'T1' }), READ_ONLY)
+  assert.equal(unconfirmedAccess('board', { action: 'claim', id: 'T1' }), PRE_CARD)
+  for (const action of ['post', 'update', 'release', 'complete', 'reopen', 'made-up']) {
+    assert.equal(unconfirmedAccess('board', { action }), REFUSED, `board ${action}`)
+  }
+  assert.equal(unconfirmedAccess('board', {}), REFUSED)
 })
 
 test('run_code is the allowed program entry; each nested tool call is still judged at pre-execute', () => {
@@ -168,6 +179,13 @@ test('a user message after confirmation keeps the card confirmed and the gate op
   const at = gate(state)
   assert.equal(at('write', { file_path: 'x.txt', content: 'x' }).kind, 'allow')
   assert.equal(at('pwsh', { command: 'Get-ChildItem' }).kind, 'allow')
+})
+
+test('a confirmed task card opens every board action', () => {
+  const at = gate(confirmed().state())
+  for (const action of ['list', 'get', 'post', 'claim', 'update', 'release', 'complete', 'reopen']) {
+    assert.equal(at('board', { action, id: 'T1' }).kind, 'allow', action)
+  }
 })
 
 test('the refusal names the state, the next step and that pwsh is unavailable even for read-only commands', () => {
