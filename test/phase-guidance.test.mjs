@@ -103,12 +103,18 @@ test('the prompt tool lists are generated from the confirmation gate permission 
     assert.ok(taskLine.includes('`' + action + '`'), 'task ' + action);
     assert.equal(unconfirmedAccess('task', { action }), cls, 'the table agrees for task ' + action);
   }
-  for (const tool of ['project_cards', 'context', 'deep_ptc_tools']) {
+  for (const tool of ['project_cards', 'context', 'deep_ptc_tools', 'board']) {
     const row = line('`' + tool + '`');
     for (const [action, cls] of Object.entries(UNCONFIRMED_TOOL_POLICY[tool])) {
       if (action === 'default' || cls === REFUSED) continue;
       assert.ok(row.includes(action), tool + ' ' + action);
     }
+  }
+  const boardRow = line('`board`');
+  assert.match(boardRow, /在任务卡确认前可用 action/u);
+  for (const action of ['list', 'get', 'claim']) assert.ok(boardRow.includes('`' + action + '`'), 'board ' + action);
+  for (const action of ['post', 'update', 'release', 'complete', 'reopen']) {
+    assert.ok(boardRow.includes('`' + action + '`'), 'board ' + action + ' is named as waiting for the card');
   }
   assert.equal(unconfirmedAccess('task', { action: 'complete', verdicts: [{ id: 'G1', pass: true }] }), REFUSED);
   assert.match(PHASE_RULES, /带 verdict 的 complete/u);
