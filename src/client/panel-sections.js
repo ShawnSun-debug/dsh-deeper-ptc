@@ -65,7 +65,7 @@ export function createPanelSections({ React, h, tf, commandCode, stripCode, comm
     const environment = value.environment ?? 'auto';
     const editingBash = platform === 'win32' && (environment === 'bash' || bashPath !== undefined);
     const bashDraft = bashPath ?? value.shellExecutable ?? '';
-    const effective = effectiveEnvironment(environment, platform);
+    const effective = effectiveEnvironment(environment, platform, value.hostArch);
     const choices = (Array.isArray(value.shellChoices) ? value.shellChoices : []).filter(item => item && typeof item.id === 'string');
     const disabled = !state.writable || saving;
     const savedDistribution = value.wslDistribution ?? '';
@@ -90,7 +90,7 @@ export function createPanelSections({ React, h, tf, commandCode, stripCode, comm
       }
       setBashPath(undefined);
       if (next === environment) return;
-      const family = effectiveEnvironment(next, platform);
+      const family = effectiveEnvironment(next, platform, value.hostArch);
       const current = choices.find(item => item.id === value.shellExecutable);
       const ops = [{ op: 'set', path: ['environment'], value: next }];
       // A shell picked for another family would not apply; fall back to the official lookup.
@@ -122,7 +122,7 @@ export function createPanelSections({ React, h, tf, commandCode, stripCode, comm
     return h('section', { className: 'dpt-side-section', 'aria-label': t('environment') },
       h('div', { className: 'dpt-side-label' }, h('span', null, t('environment')), h('span', { className: 'dpt-side-hint', title: t('envThisSession') }, t('envForNew'))),
       h('div', { className: 'dpt-seg', role: 'radiogroup', 'aria-label': t('environment') },
-        ...allowedEnvironments(platform).map(option => h('button', { key: option, type: 'button', role: 'radio', className: 'dpt-seg-btn',
+        ...allowedEnvironments(platform, value.hostArch).map(option => h('button', { key: option, type: 'button', role: 'radio', className: 'dpt-seg-btn',
           'aria-checked': option === (editingBash ? 'bash' : environment), disabled,
           title: t(platform === 'win32' && option === 'bash' ? 'windowsBash' : option),
           onClick: () => choose(option) }, envLabel(option, t)))),
@@ -325,7 +325,7 @@ export function createPanelSections({ React, h, tf, commandCode, stripCode, comm
           user: config?.user || t('sshUserNeeded'), alias: item.host });
       } else {
         const value = settings.value;
-        const powershell = effectiveEnvironment(value?.environment ?? 'auto', value?.hostPlatform) === 'powershell';
+        const powershell = effectiveEnvironment(value?.environment ?? 'auto', value?.hostPlatform, value?.hostArch) === 'powershell';
         const quoteEscape = powershell ? "''" : "'\\''";
         const host = "'" + item.host.replaceAll("'", quoteEscape) + "'";
         text = `ssh -o BatchMode=yes -o ConnectTimeout=10 -o ConnectionAttempts=1 -- ${host} hostname`;

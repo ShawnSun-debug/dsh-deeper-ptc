@@ -79,3 +79,25 @@ test('safe mode keeps the selected shell unless the execution rows failed', () =
   assert.ok(!touchesExecution('tool-jobs (dsh-deeper-ptc/jobs-tool): boom'));
   assert.ok(!touchesExecution('reachability (dsh-deeper-ptc/guard): boom'));
 });
+
+test('card commands accept the bundled fl_bash tool result shape', async () => {
+  const agent = { id: 'fl-bash-session' };
+  const invocation = { agent, signal: new AbortController().signal, commandId: 'button-2', command: 'echo ok', description: 'Say ok' };
+  let result = { value: { exitCode: 0, stdout: 'ok\n', stderr: '', timedOut: false, truncated: false } };
+  const ctx = { tools: { definitions(scope) { assert.equal(scope, agent); return [{ name: 'fl_bash' }]; } } };
+  let seen;
+  const load = async () => ({
+    ToolExecutionPipeline: class {},
+    executeToolBatch: async input => {
+      assert.equal(input.calls[0].name, 'fl_bash');
+      seen = JSON.parse(input.calls[0].arguments);
+      return { results: [{ result }] };
+    },
+  });
+  assert.deepEqual(await runCardCommand(ctx, invocation, load), { command: 'ok' });
+  assert.deepEqual(seen, { command: 'echo ok', description: 'Say ok', timeoutMs: 30_000 });
+  result = { value: { exitCode: 3, stderr: 'first line\nsecond line', timedOut: false } };
+  await assert.rejects(runCardCommand(ctx, invocation, load), /first line/u);
+  result = { value: { exitCode: 124, stderr: '', timedOut: true } };
+  await assert.rejects(runCardCommand(ctx, invocation, load), /cancelled or timed out/u);
+});

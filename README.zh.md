@@ -1,6 +1,6 @@
 # Deeper PTC
 
-[English](README.md) · MIT · **3.6.0**
+[English](README.md) · MIT · **3.7.0**
 
 [更新日志](CHANGELOG.md) · [兼容性](COMPATIBILITY.md) · [测试报告](TEST_REPORT.md)
 
@@ -14,7 +14,7 @@ Deeper PTC 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harnes
 
 | | 上游 `dsh-deep-ptc-mode` | 本仓库 `dsh-deeper-ptc` |
 | --- | --- | --- |
-| 包名 | `dsh-deep-ptc-mode`，最新 2.9.8 | `dsh-deeper-ptc`，另立版本线（3.6.0） |
+| 包名 | `dsh-deep-ptc-mode`，最新 2.9.8 | `dsh-deeper-ptc`，另立版本线（3.7.0） |
 | 内核 | Deep PTC 模式 | 同一份内核，起点是 2.8.8 那条线，同步到 2.9.8 |
 | 人格 | 官方 PTC 人格 | 另有**融合人格**，开关 `personaFusion`，默认开 |
 | 计划闸门 | 无 | **改文件之前要你批准计划**，开关 `planGate`，默认开 |
@@ -47,7 +47,7 @@ Deeper PTC 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harnes
 ## 安装或升级
 
 ```js
-plugin_manager({ action: "install_bundle", target: "dsh-deeper-ptc@3.6.0" })
+plugin_manager({ action: "install_bundle", target: "dsh-deeper-ptc@3.7.0" })
 // 或者从本地检出、本地压缩包安装：
 plugin_manager({ action: "install_bundle", target: "C:\\path\\to\\dsh-deeper-ptc" })
 ```
@@ -61,13 +61,15 @@ plugin_manager({ action: "install_bundle", target: "C:\\path\\to\\dsh-deeper-ptc
 ```yaml
 - id: deeper-ptc-settings
   config:
-    environment: auto       # auto | wsl | powershell | zsh | bash
+    environment: auto       # auto | fl-bash | wsl | powershell | zsh | bash
     wslDistribution: ''     # 留空用 Windows 默认发行版
     shellExecutable: ''     # 留空沿用官方查找
     personaFusion: true     # false 退回官方 PTC 人格
     planGate: true          # false 允许不经批准直接改文件
     sharedBoard: true       # false 关闭工作区共享看板与 board 工具
 ```
+
+Windows x64 上，`auto` 会选择内置的 `fl_bash` 执行环境：由 `flash-sh.exe` 驱动的 Bash 兼容 `fl_bash` 工具（fl-bash 1.0.6，取自 dsh-flash-presets v0.4.2）。Windows ARM64 保持 PowerShell，macOS 保持 Zsh，Linux 保持 Bash；显式选择不变。详见[第三方声明](THIRD_PARTY_NOTICES.md)。
 
 功能开关是一棵树——卡片、提问卡、任务系统、深度睡眠，以及挂在项目卡下的共享看板——默认全开。关掉父级会保留你对子级的选择。设置页用带版本号的原子写入，优先用它而不是手改文件。
 
@@ -79,7 +81,7 @@ plugin_manager({ action: "install_bundle", target: "C:\\path\\to\\dsh-deeper-ptc
 - **共享看板。** 对话之间交接用的工作项：一个对话发布票据，同工作区的其他对话可以看见并领取；任务卡仍留在对话内。
 - **深度睡眠。** 一次问完所有悬着的问题，然后让模型自主工作到你定的目标完成为止。
 - **虚拟 DSH。** 一个隔离的 Harness，装上你的插件供你测试，不影响你正在用的那个。
-- **执行环境。** `auto`、PowerShell、bash、zsh、WSL，或你指定的 shell。
+- **执行环境。** `fl_bash`（Windows x64 默认）、PowerShell、bash、zsh、WSL，或你指定的 shell。
 - **按需加载的技能与工具。** 本插件与宿主能加载的技能都列在设置里，各自有模型可见性开关；工具在任务需要时才加载。
 - **面板、音效、SSH、产出文件。** 侧栏看运行状态，提示音可以换成你自己的，SSH 会话作为受管任务，模型产出的文件可直接取用。
 
@@ -99,7 +101,7 @@ plugin_manager({ action: "install_bundle", target: "C:\\path\\to\\dsh-deeper-ptc
 
 ## 终端包
 
-`dsh-deeper-ptc-tui` 用同一份内核为 dsh-TUI 构建，并与主包同步发版（本次为 3.6.0-tui，对应主包 3.6.0）。它跳过仅桌面与 Web 的层（通知、音效、DSH Go、Web 路由），并且长期策略上不实现深度创造模式与虚拟 DSH。见 [tui/README.md](tui/README.md)。
+`dsh-deeper-ptc-tui` 用同一份内核为 dsh-TUI 构建，并与主包同步发版（本次为 3.7.0-tui，对应主包 3.7.0）。它跳过仅桌面与 Web 的层（通知、音效、DSH Go、Web 路由），并且长期策略上不实现深度创造模式与虚拟 DSH。见 [tui/README.md](tui/README.md)。
 
 ## 开发
 

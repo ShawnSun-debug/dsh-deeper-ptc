@@ -247,13 +247,15 @@ window.__ModuleLoader__.load({ id: 'dsh-deeper-ptc', factory: require => {
 
   // The execution environment for Deeper PTC sessions created from now on. It writes the same host
   // settings form as the plugin settings page; a session keeps the environment it was created with.
-  const ENV_SHORT = { auto: 'envAuto', wsl: 'WSL', powershell: 'PowerShell', zsh: 'Zsh', bash: 'Bash' };
+  const ENV_SHORT = { auto: 'envAuto', 'fl-bash': 'fl_bash', wsl: 'WSL', powershell: 'PowerShell', zsh: 'Zsh', bash: 'Bash' };
   const NO_FORM = { status: 'unavailable' };
   const noSubscribe = () => () => {};
   const noSnapshot = () => NO_FORM;
-  const allowedEnvironments = platform => platform === 'win32' ? ['auto', 'wsl', 'powershell', 'bash'] : ['auto', 'zsh', 'bash'];
-  const effectiveEnvironment = (environment, platform) => environment !== 'auto' ? environment
-    : platform === 'win32' ? 'powershell' : platform === 'darwin' ? 'zsh' : 'bash';
+  const allowedEnvironments = (platform, arch) => platform === 'win32'
+    ? (arch === 'x64' ? ['auto', 'fl-bash', 'wsl', 'powershell', 'bash'] : ['auto', 'wsl', 'powershell', 'bash'])
+    : ['auto', 'zsh', 'bash'];
+  const effectiveEnvironment = (environment, platform, arch) => environment !== 'auto' ? environment
+    : platform === 'win32' ? (arch === 'x64' ? 'fl-bash' : 'powershell') : platform === 'darwin' ? 'zsh' : 'bash';
   const envLabel = (value, t) => value === 'auto' ? t('envAuto') : ENV_SHORT[value] ?? value;
   // @client panel-sections
   const { ToolStateControls, EnvironmentSection, BackgroundJobs, LiveBackgroundJobs, OutputsSection, SshSection, CreativeSection, ProjectSection, DeepSleepSection } = createPanelSections({ React, h, tf, commandCode, stripCode, commandText, HOST, PLUGIN, SkillSwitch, commandError, commandResult, commandFailure, useFormValue, allowedEnvironments, effectiveEnvironment, envLabel, shellLabel, useSettingsForm, projectionValue, openConversationTab });

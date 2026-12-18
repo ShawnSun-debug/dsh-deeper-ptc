@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { PHASE_RULES, PHASE_SECTION_NAME, PHASE_SECTION_ORDER, installPhaseRules } from '../lib/plan/phase-rules.mjs';
 import { PLAN_TEXT, SECTION_NAME as PLAN_SECTION_NAME, SECTION_ORDER as PLAN_SECTION_ORDER, installPlanGate } from '../lib/plan/plan-gate.mjs';
 import { TASK_GUIDANCE } from '../lib/tasks/task-text.mjs';
+import { PENDING } from '../lib/tasks/task-gate.mjs';
 import { CARD_ASK, READ_ONLY, REFUSED, UNCONFIRMED_TOOL_POLICY, toolNamesOf, unconfirmedAccess } from '../lib/interaction/unconfirmed-policy.mjs';
 
 function harness() {
@@ -145,6 +146,38 @@ test('the plan gate, the task card and the phase rules state one order and one p
   }
   assert.doesNotMatch(TASK_GUIDANCE, /\*\*Ask, file, confirm, then work\.\*\*/u);
   assert.doesNotMatch(TASK_GUIDANCE, /Reading and searching are fine, and so is asking/u);
+});
+
+test('the hardened rules name the red lines, no-bypass paths, self-check and recovery', () => {
+  for (const phrase of [
+    '绝对红线：没有用户已确认的任务卡，就不得执行任何命令',
+    '许可表没有明确允许的，一律当作禁止',
+    '不得“先做再补卡”',
+    '不得把 shell 或 Node 当作“只读调查”',
+    '`node:fs`', '`node:child_process`', '`eval`', '`new Function`', '`fetch`',
+    '不得把“没被拒绝”',
+    '用户一般的“好的/继续/开始/直接做/不用问了”',
+    '只有任务确认卡自己的确认结果才算确认',
+    '被闸门拒绝后，不得换工具',
+    '不得修改、伪造或绕过任务卡状态',
+    '动手前自检',
+    '绕过任务卡不会因为结果正确就变成合规',
+    '这份清单里没有运行命令',
+  ]) assert.ok(PHASE_RULES.includes(phrase), phrase);
+  assert.ok(PHASE_RULES.length > 4000, 'the constraints are spelled out instead of trimmed');
+});
+
+test('the plan gate, task guidance and refusal all say a plan or a quiet gate is not permission', () => {
+  assert.match(PLAN_TEXT, /计划闸门覆盖所有改状态的方式/u);
+  assert.match(PLAN_TEXT, /计划批准不是任务卡确认/u);
+  assert.match(PLAN_TEXT, /发出计划提问卡后必须真的停下等待回答/u);
+  assert.match(TASK_GUIDANCE, /A plan approval is not a task card confirmation/u);
+  assert.match(TASK_GUIDANCE, /No confirmed card, no work/u);
+  assert.match(TASK_GUIDANCE, /do not use `node:fs`/u);
+  assert.match(TASK_GUIDANCE, /Pre-call check/u);
+  assert.match(TASK_GUIDANCE, /A good result never makes a bypass compliant/u);
+  assert.match(PENDING, /A plan approval, an ordinary typed yes or a tool not being refused is not confirmation/u);
+  assert.match(PENDING, /Do not retry a refused call through another tool/u);
 });
 
 test('the recorded prompt snapshot carries the phase rules for Deeper PTC only, with the old clauses gone', () => {

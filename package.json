@@ -1,6 +1,6 @@
 {
   "name": "dsh-deeper-ptc",
-  "version": "3.6.0",
+  "version": "3.7.0",
   "description": "Deeper PTC for DeepSeek Harness: Deep Group multi-CLI collaboration (Codex, Claude Code, Antigravity) with MCP bridge, card-based messaging and user-authorized delegation; unified card waiting via a pre-step gate, the Deep task system, subagent task cards, interruptible jobs, selectable shells, interactive cards, project cards, per-skill model visibility, deep sleep mode, alert sounds, on-demand tools and skills, and a virtual DSH for testing plugins.",
   "type": "module",
   "keywords": [
@@ -62,8 +62,11 @@
     "README.zh.md",
     "CHANGELOG.md",
     "assets/icon.png",
+    "assets/icon.jpg",
     "TEST_REPORT.md",
-    "COMPATIBILITY.md"
+    "COMPATIBILITY.md",
+    "THIRD_PARTY_NOTICES.md",
+    "vendor"
   ],
   "engines": {
     "node": ">=24",
@@ -97,6 +100,7 @@
     "./preset-compat": "./lib/preset/preset-compat.mjs",
     "./skill-context": "./lib/skill/skill-context.mjs",
     "./environment": "./lib/environment/environment.mjs",
+    "./fl-bash": "./lib/environment/fl-bash.mjs",
     "./lab": "./lib/creative/lab.mjs",
     "./bundled-skills": "./lib/skill/bundled-skills.mjs",
     "./skill-manager": "./lib/skill/skill-manager.mjs",
@@ -109,6 +113,7 @@
     "./virtual-dsh-tool": "./lib/creative/virtual-dsh-tool.mjs",
     "./client": "./lib/client.js",
     "./locale/*.json": "./locale/*.json",
+    "./icon": "./assets/icon.jpg",
     "./package.json": "./package.json",
     "./creative-tool": "./lib/creative/creative-tool.mjs"
   },

@@ -49,12 +49,11 @@ test('the client calls the routes the server serves', () => {
 });
 
 test('the settings offer the environments the server accepts on each platform', () => {
-  const match = /const allowedEnvironments = platform => platform === 'win32' \? (\[[^\]]*\]) : (\[[^\]]*\]);/u.exec(client);
-  assert.ok(match, 'allowedEnvironments is defined');
-  const parse = list => JSON.parse(list.replaceAll("'", '"'));
-  assert.deepEqual(parse(match[1]), availableEnvironments('win32'));
-  assert.deepEqual(parse(match[2]), availableEnvironments('linux'));
-  assert.deepEqual(parse(match[2]), availableEnvironments('darwin'));
+  const js = list => '[' + list.map(entry => `'${entry}'`).join(', ') + ']';
+  assert.ok(client.includes(`? (arch === 'x64' ? ${js(availableEnvironments('win32', 'x64'))} : ${js(availableEnvironments('win32', 'arm64'))})`), 'Windows x64/ARM64 lists are in the client');
+  assert.ok(client.includes(`: ${js(availableEnvironments('linux'))};`), 'the non-Windows list is in the client');
+  assert.ok(client.includes("platform === 'win32' ? (arch === 'x64' ? 'fl-bash' : 'powershell') : platform === 'darwin' ? 'zsh' : 'bash';"));
+  assert.deepEqual(availableEnvironments('linux'), availableEnvironments('darwin'));
 });
 
 test('the client feature tree and kind features mirror the server tables', () => {

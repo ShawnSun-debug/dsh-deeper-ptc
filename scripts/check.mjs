@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
-import { availableEnvironments, deriveDeepPtc, personaFrom, PRESET_META, presetDescription, SHELL_ROWS, STATUS_SEPARATOR, SHELL_TOOLS, walkRows } from '../lib/preset/model.mjs';
+import { availableEnvironments, deriveDeepPtc, personaFrom, PRESET_META, presetDescription, resolveEnvironment, SHELL_ROWS, STATUS_SEPARATOR, SHELL_TOOLS, walkRows } from '../lib/preset/model.mjs';
 import { OFFICIAL_PACKAGE, OFFICIAL_PRESET_ID, parseOfficialPreset } from '../lib/preset/upstream.mjs';
 
 const root = new URL('../', import.meta.url);
@@ -137,14 +137,24 @@ export function assertDerivation(upstream, preset, { environment = 'wsl', wslDis
   }
 
   // The Deeper PTC additions are present exactly once and carry the expected shape.
+  const resolvedEnvironment = environment === 'auto' ? resolveEnvironment(environment, platform, more.hostArch ?? process.arch) : environment;
   if (grouped) {
     assert.equal(execution.length, 1, 'one isolated execution group');
-    const [executor, terminal] = execution[0].config.filter(row => !String(row.id).startsWith('execution'));
-    assert.ok(executor && terminal, 'executor and terminal rows');
-    const kind = environment === 'powershell' || (environment === 'auto' && platform === 'win32') ? 'pwsh' : 'bash';
-    const officialTool = upstreamRows.find(row => SHELL_TOOLS[kind].ids.includes(row.id) || SHELL_TOOLS[kind].names.includes(row.name));
-    assert.equal(terminal.config.upstream, officialTool?.name, `terminal loads the official ${kind} tool`);
-    assert.doesNotMatch(JSON.stringify(executor), /dsh-tool-/u, 'executor comes from the base declaration');
+    const groupRows = execution[0].config.filter(row => !String(row.id).startsWith('execution'));
+    if (resolvedEnvironment === 'fl-bash') {
+      const flBash = groupRows.find(row => row.name === 'dsh-deeper-ptc/fl-bash');
+      assert.ok(flBash, 'fl_bash tool row');
+      assert.equal(flBash.config?.enabled, true);
+      assert.equal(groupRows.length, 1, 'fl_bash is the only tool row in its execution group');
+      assert.equal(execution[0].config.find(row => row.id === 'execution-instructions')?.config?.environment, 'fl-bash');
+    } else {
+      const [executor, terminal] = groupRows;
+      assert.ok(executor && terminal, 'executor and terminal rows');
+      const kind = resolvedEnvironment === 'powershell' ? 'pwsh' : 'bash';
+      const officialTool = upstreamRows.find(row => SHELL_TOOLS[kind].ids.includes(row.id) || SHELL_TOOLS[kind].names.includes(row.name));
+      assert.equal(terminal.config.upstream, officialTool?.name, `terminal loads the official ${kind} tool`);
+      assert.doesNotMatch(JSON.stringify(executor), /dsh-tool-/u, 'executor comes from the base declaration');
+    }
   }
   // Every Deeper PTC row must name a module that exists AND is exported: the package's exports map is a
   // whitelist, so a row whose subpath is missing fails to load and the preset silently falls back to
@@ -162,7 +172,7 @@ export function assertDerivation(upstream, preset, { environment = 'wsl', wslDis
   assert.equal(guard[0].config.foregroundSeconds, foregroundSeconds);
   const compatibility = derivedRows.filter(row => row.name === 'dsh-deeper-ptc/tool-compatibility');
   assert.equal(compatibility.length, 1, 'one scoped compatibility observer, no extra capability');
-  assert.equal(preset.description, presetDescription({ kind: 'environment', environment, distribution: wslDistribution }));
+  assert.equal(preset.description, presetDescription({ kind: 'environment', environment: resolvedEnvironment, distribution: wslDistribution }));
 
   // Top-level order among untouched rows is preserved.
   const upstreamOrder = upstream.plugins.filter(row => !isPersona(row) && !isShell(row)).map(row => row.id);
@@ -204,15 +214,16 @@ export function check(upstreamPath) {
 
   let environmentsChecked = 0;
   for (const platform of ['win32', 'darwin', 'linux']) {
-    for (const environment of availableEnvironments(platform)) {
-      const shellExecutable = platform === 'win32' && environment === 'bash' ? 'C:/niubash/bash.exe' : '';
-      const { preset, report } = deriveDeepPtc(upstream, { environment, wslDistribution: '', shellExecutable }, platform);
-      const resolved = environment === 'auto'
-        ? (platform === 'win32' ? 'powershell' : platform === 'darwin' ? 'zsh' : 'bash')
-        : environment;
-      assertDerivation(upstream, preset, { environment: resolved, platform, shellExecutable });
-      if (report.replacedShellRows.length === 0) throw new Error('official shell rows were not found; review the declaration');
-      environmentsChecked++;
+    const arches = platform === 'win32' ? ['x64', 'arm64'] : [process.arch];
+    for (const arch of arches) {
+      for (const environment of availableEnvironments(platform, arch)) {
+        const shellExecutable = platform === 'win32' && environment === 'bash' ? 'C:/niubash/bash.exe' : '';
+        const { preset, report } = deriveDeepPtc(upstream, { environment, wslDistribution: '', shellExecutable, hostArch: arch }, platform);
+        const resolved = resolveEnvironment(environment, platform, arch);
+        assertDerivation(upstream, preset, { environment: resolved, platform, shellExecutable, hostArch: arch });
+        if (report.replacedShellRows.length === 0) throw new Error('official shell rows were not found; review the declaration');
+        environmentsChecked++;
+      }
     }
   }
   return {

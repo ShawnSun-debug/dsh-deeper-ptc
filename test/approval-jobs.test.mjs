@@ -99,3 +99,18 @@ test('waiting on an approval job ends when it settles, on timeout, or when the u
   assert.equal(done.job.status, 'failed');
   assert.match(done.text, /exit 3[\s\S]*\[stderr\]\nboom/u);
 });
+
+test('fl_bash escalations become approval jobs and raw tool output is reported', async () => {
+  const { ctx, jobs, pending, flush } = harness();
+  const call = { ...escalation(), name: 'fl_bash' };
+  assert.equal(isEscalation(call), true);
+  const text = jobs.intercept(ctx, call);
+  assert.match(text, /approval job approval-1/u);
+  await flush();
+  assert.equal(pending[0].call.name, 'fl_bash');
+  pending[0].resolve({ results: [{ result: { value: { exitCode: 0, stdout: 'ok', stderr: '', timedOut: false, truncated: false } } }] });
+  await flush();
+  const read = await jobs.read('agent-1', 'approval-1');
+  assert.equal(read.job.status, 'completed');
+  assert.match(read.text, /approved and finished \(exit 0\)\nok/u);
+});

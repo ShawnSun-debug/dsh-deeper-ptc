@@ -1,6 +1,6 @@
 # Deeper PTC
 
-[中文](README.zh.md) · MIT · **3.6.0**
+[中文](README.zh.md) · MIT · **3.7.0**
 
 [Changelog](CHANGELOG.md) · [Compatibility](COMPATIBILITY.md) · [Test report](TEST_REPORT.md)
 
@@ -14,7 +14,7 @@ Upstream is **[`dsh-deep-ptc-mode`](https://github.com/lishize20040802-rgb/dsh-d
 
 | | Upstream `dsh-deep-ptc-mode` | This repository `dsh-deeper-ptc` |
 | --- | --- | --- |
-| Package | `dsh-deep-ptc-mode`, latest 2.9.8 | `dsh-deeper-ptc`, its own version line (3.6.0) |
+| Package | `dsh-deep-ptc-mode`, latest 2.9.8 | `dsh-deeper-ptc`, its own version line (3.7.0) |
 | Kernel | Deep PTC mode | the same kernel from the 2.8.8 line, synced through 2.9.8 |
 | Persona | the official PTC persona | plus a **fusion persona**, switch `personaFusion`, default on |
 | Plan gate | none | **file-changing work waits for an approved plan**, switch `planGate`, default on |
@@ -47,7 +47,7 @@ What stays out, because this branch removed Deep Group (3.1.0): 2.8.9's Codex st
 ## Install or upgrade
 
 ```js
-plugin_manager({ action: "install_bundle", target: "dsh-deeper-ptc@3.6.0" })
+plugin_manager({ action: "install_bundle", target: "dsh-deeper-ptc@3.7.0" })
 // or from a checkout or an archive:
 plugin_manager({ action: "install_bundle", target: "C:\\path\\to\\dsh-deeper-ptc" })
 ```
@@ -61,13 +61,15 @@ Settings live in the active profile's Cordis patch:
 ```yaml
 - id: deeper-ptc-settings
   config:
-    environment: auto       # auto | wsl | powershell | zsh | bash
+    environment: auto       # auto | fl-bash | wsl | powershell | zsh | bash
     wslDistribution: ''     # blank uses the Windows default
     shellExecutable: ''     # blank keeps the official lookup
     personaFusion: true     # false restores the official PTC persona
     planGate: true          # false lets the model edit without an approved plan
     sharedBoard: true       # false turns off the workspace board and its board tool
 ```
+
+On Windows x64, `auto` selects the bundled `fl_bash` environment: the Bash-compatible `fl_bash` tool backed by `flash-sh.exe` (fl-bash 1.0.6, vendored from dsh-flash-presets v0.4.2). Windows ARM64 keeps PowerShell, macOS keeps Zsh, and Linux keeps Bash; explicit choices are unchanged. See [third-party notices](THIRD_PARTY_NOTICES.md).
 
 Feature switches form a tree — cards, then question cards, then the task system, then deep sleep, plus the shared board under project cards — and all default to on. Turning a parent off leaves your choice for the children intact. The settings page writes these with revisioned, atomic updates; prefer it over editing the file by hand.
 
@@ -79,7 +81,7 @@ Feature switches form a tree — cards, then question cards, then the task syste
 - **Shared board.** Work handed from one conversation to another: a conversation publishes a ticket, and other conversations in the same workspace can see it and claim it. Task cards stay inside each conversation.
 - **Deep sleep.** Ask every open question in one batch, then let the model work unattended until the objective is done.
 - **Virtual DSH.** An isolated Harness that mounts your plugin so you can test it without touching the one you are using.
-- **Execution environments.** `auto`, PowerShell, bash, zsh, WSL, or a shell of your own.
+- **Execution environments.** `fl_bash` (the Windows x64 default), PowerShell, bash, zsh, WSL, or a shell of your own.
 - **Skills and tools on demand.** Every skill this plugin and the host can load is listed in settings with its own model-visibility switch; tools load when a task needs them.
 - **Panel, sounds, SSH, output files.** A side panel for the run, alert sounds you can replace with your own, SSH sessions as managed jobs, and files the model produced.
 
@@ -99,7 +101,7 @@ Plugins that reorder, replace or trim the context (billion-context and similar c
 
 ## The terminal package
 
-`dsh-deeper-ptc-tui` is built from the same kernel for dsh-TUI and released alongside the main package (3.6.0-tui with 3.6.0). It skips desktop- and web-only layers (notices, sounds, DSH Go, web routes) and by long-term policy never implements deep creative mode or the virtual DSH. See [tui/README.md](tui/README.md).
+`dsh-deeper-ptc-tui` is built from the same kernel for dsh-TUI and released alongside the main package (3.7.0-tui with 3.7.0). It skips desktop- and web-only layers (notices, sounds, DSH Go, web routes) and by long-term policy never implements deep creative mode or the virtual DSH. See [tui/README.md](tui/README.md).
 
 ## Development
 

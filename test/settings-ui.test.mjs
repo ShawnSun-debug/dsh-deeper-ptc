@@ -8,7 +8,7 @@ function setup(platform, localeId, presetEntries = new Map(), options = {}) {
   let plugin;
   let Card;
   let snapshot = { status: 'ready', writable: true, revision: 4,
-    value: { environment: 'auto', wslDistribution: '', hostPlatform: platform } };
+    value: { environment: 'auto', wslDistribution: '', hostPlatform: platform, hostArch: 'x64' } };
   const listeners = new Set();
   const localeListeners = new Set();
   let revision = 0;
@@ -124,7 +124,7 @@ test('DSH preset surfaces translate the structured preset status and keep the re
     status = { kind: 'safe', reason: 'tool-jobs (m): boom' };
     options = [official, safe];
     await act(async () => {
-      fixture.setSnapshot({ status: 'ready', writable: true, revision: 5, value: { environment: 'auto', wslDistribution: '', hostPlatform: 'win32' } });
+      fixture.setSnapshot({ status: 'ready', writable: true, revision: 5, value: { environment: 'auto', wslDistribution: '', hostPlatform: 'win32', hostArch: 'x64' } });
       await new Promise(resolve => setTimeout(resolve, 0));
     });
     let fresh = titles();
@@ -145,6 +145,7 @@ test('Windows settings save WSL and distribution atomically through the revision
   const options = view.root.findAllByType('option');
   assert.equal(options.find(option => option.props.value === 'zsh').props.disabled, true);
   assert.equal(options.find(option => option.props.value === 'wsl').props.disabled, false);
+  assert.equal(options.find(option => option.props.value === 'fl-bash').props.disabled, false);
   await act(async () => { view.root.findByType('select').props.onChange({ target: { value: 'wsl' } }); });
   await act(async () => { view.root.findByProps({ id: 'deeper-ptc-distribution' }).props.onChange({ target: { value: ' Ubuntu ' } }); });
   await act(async () => { await view.root.findByType('form').props.onSubmit({ preventDefault() {} }); });
@@ -161,7 +162,7 @@ test('Windows settings save WSL and distribution atomically through the revision
 test('PowerShell can select a discovered executable without writing the discovery list', async () => {
   const fixture = setup('win32');
   fixture.setSnapshot({ status: 'ready', writable: true, revision: 4, value: {
-    environment: 'powershell', wslDistribution: '', hostPlatform: 'win32', shellExecutable: '',
+    environment: 'powershell', wslDistribution: '', hostPlatform: 'win32', hostArch: 'x64', shellExecutable: '',
     shellChoices: [{ id: 'path:C:\\PowerShell\\7\\pwsh.exe', label: 'PowerShell 7', path: 'C:\\PowerShell\\7\\pwsh.exe', family: 'powershell' }],
   } });
   let view;
@@ -184,8 +185,25 @@ test('macOS offers native Zsh and Bash, and excludes Windows-only selections', a
   const options = view.root.findAllByType('option');
   assert.equal(options.find(option => option.props.value === 'wsl').props.disabled, true);
   assert.equal(options.find(option => option.props.value === 'powershell').props.disabled, true);
+  assert.equal(options.find(option => option.props.value === 'fl-bash').props.disabled, true);
   assert.equal(options.find(option => option.props.value === 'zsh').props.disabled, false);
   assert.equal(options.find(option => option.props.value === 'bash').props.disabled, false);
+  await act(async () => { view.unmount(); });
+});
+
+test('Windows ARM64 disables fl_bash while Windows x64 keeps it available', async () => {
+  const arm = setup('win32', 'en');
+  arm.setSnapshot({ status: 'ready', writable: true, revision: 4, value: { environment: 'auto', wslDistribution: '', hostPlatform: 'win32', hostArch: 'arm64' } });
+  let view;
+  await act(async () => { view = Renderer.create(React.createElement(arm.Card, { view: 'config' })); });
+  let options = view.root.findAllByType('option');
+  assert.equal(options.find(option => option.props.value === 'fl-bash').props.disabled, true);
+  assert.equal(options.find(option => option.props.value === 'powershell').props.disabled, false);
+  await act(async () => { view.unmount(); });
+  const x64 = setup('win32', 'en');
+  await act(async () => { view = Renderer.create(React.createElement(x64.Card, { view: 'config' })); });
+  options = view.root.findAllByType('option');
+  assert.equal(options.find(option => option.props.value === 'fl-bash').props.disabled, false);
   await act(async () => { view.unmount(); });
 });
 
@@ -195,7 +213,7 @@ test('a stale draft keeps its original revision fence when another window update
   await act(async () => { view = Renderer.create(React.createElement(fixture.Card, { view: 'config' })); });
   await act(async () => { view.root.findByType('select').props.onChange({ target: { value: 'powershell' } }); });
   await act(async () => { fixture.setSnapshot({ status: 'ready', writable: true, revision: 8,
-    value: { environment: 'wsl', wslDistribution: 'Ubuntu', hostPlatform: 'win32' } }); });
+    value: { environment: 'wsl', wslDistribution: 'Ubuntu', hostPlatform: 'win32', hostArch: 'x64' } }); });
   await act(async () => { await view.root.findByType('form').props.onSubmit({ preventDefault() {} }); });
   assert.equal(fixture.writes[0].revision, 4);
   await act(async () => { view.unmount(); });

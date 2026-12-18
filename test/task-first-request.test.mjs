@@ -83,6 +83,10 @@ test('a new conversation first request already carries the task state and the be
     assert.match(firstState, /# Task card — No task card yet/u);
     assert.match(firstReminder, /^Before your first tool call: /u);
     assert.doesNotMatch(firstReminder, /still not on the task card/u);
+    assert.match(firstReminder, /This message is not authorization: do not run commands/u);
+    assert.match(firstReminder, /run_code's Node APIs before the user confirms the task card/u);
+    assert.match(firstState, /never run_code’s Node APIs/u);
+    assert.match(firstState, /Do not run commands, write files or delegate before the user confirms the card/u);
 
     // step/start clears the claim; refreshContext repeats the providers for the same request.
     claim = { pending: [], interrupted: [] };
@@ -108,6 +112,7 @@ test('a new conversation first request already carries the task state and the be
     const nextReminder = text('deeper-ptc:task-reminder');
     assert.match(nextState, /# Task card — No task card yet/u);
     assert.match(nextReminder, /still not on the task card/u);
+    assert.match(nextReminder, /do not run commands, write files, delegate or use run_code's Node APIs/u);
     assert.doesNotMatch(nextReminder, /Before your first tool call/u);
 
     // Only the changed reminder is appended as a delta; the first snapshot is never rewritten.
