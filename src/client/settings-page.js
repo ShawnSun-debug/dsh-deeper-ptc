@@ -24,7 +24,7 @@ export function createSettingsPage({ React, h, tf, appearancePlugin, getEffects,
     if (view === 'summary') return t('summary');
     if (state.status !== 'ready') return h('p', null, t('loading'));
     const platform = state.value.hostPlatform;
-    const allowed = allowedEnvironments(platform);
+    const allowed = allowedEnvironments(platform, state.value.hostArch);
     const windowsBash = platform === 'win32' && environment === 'bash';
     const disabled = !state.writable || saving;
     const changed = () => {
@@ -54,7 +54,7 @@ export function createSettingsPage({ React, h, tf, appearancePlugin, getEffects,
         setFailed(true); setMessage('failed');
       } finally { setSaving(false); }
     }
-    const effective = effectiveEnvironment(environment, state.value.hostPlatform);
+    const effective = effectiveEnvironment(environment, state.value.hostPlatform, state.value.hostArch);
     const choices = (Array.isArray(state.value.shellChoices) ? state.value.shellChoices : [])
       .filter(item => item && item.family === effective && typeof item.id === 'string');
     const showShell = effective !== 'wsl' && choices.length > 0;
@@ -69,7 +69,7 @@ export function createSettingsPage({ React, h, tf, appearancePlugin, getEffects,
           if (platform === 'win32' && (environment === 'bash' || next === 'bash')) setShellExecutable('');
           setEnvironment(next);
         } },
-      ...['auto', 'wsl', 'powershell', 'zsh', 'bash'].map(value =>
+      ...['auto', 'fl-bash', 'wsl', 'powershell', 'zsh', 'bash'].map(value =>
         h('option', { key: value, value, disabled: !allowed.includes(value) }, t(platform === 'win32' && value === 'bash' ? 'windowsBash' : value)))),
       environment === 'wsl' ? h(React.Fragment, null,
         h('label', { htmlFor: 'deeper-ptc-distribution' }, t('distribution')),

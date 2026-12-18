@@ -38,6 +38,15 @@ test('the gate clause names its trigger, both halves of the plan and the order',
   assert.doesNotMatch(PLAN_TEXT, /卡还没立就先立卡/u, 'a plan-stage draft does not turn the order around');
 });
 
+test('the gate says a plan approval is not the card confirmation and covers run_code side effects', () => {
+  assert.match(PLAN_TEXT, /计划闸门覆盖所有改状态的方式/u);
+  assert.match(PLAN_TEXT, /Node API、子进程、动态 import、联网写入/u);
+  assert.match(PLAN_TEXT, /计划批准不是任务卡确认/u);
+  assert.match(PLAN_TEXT, /口头同意、批准计划、“继续”都不算/u);
+  assert.match(PLAN_TEXT, /发出计划提问卡后必须真的停下等待回答/u);
+  assert.match(PLAN_TEXT, /shell 和 Node 直调都不算“只读调查”/u);
+});
+
 test('the switch adds and removes the section, which stays empty outside Deeper PTC', () => {
   const h = harness();
   let on = true;

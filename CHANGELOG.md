@@ -1,5 +1,19 @@
 # Changelog
 
+## 3.7.0 — 2026-12-18
+
+- **Windows x64 默认使用内置 fl_bash。** 内置来自 dsh-flash-presets v0.4.2（cd0f698d）的 fl-bash 1.0.6：`lib/fl-bash.js`、`lib/fl-bash/*`、`vendor/win32-x64/flash-sh.exe` 及许可/NOTICE。Windows x64 上 `auto` 解析为 `fl-bash`，预设的隔离执行组启用 `dsh-deeper-ptc/fl-bash`；Windows ARM64 保持 PowerShell，macOS 保持 Zsh，Linux 保持 Bash，显式选择与已有会话环境不变。设置页、侧栏与预设文案显示 fl_bash；环境提示说明它没有后台模式；审批任务、卡片命令、任务卡门禁与契约快照已同步适配。
+
+- **Bundled fl_bash is the Windows x64 default.** fl-bash 1.0.6 from dsh-flash-presets v0.4.2 (cd0f698d) is bundled: `lib/fl-bash.js`, `lib/fl-bash/*`, `vendor/win32-x64/flash-sh.exe`, and its licenses/notices. On Windows x64, `auto` resolves to `fl-bash` and the isolated execution group enables `dsh-deeper-ptc/fl-bash`; Windows ARM64 keeps PowerShell, macOS keeps Zsh, Linux keeps Bash, and explicit choices plus existing sessions are unchanged. Settings, the side panel, preset descriptions, environment guidance, approval jobs, card commands, the task gate and the recorded contract now cover fl_bash; its guidance notes that it has no background mode.
+
+- **用户提供的插件图标。** 图标存为 `assets/icon.jpg`（512×512 JPEG q90，28,795 字节），`package.json` 增加 `./icon` 导出与 `files` 条目，来源与缩放说明记入 `THIRD_PARTY_NOTICES.md`，并新增图标格式/尺寸/大小测试。在隔离 DSH 的插件管理器中已实际渲染新图标。
+
+- **User-supplied plugin icon.** The icon is now `assets/icon.jpg` (512×512 JPEG q90, 28,795 bytes); `package.json` exports `./icon` and lists it in `files`, `THIRD_PARTY_NOTICES.md` records its source and resize, and a test locks its format, dimensions and size. The new icon was rendered in the isolated DSH plugin manager.
+
+- **任务卡与计划闸门的硬约束。** 阶段规则增加绝对红线、禁止绕过清单、动手前五问自检与违规后的处理；计划闸门明确“计划批准不等于任务卡确认”并覆盖 `run_code` 直接改状态；英文任务指导、pending/结束状态、首工具前提醒与 PENDING 拒绝文案同步加严。未改变许可表与闸门判定逻辑。
+
+- **Hard task-card and plan-gate constraints in prompts.** Phase rules add the absolute red line, prohibited bypasses, the pre-call five-question check and remediation after a bypass. The plan gate states that plan approval is not task-card confirmation and covers `run_code` side effects; the English task guidance, pending/end states, first-tool reminder and PENDING refusal wording are tightened as well. Allowlists and gate decisions are unchanged.
+
 ## 3.6.0 — 2026-12-17
 
 - **看板评审票的修复与整理（T1–T17）。** 修复虚拟 DSH 文本点击命中隐藏控件、项目提案 `unanswered` 被显示为已驳回；ledger、TUI、web 的等待/归档判定统一，卡片契约、task/plan/sleep 规则与 project/context/creative/notify 的重复 helper 收口，web client 拆成音频、命令、卡片视图/布局/问答/ledger 模块，测试 harness 与 scripts/bench 去重；补充 `verifiedHosts` 的 0.3.0-rc.1 并标注过期设计文档；TUI 版本线对齐到 3.6.0-tui。

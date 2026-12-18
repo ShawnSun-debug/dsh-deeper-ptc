@@ -4,7 +4,7 @@ import { EventEmitter } from 'node:events';
 import template from '../lib/preset/preset.json' with { type: 'json' };
 import { configuredPreset, normalizeForegroundSeconds } from '../lib/preset/model.mjs';
 import { programPauseIssue, shellPauseSeconds } from '../lib/environment/sleep-lint.mjs';
-import { reachabilityGuard } from '../lib/environment/rules.mjs';
+import { reachabilityGuard, reachabilityText } from '../lib/environment/rules.mjs';
 import { installProgressReminder } from '../lib/context/progress.mjs';
 import { finishPromoted, steerableJobs, steerableQuestions, steerableTool, steeringWatch } from '../lib/environment/reachable.mjs';
 
@@ -130,6 +130,9 @@ test('the guard refuses waiting and leaves ordinary work alone', () => {
   assert.equal(call('bash', { command: 'sleep 120', run_in_background: true }), undefined);
   assert.match(call('pwsh', { command: 'Start-Sleep -Seconds 60' }), /60 s/);
   assert.match(call('zsh', { command: 'sleep infinity' }), /endless/);
+  assert.match(call('fl_bash', { command: 'sleep 120' }), /fl_bash has no background mode/);
+  assert.ok(!call('fl_bash', { command: 'sleep 120' }).includes('run_in_background'));
+  assert.equal(call('fl_bash', { command: 'npm test' }), undefined);
   assert.match(call('run_code', { code: 'await new Promise(r => setTimeout(r, 30000))' }), /run_code programs that wait/);
   assert.equal(call('run_code', { code: 'return await tools.bash({ command: "ls" })' }), undefined);
   assert.match(call('ask_user_question', { questions: [], timeout: -1 }), /timeout <= 300/);
@@ -300,4 +303,11 @@ test('the preset wraps the official shell, job and question modules and caps the
   assert.deepEqual(zsh.plugins.find(row => row.id === 'execution').config[1],
     { id: 'tool-zsh', name: 'dsh-deeper-ptc/terminal', config: { upstream: '@deepseek-ai/dsh-tool-bash', dialect: 'zsh' } });
   assert.throws(() => normalizeForegroundSeconds(2), /5 to 600/);
+});
+
+test('fl_bash reachability does not promise background mode', () => {
+  const fl = reachabilityText({ ...config, questionCards: true, flBash: true });
+  assert.match(fl, /fl_bash executes commands directly and has no background mode/u);
+  assert.doesNotMatch(fl, /moves to a background job by itself/u);
+  assert.match(reachabilityText({ ...config, questionCards: true }), /moves to a background job by itself/u);
 });

@@ -104,7 +104,7 @@ function fixture({ snapshot, mutate = async () => true, outcome = { ok: true, va
 }
 
 const windows = (value = {}) => ({ status: 'ready', writable: true, revision: 7, value: {
-  environment: 'powershell', wslDistribution: '', shellExecutable: 'pwsh-7', hostPlatform: 'win32',
+  environment: 'powershell', wslDistribution: '', shellExecutable: 'pwsh-7', hostPlatform: 'win32', hostArch: 'x64',
   shellChoices: [{ id: 'pwsh-7', label: 'PowerShell 7', path: 'C:/pwsh.exe', family: 'powershell' }],
   sshClient: 'C:\\Windows\\System32\\OpenSSH\\ssh.exe', sshHosts: [], ...value } });
 const noTools = { v: 1, epoch: 0, blocked: [], report: null };
@@ -157,7 +157,7 @@ test('the panel uses the composer dock and its own settings page, with a hint fo
 test('the panel holds the environment switch, outputs, SSH and tool state', async () => {
   const f = fixture({ snapshot: windows() });
   await withPanel(f, {}, async view => {
-    assert.deepEqual(radios(view).map(node => node.props.children), ['envAuto', 'WSL', 'PowerShell', 'Bash']);
+    assert.deepEqual(radios(view).map(node => node.props.children), ['envAuto', 'fl_bash', 'WSL', 'PowerShell', 'Bash']);
     assert.equal(checked(view), 'PowerShell');
     assert.match(text(view), /envForNew/u, 'the switch applies to new sessions');
     assert.ok(view.root.findAllByType('button').some(node => node.props['aria-label'] === 'toolReset'));
@@ -165,6 +165,20 @@ test('the panel holds the environment switch, outputs, SSH and tool state', asyn
     assert.equal(view.root.findAllByProps({ role: 'switch', 'aria-label': 'visualEffects' }).length, 0, 'the effects switch lives in settings');
     assert.ok(view.root.findAll(node => node.props.title === 'outputsEmpty').length > 0);
     assert.ok(view.root.findAll(node => node.props.title === 'sshEmpty').length > 0);
+  });
+});
+
+test('the panel resolves auto to fl_bash on Windows x64 and keeps PowerShell on ARM64', async () => {
+  const x64 = fixture({ localeId: 'en', snapshot: windows({ environment: 'auto' }) });
+  await withPanel(x64, {}, async view => {
+    assert.deepEqual(radios(view).map(node => node.props.children), ['Auto', 'fl_bash', 'WSL', 'PowerShell', 'Bash']);
+    assert.equal(checked(view), 'Auto');
+    assert.match(text(view), /Automatic picks fl_bash/u);
+  });
+  const arm = fixture({ localeId: 'en', snapshot: windows({ environment: 'auto', hostArch: 'arm64' }) });
+  await withPanel(arm, {}, async view => {
+    assert.deepEqual(radios(view).map(node => node.props.children), ['Auto', 'WSL', 'PowerShell', 'Bash']);
+    assert.match(text(view), /Automatic picks PowerShell/u);
   });
 });
 
@@ -208,7 +222,8 @@ test('choosing the current environment writes nothing, and a rejected write is r
     await act(async () => { radios(view).find(node => node.props.children === 'PowerShell').props.onClick(); });
     assert.equal(f.writes.length, 0);
     await act(async () => { radios(view).find(node => node.props.children === 'envAuto').props.onClick(); });
-    assert.deepEqual(plain(f.writes.map(write => write.ops)), [[{ op: 'set', path: ['environment'], value: 'auto' }]]);
+    assert.deepEqual(plain(f.writes.map(write => write.ops)), [[
+      { op: 'set', path: ['environment'], value: 'auto' }, { op: 'set', path: ['shellExecutable'], value: '' }]]);
     assert.match(text(view), /envFailed/u);
     assert.equal(checked(view), 'PowerShell');
   });
@@ -376,7 +391,7 @@ test('SSH exposes a general connection check and optional DSH Go connection deta
     assert.match(f.copies[1], /attach-only.*Windows/u);
     assert.equal(f.calls.length, 0, 'copying information starts no connection');
   });
-  for (const environment of ['powershell', 'bash']) {
+  for (const environment of ['powershell', 'bash', 'fl-bash']) {
     const quoted = fixture({ localeId: 'en', snapshot: windows({ environment, sshHosts: [{ alias: "test'host" }] }) });
     await withPanel(quoted, {}, async view => {
       const copy = view.root.findAllByType('button').find(button => button.props.children === 'Copy SSH check command');

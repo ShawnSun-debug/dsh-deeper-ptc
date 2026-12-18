@@ -167,15 +167,15 @@ async function collect() {
   }
 
   // Derived presets from the pinned official declaration, for every platform and environment.
-  const { availableEnvironments, BASE_SNAPSHOT, deriveDeepPtc, personaFrom } = await import(new URL('preset/model.mjs', libUrl));
+  const { availableEnvironments, BASE_SNAPSHOT, deriveDeepPtc, personaFrom, resolveEnvironment } = await import(new URL('preset/model.mjs', libUrl));
   const { parseOfficialPreset } = await import(new URL('preset/upstream.mjs', libUrl));
   const { sshGuidance } = await import(new URL('environment/ssh.mjs', libUrl));
   const provenance = JSON.parse(readFileSync(new URL('compatibility.json', root), 'utf8'));
   const upstream = parseOfficialPreset(readFileSync(new URL(`test/fixtures/ptc-${provenance.verifiedUpstream}.patch.yml`, root), 'utf8'));
-  const settingsFor = (environment, platform) => ({ environment, wslDistribution: '', shellExecutable: platform === 'win32' && environment === 'bash' ? 'C:/niubash/bash.exe' : '',
+  const settingsFor = (environment, platform, arch = 'x64') => ({ environment, hostArch: arch, wslDistribution: '', shellExecutable: platform === 'win32' && environment === 'bash' ? 'C:/niubash/bash.exe' : '',
     pluginLab: false, foregroundSeconds: 30, toolCompatibility: true, toolPreferences: [], compactToolCatalog: true, disabledShellTools: [], toolOverrides: [],
     projectCards: true, conversationCards: true, taskBrief: true, deepSleep: true, safeMode: false, executors: BASE_SNAPSHOT,
-    sshGuidance: sshGuidance({ environment: environment === 'auto' ? (platform === 'win32' ? 'powershell' : platform === 'darwin' ? 'zsh' : 'bash') : environment, client: '', hosts: [] }) });
+    sshGuidance: sshGuidance({ environment: resolveEnvironment(environment, platform, arch), client: '', hosts: [] }) });
   contract.presets = {};
   const rowConfigs = new Map();
   const persona = personaFrom();
@@ -183,7 +183,7 @@ async function collect() {
   const withoutPersona = preset => JSON.parse(JSON.stringify(preset)
     .replaceAll(JSON.stringify(persona.prefix), '"<persona prefix>"').replaceAll(JSON.stringify(persona.suffix), '"<persona suffix>"'));
   for (const platform of ['win32', 'darwin', 'linux']) {
-    for (const environment of availableEnvironments(platform)) {
+    for (const environment of availableEnvironments(platform, 'x64')) {
       const { preset } = deriveDeepPtc(upstream, settingsFor(environment, platform), platform);
       contract.presets[`${platform}/${environment}`] = withoutPersona(preset);
       if (platform === process.platform && environment === 'auto') {
@@ -199,7 +199,8 @@ async function collect() {
   const entry = await import(new URL('index.mjs', libUrl));
   try { entry.apply(standInHost(record, 'index'), config); } catch (error) { record.failures.push(`index: ${error.message}`); }
   await settle();
-  const rows = Object.keys(manifest.exports).filter(key => key !== '.' && /^\.\/[\w-]+$/u.test(key) && key !== './client').sort();
+  const rows = Object.keys(manifest.exports).filter(key => key !== '.' && key !== './client'
+    && /^\.\/[\w-]+$/u.test(key) && /\.(?:mjs|cjs|js)$/u.test(manifest.exports[key])).sort();
   for (const key of rows) {
     const name = 'dsh-deeper-ptc/' + key.slice(2);
     const module = await import(new URL(manifest.exports[key], root));

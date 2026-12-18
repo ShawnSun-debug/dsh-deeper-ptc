@@ -1,22 +1,56 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import template from '../lib/preset/preset.json' with { type: 'json' };
 import {
-  availableEnvironments, assertExecutionPolicy, configuredPreset, deriveDeepPtc, normalizeDistribution,
-  PRESET_META, resolveEnvironment, shellArgv, SHELL_ROWS,
+  availableEnvironments, assertExecutionPolicy, configuredPreset, deriveDeepPtc, environmentText, normalizeDistribution,
+  PRESET_META, resolveEnvironment, shellArgv, SHELL_ROWS, supportsFlBash,
 } from '../lib/preset/model.mjs';
+import { isMutating } from '../lib/interaction/mutating.mjs';
+import { unconfirmedAccess, REFUSED } from '../lib/interaction/unconfirmed-policy.mjs';
 import { presetLifecycle } from '../lib/core/lifecycle.mjs';
 import { assertDerivation, check } from '../scripts/check.mjs';
 import { loadOfficialPreset, parseOfficialPreset } from '../lib/preset/upstream.mjs';
 
-test('auto selects the host native shell without guessing the existing root provider', () => {
-  assert.equal(resolveEnvironment('auto', 'win32'), 'powershell');
-  assert.equal(resolveEnvironment('auto', 'darwin'), 'zsh');
-  assert.equal(resolveEnvironment('auto', 'linux'), 'bash');
+test('auto selects fl_bash on Windows x64 and keeps the native defaults elsewhere', () => {
+  assert.equal(resolveEnvironment('auto', 'win32', 'x64'), 'fl-bash');
+  assert.equal(resolveEnvironment('auto', 'win32', 'arm64'), 'powershell');
+  assert.equal(resolveEnvironment('auto', 'darwin', 'x64'), 'zsh');
+  assert.equal(resolveEnvironment('auto', 'linux', 'x64'), 'bash');
   assert.throws(() => resolveEnvironment('wsl', 'darwin'), /unavailable/);
   assert.equal(resolveEnvironment('bash', 'win32'), 'bash');
+  assert.throws(() => resolveEnvironment('fl-bash', 'win32', 'arm64'), /unavailable/);
+  assert.throws(() => resolveEnvironment('fl-bash', 'linux', 'x64'), /unavailable/);
   assert.throws(() => resolveEnvironment('unknown', 'win32'), /unavailable/);
+  assert.equal(supportsFlBash('win32', 'x64'), true);
+  assert.equal(supportsFlBash('win32', 'arm64'), false);
+  assert.ok(availableEnvironments('win32', 'x64').includes('fl-bash'));
+  assert.equal(availableEnvironments('win32', 'arm64').includes('fl-bash'), false);
+});
+
+test('fl-bash is the Windows x64 default execution environment with its own tool row', () => {
+  const { preset, report } = deriveDeepPtc(template, { environment: 'auto', hostArch: 'x64' }, 'win32');
+  assert.equal(report.environment, 'fl-bash');
+  const group = preset.plugins.find(row => row.id === 'execution');
+  assert.deepEqual(group.isolate, { shell: true, deepPtcCardShell: true });
+  assert.equal(group.config.some(row => row.name === 'dsh-deeper-ptc/executor' || row.name === 'dsh-deeper-ptc/terminal'), false);
+  const tool = group.config.find(row => row.name === 'dsh-deeper-ptc/fl-bash');
+  assert.deepEqual(tool.config, { enabled: true });
+  assert.equal(group.config.find(row => row.id === 'execution-instructions').config.environment, 'fl-bash');
+  assert.equal(preset.plugins.some(row => row.id === 'tool-pwsh' || row.id === 'tool-bash'), false, 'official shell rows are replaced');
+  assert.equal(preset.plugins.find(row => row.name === 'dsh-deeper-ptc/guard').config.flBash, true);
+  assert.match(environmentText('fl-bash'), /Use the fl_bash tool/u);
+  assert.deepEqual(report.replacedShellRows.sort(), ['tool-bash (@deepseek-ai/dsh-tool-bash)', 'tool-pwsh (@deepseek-ai/dsh-tool-pwsh)']);
+
+  const manual = deriveDeepPtc(template, { environment: 'powershell', hostArch: 'x64' }, 'win32');
+  assert.ok(manual.preset.plugins.find(row => row.id === 'execution').config.some(row => row.name === '@deepseek-ai/dsh-pwsh-sandbox'));
+  const arm = deriveDeepPtc(template, { environment: 'auto', hostArch: 'arm64' }, 'win32');
+  assert.equal(arm.report.environment, 'powershell');
+  assert.equal(arm.preset.plugins.some(row => JSON.stringify(row).includes('dsh-deeper-ptc/fl-bash')), false);
+  assert.equal(arm.preset.plugins.find(row => row.name === 'dsh-deeper-ptc/guard').config.flBash, undefined);
+  assert.equal(isMutating('fl_bash', { command: 'echo hi' }), true);
+  assert.equal(unconfirmedAccess('fl_bash', { command: 'echo hi' }), REFUSED);
 });
 
 test('WSL keeps command text and host cwd as distinct argv, including spaces and quotes', () => {
@@ -67,13 +101,13 @@ test('macOS Zsh uses an explicit native binary and preserves source literally', 
 test('environment selection isolates executors and leaves every other official tool intact', () => {
   const before = structuredClone(template);
   const upstream = loadOfficialPreset({ presetPath: new URL('fixtures/ptc-0.2.2-rc.1.patch.yml', import.meta.url) }).preset;
-  for (const platform of ['win32', 'darwin', 'linux']) for (const environment of availableEnvironments(platform)) {
+  for (const platform of ['win32', 'darwin', 'linux']) for (const environment of availableEnvironments(platform, 'x64')) {
     const shellExecutable = platform === 'win32' && environment === 'bash' ? 'C:/niubash/bash.exe' : '';
-    const preset = configuredPreset(upstream, { environment, wslDistribution: 'Ubuntu', shellExecutable }, platform);
+    const preset = configuredPreset(upstream, { environment, wslDistribution: 'Ubuntu', shellExecutable, hostArch: 'x64' }, platform);
     const group = preset.plugins.find(row => row.id === 'execution');
     assert.deepEqual(group.isolate, { shell: true, deepPtcCardShell: true });
     assert.equal(group.config.filter(row => row.id.startsWith('tool-')).length, 1);
-    if (resolveEnvironment(environment, platform) === 'powershell')
+    if (resolveEnvironment(environment, platform, 'x64') === 'powershell')
       assert.equal(group.config[0].name, '@deepseek-ai/dsh-pwsh-sandbox');
     assert.equal(preset.plugins.some(row => SHELL_ROWS.ids.includes(row.id)), false, 'official shell rows replaced');
   }
@@ -154,6 +188,27 @@ test('a rejected registration restores the last usable preset', async () => {
   assert.equal(active, 3);
   await lifecycle.dispose();
   assert.equal(active, undefined);
+});
+
+test('bundled fl_bash 1.0.6 keeps its upstream binary checksum and packaged resources', async () => {
+  const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.equal(manifest.exports['./fl-bash'], './lib/environment/fl-bash.mjs');
+  assert.ok(manifest.files.includes('vendor'));
+  assert.ok(manifest.files.includes('THIRD_PARTY_NOTICES.md'));
+  const expected = readFileSync(new URL('../vendor/win32-x64/flash-sh.exe.sha256', import.meta.url), 'utf8').trim().split(/\s+/u)[0].toLowerCase();
+  const actual = createHash('sha256').update(readFileSync(new URL('../vendor/win32-x64/flash-sh.exe', import.meta.url))).digest('hex');
+  assert.equal(actual, expected);
+  assert.equal(actual, 'dcd36207e32f0fda1b701c24dee946d5d071a976794266f4540526ec1fdd8051');
+  for (const name of ['LICENSE', 'NOTICE', 'THIRD_PARTY_LICENSES.md', 'THIRD_PARTY_LICENSE_TEXTS.txt'])
+    assert.ok(existsSync(new URL(`../vendor/win32-x64/${name}`, import.meta.url)), name);
+  for (const name of ['fl-bash.js', 'fl-bash/standby.js', 'environment/fl-bash.mjs'])
+    assert.ok(existsSync(new URL(`../lib/${name}`, import.meta.url)), name);
+  const upstream = await import('../lib/fl-bash.js');
+  assert.equal(typeof upstream.createPlugin, 'function');
+  assert.match(upstream.DEFAULT_BIN.replaceAll('\\', '/'), /vendor\/win32-x64\/flash-sh\.exe$/u);
+  const adapter = await import('../lib/environment/fl-bash.mjs');
+  assert.equal(typeof adapter.apply, 'function');
+  assert.equal(adapter.inject.includes('tools'), true);
 });
 
 test('package and verified fixture checks pass', () => {
