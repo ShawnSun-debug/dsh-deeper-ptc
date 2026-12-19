@@ -50,3 +50,17 @@ test('a masked host listing carries the short name on a getAll-only registry', (
   assert.ok(names.includes('mcp_rea_analyze_function'), `expected the masked name, got ${names.join(', ')}`);
   assert.ok(!names.includes('mcp__rea__analyze_function'), 'the long host name must not survive');
 });
+
+test('0.3.0-rc.4 PTC roots use visible() and registered() to expose scoped tools beyond run_code without leaking unscoped globals', () => {
+  const scope = { id: 'ptc-scope' };
+  const agent = { ctx: scope };
+  const unscoped = [...defs, { name: 'hidden_global_bash' }, { name: 'hidden_global_todo' }];
+  const service = {
+    getAll: () => [{ name: 'run_code' }],
+    get: name => (name === 'run_code' ? { name: 'run_code' } : undefined),
+    visible: s => new Map((s === scope ? defs : s === undefined ? unscoped : []).map(def => [def.name, def])),
+    registered: (name, s) => (s === scope ? defs.find(def => def.name === name) : s === undefined ? { name } : undefined),
+  };
+  assert.deepEqual(listTools(service, agent), defs);
+  assert.deepEqual(getTool(service, defs[0].name, agent), defs[0]);
+});

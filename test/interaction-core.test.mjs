@@ -173,6 +173,12 @@ test('while a card waits, tools that change something are refused; reading stays
   assert.deepEqual(pre({ name: 'project_cards', arguments: { action: 'write' }, agent: g.agent }, allow).kind, 'deny');
   assert.equal(pre({ name: 'project_cards', arguments: { action: 'read' }, agent: g.agent }, allow).kind, 'allow');
   assert.equal(pre({ name: 'read', agent: g.agent }, allow).kind, 'allow');
+  for (const method of ['getCapabilities', 'listApps', 'findApps', 'getApp', 'listWindows', 'screenshot', 'getState', 'listActions', 'getActionSchema']) {
+    assert.equal(pre({ name: 'cua', arguments: { method }, agent: g.agent }, allow).kind, 'allow', `cua.${method}`);
+  }
+  for (const method of ['click', 'typeText', 'performAction', 'launchApp']) {
+    assert.equal(pre({ name: 'cua', arguments: { method }, agent: g.agent }, allow).kind, 'deny', `cua.${method}`);
+  }
   g.set(false);
   assert.equal(pre({ name: 'bash', agent: g.agent }, allow).kind, 'allow');
 });
