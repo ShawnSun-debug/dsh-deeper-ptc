@@ -1,6 +1,6 @@
 {
   "name": "dsh-deeper-ptc",
-  "version": "3.8.0",
+  "version": "4.0.0",
   "description": "Deeper PTC for DeepSeek Harness: Deep Group multi-CLI collaboration (Codex, Claude Code, Antigravity) with MCP bridge, card-based messaging and user-authorized delegation; unified card waiting via a pre-step gate, the Deep task system, subagent task cards, interruptible jobs, selectable shells, interactive cards, project cards, per-skill model visibility, deep sleep mode, alert sounds, on-demand tools and skills, and a virtual DSH for testing plugins.",
   "type": "module",
   "keywords": [
