@@ -216,21 +216,17 @@ test('structured-denial rule enforces required tags and fields on pending and un
   }
 });
 
-test('CLI --report-only exits 0 on current baseline and reports expected violations', async () => {
+test('CLI --report-only exits 0 and prints the budget table', async () => {
   const { stdout } = await execFileAsync(process.execPath, [lintScript, '--report-only'], { cwd: repoRoot });
   assert.match(stdout, /\|\s*Section\s*\|/);
   assert.match(stdout, /\|\s*phaseRules\s*\|/);
   assert.match(stdout, /\|\s*planGate\s*\|/);
   assert.match(stdout, /\|\s*taskGuidance\s*\|/);
   assert.match(stdout, /\|\s*pendingRefusal\s*\|/);
-  for (const expectedRule of ['budget', 'order-invariant', 'single-shell-source', 'no-conflict-patch', 'structured-denial']) {
-    assert.ok(stdout.includes(`[${expectedRule}]`), `expected baseline report to include [${expectedRule}]`);
-  }
+  assert.match(stdout, /PASS:\s*0 violation\(s\)/);
 });
 
-test('CLI without --report-only exits 1 on current baseline', async () => {
-  await assert.rejects(
-    execFileAsync(process.execPath, [lintScript], { cwd: repoRoot }),
-    err => err.code === 1 && String(err.stdout).includes('[budget]'),
-  );
+test('CLI without --report-only exits 0 with zero violations on refactored repo', async () => {
+  const { stdout } = await execFileAsync(process.execPath, [lintScript], { cwd: repoRoot });
+  assert.match(stdout, /PASS:\s*0 violation\(s\)/);
 });

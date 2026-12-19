@@ -247,7 +247,7 @@ if (scenario === 'cards' || scenario === 'guide' || useWsl) {
       assert.match(assembled.sections.find(section => section.name === 'deeper-ptc:conversation-cards')?.text ?? '', /Proactively use ui_card/u);
       return assembled.sections.find(section => section.name === 'deeper-ptc:project-cards')?.text ?? '';
     };
-    assert.match(await assembleProject(), /Start setup yourself/u);
+    assert.match(await assembleProject(), /Only after the task card is confirmed, start setup/u);
     const run = async (name, payload) => (await ctx.commands.execute(agent, `/${name} ${JSON.stringify(payload)}`, [], signal)).result;
     if (scenario === 'guide') {
       const panel = () => ctx.sessionProjections.snapshot(agent.session, ['deepPtcProject']).values.deepPtcProject?.guide;
@@ -300,7 +300,7 @@ if (scenario === 'cards' || scenario === 'guide' || useWsl) {
     assert.equal((await run(PROJECT_COMMAND, { op: 'approve', proposal })).kind, 'success');
     assert.match(readFileSync(cardsFile, 'utf8'), /Use the isolated test workspace/u);
     assert.match(await assembleProject(), /Use the isolated test workspace/u);
-    assert.doesNotMatch(await assembleProject(), /Start setup yourself/u);
+    assert.doesNotMatch(await assembleProject(), /Only after the task card is confirmed, start setup/u);
     console.log(`ok  real host card command (${useWsl ? 'WSL' : expectedShell}), host policy denial, and project proposal approval`);
   } finally {
     await dispose();
