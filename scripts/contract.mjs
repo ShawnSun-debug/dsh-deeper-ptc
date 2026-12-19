@@ -44,6 +44,10 @@ const PLATFORM_PROMPTS = [
   /^Section deeper-ptc:env-context \(index\) — /u,
   /^Section deeper-ptc:reachability \(guard\) — /u,
 ];
+// Dynamic host facts (free memory, network/auth state) may change between runs on one platform.
+const VOLATILE_PROMPTS = [
+  /^Section deeper-ptc:env-context \(index\) — /u,
+];
 const rowNames = rows => (rows ?? []).flatMap(row => [row?.name ?? row?.id ?? '?', ...rowNames(Array.isArray(row?.config) ? row.config : []), ...rowNames(row?.plugins)]);
 // Placeholder paths compare with forward slashes, so a Windows-recorded path matches a POSIX one.
 function normalizePlaceholderPaths(value) {
@@ -408,7 +412,7 @@ function promptDifferences(recordedText, currentText, { crossPlatform = false, p
   const skipped = [];
   for (const [title, body] of a) if (!b.has(title)) out.push(`prompt piece missing: ${title}`);
     else if (b.get(title) !== body) {
-      if (crossPlatform && platformSpecific(title)) skipped.push(title);
+      if (platformSpecific(title)) skipped.push(title);
       else out.push(`prompt piece changed: ${title}`);
     }
   for (const title of b.keys()) if (!a.has(title)) out.push(`prompt piece added: ${title}`);
@@ -459,7 +463,10 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     const recorded = JSON.parse(readFileSync(CONTRACT, 'utf8'));
     const problems = contractDifferences(recorded, contract);
     const recordedPrompts = readFileSync(PROMPTS, 'utf8').replaceAll('\r\n', '\n');
-    if (recorded.platform === contract.platform) problems.push(...promptDifferences(recordedPrompts, text).problems);
+    if (recorded.platform === contract.platform) {
+      const compared = promptDifferences(recordedPrompts, text, { platformSpecific: title => VOLATILE_PROMPTS.some(pattern => pattern.test(title)) });
+      problems.push(...compared.problems);
+    }
     else {
       const compared = promptDifferences(recordedPrompts, text, {
         crossPlatform: true, platformSpecific: title => PLATFORM_PROMPTS.some(pattern => pattern.test(title)),

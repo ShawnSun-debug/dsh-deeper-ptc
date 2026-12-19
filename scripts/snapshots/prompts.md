@@ -137,7 +137,7 @@ Proactively use ui_card during the conversation, and write progress messages as 
 ````text
 ## 运行环境基准（对话前注入）
 - 系统：linux arm64 (6.12.69-android16-6-gb1d12d482d76-ab16966461-4k), Node v24.22.3
-- 硬件：14.7 GB RAM (2.8 GB free), tier: standard
+- 硬件：14.7 GB RAM (2.5 GB free), tier: standard
 - GitHub：token: no, account: (not logged in)
 - npm：token: no, account: (not logged in)
 ````
@@ -146,7 +146,7 @@ Proactively use ui_card during the conversation, and write progress messages as 
 ````text
 ## 运行环境基准（对话前注入）
 - 系统：linux arm64 (6.12.69-android16-6-gb1d12d482d76-ab16966461-4k), Node v24.22.3
-- 硬件：14.7 GB RAM (2.8 GB free), tier: standard
+- 硬件：14.7 GB RAM (2.5 GB free), tier: standard
 - GitHub：token: no, account: (not logged in)
 - npm：token: no, account: (not logged in)
 ````
