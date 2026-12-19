@@ -273,6 +273,23 @@ function checkStructuredDenial(input, violations) {
       }
     }
   }
+
+  const extra = [
+    ['cardWaitsRefusal', input.cardWaitsRefusal, ['DENIED[CARD_WAITS]', 'blocked_tool:', 'phase:', 'next_allowed_calls:']],
+    ['heldRefusal', input.heldRefusal, ['DENIED[EXECUTION_HELD]', 'blocked_tool:', 'phase:', 'next_allowed_calls:']],
+  ];
+  for (const [key, value, fields] of extra) {
+    if (value === undefined) continue;
+    const text = asText(value);
+    for (const token of fields) {
+      if (!text.includes(token)) {
+        violations.push({
+          rule: 'structured-denial',
+          message: `${key} is missing required field/tag "${token}"`,
+        });
+      }
+    }
+  }
 }
 
 /**
@@ -308,7 +325,7 @@ export async function collectPromptInputs(rootDir = defaultRepoRoot()) {
   const load = rel => import(pathToFileURL(join(root, rel)).href);
   const read = rel => readFileSync(join(root, rel), 'utf8');
 
-  const [phaseMod, planMod, planTextMod, planRuntimeMod, taskTextMod, taskGateMod, policyMod] = await Promise.all([
+  const [phaseMod, planMod, planTextMod, planRuntimeMod, taskTextMod, taskGateMod, policyMod, gateMod, controlMod] = await Promise.all([
     load('lib/plan/phase-rules.mjs'),
     load('lib/plan/plan-gate.mjs'),
     load('lib/plan/plan-text.mjs'),
@@ -316,6 +333,8 @@ export async function collectPromptInputs(rootDir = defaultRepoRoot()) {
     load('lib/tasks/task-text.mjs'),
     load('lib/tasks/task-gate.mjs'),
     load('lib/interaction/unconfirmed-policy.mjs'),
+    load('lib/interaction/gate.mjs'),
+    load('lib/tasks/execution-control.mjs'),
   ]);
 
   const projectContextSrc = read('lib/project/project-context.mjs');
@@ -334,6 +353,8 @@ export async function collectPromptInputs(rootDir = defaultRepoRoot()) {
   const taskGuidance = taskTextMod.TASK_GUIDANCE;
   const pendingRefusal = taskGateMod.PENDING;
   const unavailableRefusal = taskGateMod.UNAVAILABLE;
+  const cardWaitsRefusal = gateMod.CARD_WAITS;
+  const heldRefusal = controlMod.HELD;
 
   return {
     phaseRules,
@@ -344,6 +365,8 @@ export async function collectPromptInputs(rootDir = defaultRepoRoot()) {
     taskGuidance,
     pendingRefusal,
     unavailableRefusal,
+    cardWaitsRefusal,
+    heldRefusal,
     totalSections: phaseRules.length + planGate.length + taskGuidance.length + pendingRefusal.length,
     phaseRulesOrder: phaseMod.PHASE_SECTION_ORDER,
     planGateOrder: planMod.SECTION_ORDER,

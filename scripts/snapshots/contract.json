@@ -541,7 +541,7 @@
       "sleep-confirm"
     ],
     "interaction/card-result.mjs:RESULT_TAG": "[Deep PTC result]",
-    "interaction/gate.mjs:CARD_WAITS": "A card waits for the user. Nothing that changes files, runs commands or delegates work may run until the user answers it or writes in the chat. Finish this program and end the step; the conversation resumes with their decision.",
+    "interaction/gate.mjs:CARD_WAITS": "DENIED[CARD_WAITS]\nblocked_tool: (mutating-tool)\nphase: waiting-card\nshells_blocked: pwsh, bash, zsh, fl_bash (even read-only commands)\ndo_not: retry this tool, switch shells, or use run_code Node APIs\nnext_allowed_calls: end turn and wait for the user card answer or chat reply\nnote: a card waits for the user; finish this program and do not change files, run commands, or delegate work",
     "interaction/gate.mjs:HOLD_POLL_MS": 1000,
     "interaction/interaction.mjs:FEATURE_OF_KIND": {
       "card": "conversationCards",
@@ -1043,7 +1043,7 @@
       "panel",
       "tui"
     ],
-    "tasks/execution-control.mjs:HELD": "Execution is paused: the user asked to wait. Nothing that changes files, runs commands, delegates work, starts deep sleep or closes the task may run until the user resumes it (task action=resume, only when they ask). Answer in the chat, read and search if needed, then end your turn.",
+    "tasks/execution-control.mjs:HELD": "DENIED[EXECUTION_HELD]\nblocked_tool: (work-tool)\nphase: hold\nshells_blocked: pwsh, bash, zsh, fl_bash (even read-only commands)\ndo_not: retry this tool, switch shells, or use run_code Node APIs\nnext_allowed_calls: read | glob | grep | task(action=read) | reply in chat (end turn)\nnote: execution is paused by the user; resume only via task(action=resume) when the user asks",
     "tasks/execution-control.mjs:STATES": [
       "ready",
       "paused",

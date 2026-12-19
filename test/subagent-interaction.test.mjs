@@ -51,12 +51,19 @@ test('a subagent the user is not talking to keeps native questions and approvals
   const pre = hooks.get('tools/pre-execute');
   const next = () => ({ kind: 'allow' });
   for (const name of ['ask_user_question']) {
-    assert.deepEqual(pre({ name, agent: child }, next), { kind: 'deny', reason: REPORT_TO_PARENT });
+    const res = pre({ name, agent: child }, next);
+    assert.equal(res.kind, 'deny');
+    assert.match(res.reason, /^DENIED\[SUBAGENT_REPORT_TO_PARENT\]/u);
+    assert.ok(res.reason.includes(REPORT_TO_PARENT));
+    assert.ok(res.reason.includes('next_allowed_calls:'));
     assert.deepEqual(pre({ name, agent: parent }, next), { kind: 'allow' });
   }
   // A display card would land in a conversation the user is not reading; the question kind and the
   // parent's answers route themselves, so the one card tool stays usable for them.
-  assert.deepEqual(pre({ name: 'ui_card', arguments: { title: 'Results' }, agent: child }, next), { kind: 'deny', reason: REPORT_TO_PARENT });
+  const displayRes = pre({ name: 'ui_card', arguments: { title: 'Results' }, agent: child }, next);
+  assert.equal(displayRes.kind, 'deny');
+  assert.match(displayRes.reason, /^DENIED\[SUBAGENT_REPORT_TO_PARENT\]/u);
+  assert.ok(displayRes.reason.includes(REPORT_TO_PARENT));
   for (const args of [{ kind: 'question', title: 'Q' }, { answering: { agent: 'importer' } }]) {
     assert.equal(pre({ name: 'ui_card', arguments: args, agent: child }, next).kind, 'allow');
   }
