@@ -2958,7 +2958,7 @@ Grill a plan, design or new project with the user: walk a design tree in frontie
 
 反复拷问用户，直到双方对同一件事的理解一致。把它画成一棵**设计树**：每个决定都分出依赖它的后续决定。
 
-这是 Deeper PTC 新工作区起步流程里的需求访谈。先把落盘形式问清，不要在理解一致前写实现；访谈结束后交给 `deeper-ptc-to-spec`。
+这是 Deeper PTC 新工作区起步流程里的需求访谈。先把落盘形式问清，不要在理解一致前写实现；访谈结束后交给 `deeper-ptc-to-spec`，再到 `deeper-ptc-to-tickets`，最后默认把批准的票发布到工作区共享看板。
 
 ## 设计树与轮次
 
@@ -3164,7 +3164,7 @@ Synthesize the current conversation into a spec without re-interviewing: problem
 
 # To Spec
 
-Turn the current conversation into a spec: no interview, just synthesis of what has already been discussed. In the Deeper PTC kickoff this runs after `deeper-ptc-grill`; do not reopen the interview.
+Turn the current conversation into a spec: no interview, just synthesis of what has already been discussed. In the Deeper PTC kickoff this runs after `deeper-ptc-grill`; do not reopen the interview. After the spec is confirmed, `deeper-ptc-to-tickets` breaks it into tickets and the kickoff then publishes them to the workspace shared board by default.
 
 ## Pick the output form
 
@@ -3247,11 +3247,11 @@ Any further notes about the feature.
 
 <!-- piece: Skill deeper-ptc-to-tickets (bundled-skills) -->
 ````text
-Break a spec or conversation into tracer-bullet tickets with acceptance criteria and Blocked by edges; approve the breakdown with ui_card, then write local .scratch ticket files or tracker issues.
+Break a spec or conversation into tracer-bullet tickets with acceptance criteria and Blocked by edges; approve the breakdown with ui_card, write local .scratch ticket files or tracker issues, then publish the tickets to the workspace shared board.
 
 # To Tickets
 
-Break a spec, plan, or the current conversation into a set of **tickets**: tracer-bullet vertical slices, each declaring the tickets that **block** it. This is the last step of the Deeper PTC kickoff: once the breakdown is approved, the tickets wait in the tracker for the normal task card flow; do not start implementing them here.
+Break a spec, plan, or the current conversation into a set of **tickets**: tracer-bullet vertical slices, each declaring the tickets that **block** it. This is the last step of the Deeper PTC kickoff: once the breakdown is approved, publish the tickets to the chosen form and then to the workspace shared board by default; they wait there for the normal task card flow. Do not start implementing them here.
 
 ## Process
 
@@ -3312,6 +3312,19 @@ Work the **frontier**: any ticket whose blockers are all done. For a purely line
 Do NOT close or modify any parent issue.
 
 Do NOT implement the tickets. Each ticket still goes through the plan gate and task card confirmation when work starts.
+
+### 6. Publish the tickets to the workspace shared board
+
+After the approved tickets are written to the chosen form, publish each one to the workspace shared board by default, so a new conversation can find and claim it without this transcript. Use the `board` tool: call `action: "list"` first and skip tickets already on the board, then call `action: "post"` once per ticket in dependency order (blockers first).
+
+- `title` — the ticket title
+- `background` — the context and decisions behind the ticket, including its **Blocked by** edges (the board has no separate blocker field)
+- `ask` — what the ticket delivers (the end-to-end behaviour)
+- `acceptance` — the acceptance criteria
+
+Posting is an execution action: it needs a confirmed task card. If the phase gate refuses `board post`, get the task card confirmed rather than skipping this step.
+
+Do NOT start implementing the tickets. A new conversation claims them from the board and runs them through the normal plan gate and task card flow.
 
 <local-ticket-template>
 

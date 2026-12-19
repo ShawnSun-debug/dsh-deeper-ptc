@@ -1,6 +1,6 @@
 # To Tickets
 
-Break a spec, plan, or the current conversation into a set of **tickets**: tracer-bullet vertical slices, each declaring the tickets that **block** it. This is the last step of the Deeper PTC kickoff: once the breakdown is approved, the tickets wait in the tracker for the normal task card flow; do not start implementing them here.
+Break a spec, plan, or the current conversation into a set of **tickets**: tracer-bullet vertical slices, each declaring the tickets that **block** it. This is the last step of the Deeper PTC kickoff: once the breakdown is approved, publish the tickets to the chosen form and then to the workspace shared board by default; they wait there for the normal task card flow. Do not start implementing them here.
 
 ## Process
 
@@ -61,6 +61,19 @@ Work the **frontier**: any ticket whose blockers are all done. For a purely line
 Do NOT close or modify any parent issue.
 
 Do NOT implement the tickets. Each ticket still goes through the plan gate and task card confirmation when work starts.
+
+### 6. Publish the tickets to the workspace shared board
+
+After the approved tickets are written to the chosen form, publish each one to the workspace shared board by default, so a new conversation can find and claim it without this transcript. Use the `board` tool: call `action: "list"` first and skip tickets already on the board, then call `action: "post"` once per ticket in dependency order (blockers first).
+
+- `title` — the ticket title
+- `background` — the context and decisions behind the ticket, including its **Blocked by** edges (the board has no separate blocker field)
+- `ask` — what the ticket delivers (the end-to-end behaviour)
+- `acceptance` — the acceptance criteria
+
+Posting is an execution action: it needs a confirmed task card. If the phase gate refuses `board post`, get the task card confirmed rather than skipping this step.
+
+Do NOT start implementing the tickets. A new conversation claims them from the board and runs them through the normal plan gate and task card flow.
 
 <local-ticket-template>
 

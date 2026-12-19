@@ -1,6 +1,6 @@
 # To Spec
 
-Turn the current conversation into a spec: no interview, just synthesis of what has already been discussed. In the Deeper PTC kickoff this runs after `deeper-ptc-grill`; do not reopen the interview.
+Turn the current conversation into a spec: no interview, just synthesis of what has already been discussed. In the Deeper PTC kickoff this runs after `deeper-ptc-grill`; do not reopen the interview. After the spec is confirmed, `deeper-ptc-to-tickets` breaks it into tickets and the kickoff then publishes them to the workspace shared board by default.
 
 ## Pick the output form
 

@@ -941,7 +941,7 @@
       ],
       [
         "to-tickets",
-        "Break a spec or conversation into tracer-bullet tickets with acceptance criteria and Blocked by edges; approve the breakdown with ui_card, then write local .scratch ticket files or tracker issues."
+        "Break a spec or conversation into tracer-bullet tickets with acceptance criteria and Blocked by edges; approve the breakdown with ui_card, write local .scratch ticket files or tracker issues, then publish the tickets to the workspace shared board."
       ],
       [
         "sleep",
@@ -6799,7 +6799,7 @@
         "skillDesc:deeper-ptc-project-cards": "维护 PROJECT-CARDS.md：提案与审批、润色、需求与功能记录。",
         "skillDesc:deeper-ptc-scientific-figures": "把实验数据做成科学图、统计表和结果卡片，处理单位、误差和缺失值。",
         "skillDesc:deeper-ptc-to-spec": "把谈成的对话综合成规格：问题、方案、用户故事、实现与测试决定，写到本地 .scratch 或 tracker。",
-        "skillDesc:deeper-ptc-to-tickets": "把规格拆成垂直切片 ticket：验收标准、Blocked by 依赖边，先确认再写本地文件或发布 tracker。",
+        "skillDesc:deeper-ptc-to-tickets": "把规格拆成垂直切片 ticket：验收标准、Blocked by 依赖边，先确认再写本地文件或发布 tracker，然后默认把票发布到工作区共享看板。",
         "skillDesc:deeper-ptc-tool-evaluation": "评测模型能否选对工具、填对参数并完成任务：固定用例、可机器核对的结果、新旧版本对照。",
         "skillDesc:deeper-ptc-ui-visual-design": "界面视觉设计：沿用已有设计系统，定颜色、字体、间距与明暗变量，理清层级，避免布局跳动和模板味，附可运行的变量与组件示例。",
         "skillDesc:deeper-ptc-virtual-dsh-testing": "在虚拟 DSH 里测试插件、预设、Skill 或配置的改动：带测试包启动、确认加载、在浏览器或请你实际操作验证、迭代、汇报并清理。",
@@ -7486,7 +7486,7 @@
         "skillDesc:deeper-ptc-project-cards": "Maintain PROJECT-CARDS.md: proposals and approval, polishing, requirement and feature records.",
         "skillDesc:deeper-ptc-scientific-figures": "Turn experimental data into scientific figures, statistics tables and result cards, with units, error bars and missing values.",
         "skillDesc:deeper-ptc-to-spec": "Turn the settled conversation into a spec: problem, solution, user stories, implementation and testing decisions; local .scratch or tracker.",
-        "skillDesc:deeper-ptc-to-tickets": "Slice a spec into tracer-bullet tickets with acceptance criteria and Blocked by edges; confirm the breakdown, then write local files or tracker issues.",
+        "skillDesc:deeper-ptc-to-tickets": "Slice a spec into tracer-bullet tickets with acceptance criteria and Blocked by edges; confirm the breakdown, write local files or tracker issues, then publish the tickets to the workspace shared board.",
         "skillDesc:deeper-ptc-tool-evaluation": "Evaluate whether a model picks the right tool, fills its arguments and finishes the task: fixed cases, checkable results, version comparison.",
         "skillDesc:deeper-ptc-ui-visual-design": "Interface visual design: reuse the existing system, define colour, type, spacing and light/dark variables, set hierarchy, keep layouts steady and avoid template looks, with a runnable example.",
         "skillDesc:deeper-ptc-virtual-dsh-testing": "Test plugin, preset, skill or configuration changes in a virtual DSH: start with a package, check it loaded, verify in the browser or with you, iterate, report and clean up.",
