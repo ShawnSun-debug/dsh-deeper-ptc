@@ -99,7 +99,7 @@
 - 插件加载、图标导出（`./icon` → `assets/icon.jpg`）与 Deeper PTC 预设挂载：**通过**
 - 卡片工具 `ui_card`（`show` / `question`）入账与等待门禁（`ToolExecutionPipeline` 拦截 `bash`）：**通过**
 - `runCardCommand` 经真实 `0.3.0-rc.4` `ToolExecutionPipeline` 执行 `bash`（含传/不传 `description`）：**通过**
-  - **额外发现（既有行为，未在本 PR 修改 `card-handlers.mjs`/`ledger-state.mjs`）**：通过 `/deeper-ptc-card` 直接触发一个尚处于 `open` 状态的卡片按钮时，`card-handlers.mjs` 先将阶段设为 `stopping`，而 `ledger-state.mjs` 中 `isWaiting()` 仍将 `stopping` 视为等待中，导致 `gate.mjs` 拒绝了该按钮自身发起的 `bash` 调用（报 `A card waits for the user.`）。建议在后续任务中单独评估是否应让卡片按钮执行豁免等待门禁。
+  - **额外发现（已由 #34 修复）**：独立验证 #35 时，通过 `/deeper-ptc-card` 直接触发一个尚处于 `open` 状态的卡片按钮，`card-handlers.mjs` 先将阶段设为 `stopping`，而 `ledger-state.mjs` 中 `isWaiting()` 仍将 `stopping` 视为等待中，导致 `gate.mjs` 拒绝了该按钮自身发起的 `bash` 调用（报 `A card waits for the user.`）。合入 #34 后，`lib/interaction/card-execution.mjs` 与 `gate.mjs` / `card-handlers.mjs` 已对该唯一 `stopping` 按钮命令提供一次性放行并覆盖 `fl_bash`。
 - 任务卡门禁（调用 `task.file` 创建草稿后，`ToolExecutionPipeline` 拒绝 `bash`，放行 `board.list`）：**通过**
 - 共享看板 `board`（`list` 读取）：**通过**
 - 项目卡片 `project_cards`（`submit` + `propose` + `approve`）：**通过**

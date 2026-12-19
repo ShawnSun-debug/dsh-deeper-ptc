@@ -1,6 +1,6 @@
 # Deeper PTC
 
-[English](README.md) · MIT · **3.7.0**
+[English](README.md) · MIT · **3.8.0**
 
 [更新日志](CHANGELOG.md) · [兼容性](COMPATIBILITY.md) · [测试报告](TEST_REPORT.md)
 
@@ -10,15 +10,15 @@ Deeper PTC 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harnes
 
 ## 它从哪来
 
-上游是 **[`dsh-deep-ptc-mode`](https://github.com/lishize20040802-rgb/dsh-deep-ptc-mode)**（npm `dsh-deep-ptc-mode`，当前 **2.9.8**），同一位作者做的 Deep PTC 模式。Deeper PTC 不是重写：它沿用同一份内核，在本仓库的 `fusion` 分支上改名、同步到上游 2.9.8，并叠加了下面这些工作。
+上游是 **[`dsh-deep-ptc-mode`](https://github.com/lishize20040802-rgb/dsh-deep-ptc-mode)**（npm `dsh-deep-ptc-mode`，当前 **2.9.9**），同一位作者做的 Deep PTC 模式。Deeper PTC 不是重写：它沿用同一份内核，在本仓库的 `fusion` 分支上改名、同步到上游 2.9.9，并叠加了下面这些工作。
 
 | | 上游 `dsh-deep-ptc-mode` | 本仓库 `dsh-deeper-ptc` |
 | --- | --- | --- |
-| 包名 | `dsh-deep-ptc-mode`，最新 2.9.8 | `dsh-deeper-ptc`，另立版本线（3.7.0） |
-| 内核 | Deep PTC 模式 | 同一份内核，起点是 2.8.8 那条线，同步到 2.9.8 |
+| 包名 | `dsh-deep-ptc-mode`，最新 2.9.9 | `dsh-deeper-ptc`，另立版本线（3.8.0） |
+| 内核 | Deep PTC 模式 | 同一份内核，起点是 2.8.8 那条线，同步到 2.9.9 |
 | 人格 | 官方 PTC 人格 | 另有**融合人格**，开关 `personaFusion`，默认开 |
 | 计划闸门 | 无 | **改文件之前要你批准计划**，开关 `planGate`，默认开 |
-| 宿主支持 | 逐版跟进 | 按能力解析，并对 **0.2.2-rc.1 → 0.3.0-rc.1** 做断言 |
+| 宿主支持 | 逐版跟进 | 按能力解析，并对 **0.2.2-rc.1 → 0.3.0-rc.4** 做断言 |
 | 卡片层 | — | 热更新后不再失联：重试、共享运行时、失败原因落盘 |
 
 ### 我们在上游之上做了什么
@@ -27,7 +27,7 @@ Deeper PTC 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harnes
 
 **计划闸门。** 上游允许模型自己决定何时开始改。这里，会改文件的工作要等你批准计划（`planGate`，默认开）。优先级规则写进了提示词，让模型陈述它而不是自行猜测——`evidence/sha-9/` 里有冒烟记录，也包括那次闸门被忽略的版本。
 
-**宿主兼容按能力判定，不看版本号。** 上游绑定在某个发布上。本分支解析宿主实际提供了什么：写入函数在 alpha 线上从 `@deepseek-ai/dsh-session` 搬到了 `@deepseek-ai/dsh-session-store`，工具注册表换了形状，`dsh-session/surface` 子路径被删。`lib/core/host-records.mjs` 取第一个真正导出该函数的包，宿主以后再搬，只需要一行而不是重写。五个宿主各有一份导出表快照，并在 `test/host-matrix.test.mjs` 里断言。
+**宿主兼容按能力判定，不看版本号。** 上游绑定在某个发布上。本分支解析宿主实际提供了什么：写入函数在 alpha 线上从 `@deepseek-ai/dsh-session` 搬到了 `@deepseek-ai/dsh-session-store`，工具注册表换了形状，`dsh-session/surface` 子路径被删。`lib/core/host-records.mjs` 取第一个真正导出该函数的包，宿主以后再搬，只需要一行而不是重写。六个宿主各有一份导出表快照，并在 `test/host-matrix.test.mjs` 里断言。
 
 **能活过热更新的卡片层。** 改插件代码会让它的层在宿主重新提供服务的过程中被重挂载。以前失败一次的层会整场会话都不再启动，表现就是「卡片未就绪」，只能重启应用。现在层会等服务就位、按退避重试、遵守宿主对 effect 的契约、用 `globalThis` 共享状态让新旧模块看到同一份，真失败时把原因写进 `~/.dsh/logs/deeper-ptc-layers.log`。
 
@@ -35,19 +35,19 @@ Deeper PTC 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harnes
 
 ### 上游同步与还没并进来的
 
-内核起点是上游 2.8.8。上游 2.9.2、2.9.6、2.9.7 与 2.9.8 四个 release 已同步到 `fusion` 线上，并补入了本仓此前仍缺的 2.9.0 / 2.9.1 修复；上游线跟到 **2.9.8**。
+内核起点是上游 2.8.8。上游 2.9.2、2.9.6、2.9.7、2.9.8 及 2.9.9 的非 Deep Group 修复（卡片草稿会话隔离、跨入口同步提交锁、长对话 ledger 渲染索引、卡片按钮命令一次性穿越 `CARD_WAITS` 门禁）已同步到 `fusion` 线上，并补入了本仓此前仍缺的 2.9.0 / 2.9.1 修复；上游线跟到 **2.9.9**。
 
-未并入的部分：本仓 3.1.0 已移除 Deep Group，所以 2.8.9 的 Codex 追加、2.9.0 的团队进度与桥接身份、2.9.5 的负责人/评级/容量都没有进来。另有上游的 RC-only 宿主限制与 `isSide` 只读边聊、子代理 `run_code` SDK 隐藏 sandbox 参数（`delegatedRegistry`）、面板/TUI 的暂停恢复与「取消任务」按钮、在 fold 中同步作废等待卡（本仓沿用 `session/event` 的 unanswered 机制）。输入框粒子特效（`watchFx`）在本仓保持移除。本页写的都是本分支实际做的事。
+未并入的部分：本仓 3.1.0 已移除 Deep Group，所以 2.8.9 的 Codex 追加、2.9.0 的团队进度与桥接身份、2.9.5 的负责人/评级/容量，以及 2.9.9 新增的 Group System 团队调度、对话内团队授权卡与广播回执都没有进来。另有上游的 RC-only 宿主限制与 `isSide` 只读边聊、子代理 `run_code` SDK 隐藏 sandbox 参数（`delegatedRegistry`）、面板/TUI 的暂停恢复与「取消任务」按钮、在 fold 中同步作废等待卡（本仓沿用 `session/event` 的 unanswered 机制）。输入框粒子特效（`watchFx`）在本仓保持移除。本页写的都是本分支实际做的事。
 
 ## 环境要求
 
 - Node.js **24** 或更高。
-- DeepSeek Harness **0.2.2-rc.1** 或更高。卡片与记录链路的断言覆盖 0.2.2-rc.1、0.2.2-rc.5、0.2.3-alpha.4、0.3.0-alpha.1、0.3.0-rc.1 五档。
+- DeepSeek Harness **0.2.2-rc.1** 或更高。卡片与记录链路的断言覆盖 0.2.2-rc.1、0.2.2-rc.5、0.2.3-alpha.4、0.3.0-alpha.1、0.3.0-rc.1、0.3.0-rc.4 六档。
 
 ## 安装或升级
 
 ```js
-plugin_manager({ action: "install_bundle", target: "dsh-deeper-ptc@3.7.0" })
+plugin_manager({ action: "install_bundle", target: "dsh-deeper-ptc@3.8.0" })
 // 或者从本地检出、本地压缩包安装：
 plugin_manager({ action: "install_bundle", target: "C:\\path\\to\\dsh-deeper-ptc" })
 ```
@@ -94,6 +94,7 @@ Windows x64 上，`auto` 会选择内置的 `fl_bash` 执行环境：由 `flash-
 | 0.2.3-alpha.4 | 写入函数在 `dsh-session-store` | 无 |
 | 0.3.0-alpha.1 | 写入函数在 `dsh-session-store` | 无 |
 | 0.3.0-rc.1 | 写入函数在 `dsh-session-store` | 无 |
+| 0.3.0-rc.4 | 写入函数在 `dsh-session-store` | 无 |
 
 这份矩阵能发现包搬家、子路径消失、导出增删；发现不了「函数名没变但调用方式变了」——那要靠端到端跑分（`bench/host-matrix.mjs`）和真实会话。
 
@@ -101,7 +102,7 @@ Windows x64 上，`auto` 会选择内置的 `fl_bash` 执行环境：由 `flash-
 
 ## 终端包
 
-`dsh-deeper-ptc-tui` 用同一份内核为 dsh-TUI 构建，并与主包同步发版（本次为 3.7.0-tui，对应主包 3.7.0）。它跳过仅桌面与 Web 的层（通知、音效、DSH Go、Web 路由），并且长期策略上不实现深度创造模式与虚拟 DSH。见 [tui/README.md](tui/README.md)。
+`dsh-deeper-ptc-tui` 用同一份内核为 dsh-TUI 构建，并与主包同步发版（本次为 3.8.0-tui，对应主包 3.8.0）。它跳过仅桌面与 Web 的层（通知、音效、DSH Go、Web 路由），并且长期策略上不实现深度创造模式与虚拟 DSH。见 [tui/README.md](tui/README.md)。
 
 ## 开发
 

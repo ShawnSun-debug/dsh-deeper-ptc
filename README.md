@@ -1,6 +1,6 @@
 # Deeper PTC
 
-[中文](README.zh.md) · MIT · **3.7.0**
+[中文](README.zh.md) · MIT · **3.8.0**
 
 [Changelog](CHANGELOG.md) · [Compatibility](COMPATIBILITY.md) · [Test report](TEST_REPORT.md)
 
@@ -10,15 +10,15 @@ This repository publishes two packages from one kernel: **`dsh-deeper-ptc`** (th
 
 ## Where this comes from
 
-Upstream is **[`dsh-deep-ptc-mode`](https://github.com/lishize20040802-rgb/dsh-deep-ptc-mode)** (npm `dsh-deep-ptc-mode`, latest **2.9.8**), the Deep PTC mode by the same author. Deeper PTC is not a rewrite: it is the same kernel, carried forward on the `fusion` branch of this repository, renamed, synced through upstream 2.9.8, with the work below on top.
+Upstream is **[`dsh-deep-ptc-mode`](https://github.com/lishize20040802-rgb/dsh-deep-ptc-mode)** (npm `dsh-deep-ptc-mode`, latest **2.9.9**), the Deep PTC mode by the same author. Deeper PTC is not a rewrite: it is the same kernel, carried forward on the `fusion` branch of this repository, renamed, synced through upstream 2.9.9, with the work below on top.
 
 | | Upstream `dsh-deep-ptc-mode` | This repository `dsh-deeper-ptc` |
 | --- | --- | --- |
-| Package | `dsh-deep-ptc-mode`, latest 2.9.8 | `dsh-deeper-ptc`, its own version line (3.7.0) |
-| Kernel | Deep PTC mode | the same kernel from the 2.8.8 line, synced through 2.9.8 |
+| Package | `dsh-deep-ptc-mode`, latest 2.9.9 | `dsh-deeper-ptc`, its own version line (3.8.0) |
+| Kernel | Deep PTC mode | the same kernel from the 2.8.8 line, synced through 2.9.9 |
 | Persona | the official PTC persona | plus a **fusion persona**, switch `personaFusion`, default on |
 | Plan gate | none | **file-changing work waits for an approved plan**, switch `planGate`, default on |
-| Host support | tracked release by release | capability-resolved and asserted across **0.2.2-rc.1 → 0.3.0-rc.1** |
+| Host support | tracked release by release | capability-resolved and asserted across **0.2.2-rc.1 → 0.3.0-rc.4** |
 | Card layers | — | survive a live plugin update: retry, shared runtimes, a diagnosis log |
 
 ### What we built on top of upstream
@@ -27,7 +27,7 @@ Upstream is **[`dsh-deep-ptc-mode`](https://github.com/lishize20040802-rgb/dsh-d
 
 **A plan gate.** Upstream lets the model start editing whenever it decides to. Here, work that changes files waits for a plan you approve (`planGate`, default on). The precedence rule is written into the prompt so the model states it instead of guessing — `evidence/sha-9/` holds the smoke run, including the version that ignored the gate.
 
-**Host compatibility as a capability, not a version check.** Upstream ties itself to a release. This branch resolves what the installed Harness actually provides: the plugin-record writer moved from `@deepseek-ai/dsh-session` to `@deepseek-ai/dsh-session-store` on the alpha line, the tool registry changed shape, and `dsh-session/surface` disappeared. `lib/core/host-records.mjs` takes the first package that really exports the writer, so a host that moves it again needs one line, not a rewrite. Five hosts are recorded as fixtures and asserted in `test/host-matrix.test.mjs`.
+**Host compatibility as a capability, not a version check.** Upstream ties itself to a release. This branch resolves what the installed Harness actually provides: the plugin-record writer moved from `@deepseek-ai/dsh-session` to `@deepseek-ai/dsh-session-store` on the alpha line, the tool registry changed shape, and `dsh-session/surface` disappeared. `lib/core/host-records.mjs` takes the first package that really exports the writer, so a host that moves it again needs one line, not a rewrite. Six hosts are recorded as fixtures and asserted in `test/host-matrix.test.mjs`.
 
 **Card layers that survive a live update.** Editing plugin code re-mounts its layers while the host is still re-providing services. A layer that failed once used to stay off for the session, which looked like `Cards are not ready yet` until you restarted the app. The layers now wait for their services, retry with backoff, keep the effect contract the host expects, share their state through `globalThis` so old and new module copies agree, and write the reason to `~/.dsh/logs/deeper-ptc-layers.log` when they do fail.
 
@@ -35,19 +35,19 @@ Upstream is **[`dsh-deep-ptc-mode`](https://github.com/lishize20040802-rgb/dsh-d
 
 ### What is not merged
 
-The kernel started from upstream 2.8.8. Upstream's 2.9.2, 2.9.6, 2.9.7 and 2.9.8 releases are synced on top of the `fusion` line, together with selected 2.9.0 / 2.9.1 fixes this branch still lacked; the upstream line is followed through **2.9.8**.
+The kernel started from upstream 2.8.8. Upstream's 2.9.2, 2.9.6, 2.9.7, 2.9.8 and the non-Deep-Group fixes from 2.9.9 (card draft session isolation, shared cross-entry submit lock, cached ledger index, and one-shot card button command execution past `CARD_WAITS`) are synced on top of the `fusion` line, together with selected 2.9.0 / 2.9.1 fixes this branch still lacked; the upstream line is followed through **2.9.9**.
 
-What stays out, because this branch removed Deep Group (3.1.0): 2.8.9's Codex steering, 2.9.0's team progress and bridge identity, and 2.9.5's team leadership, ratings and capacity. Also not ported: the upstream RC-only host gate and `isSide` read-only side chats; hiding sandbox parameters from the delegated `run_code` SDK (`delegatedRegistry`); the panel/TUI pause-resume and cancel-task buttons; and synchronous chat-interrupt invalidation of waiting cards (this branch settles them through its `session/event` unanswered hook). The composer particle sparks (`watchFx`) stay removed here. Everything on this page is what this branch actually does.
+What stays out, because this branch removed Deep Group (3.1.0): 2.8.9's Codex steering, 2.9.0's team progress and bridge identity, 2.9.5's team leadership, ratings and capacity, and 2.9.9's Group System team scheduling, inline team authorization cards and broadcast receipts. Also not ported: the upstream RC-only host gate and `isSide` read-only side chats; hiding sandbox parameters from the delegated `run_code` SDK (`delegatedRegistry`); the panel/TUI pause-resume and cancel-task buttons; and synchronous chat-interrupt invalidation of waiting cards (this branch settles them through its `session/event` unanswered hook). The composer particle sparks (`watchFx`) stay removed here. Everything on this page is what this branch actually does.
 
 ## Requirements
 
 - Node.js **24** or newer.
-- DeepSeek Harness **0.2.2-rc.1** or newer. The card and record paths are asserted on 0.2.2-rc.1, 0.2.2-rc.5, 0.2.3-alpha.4, 0.3.0-alpha.1 and 0.3.0-rc.1.
+- DeepSeek Harness **0.2.2-rc.1** or newer. The card and record paths are asserted on 0.2.2-rc.1, 0.2.2-rc.5, 0.2.3-alpha.4, 0.3.0-alpha.1, 0.3.0-rc.1 and 0.3.0-rc.4.
 
 ## Install or upgrade
 
 ```js
-plugin_manager({ action: "install_bundle", target: "dsh-deeper-ptc@3.7.0" })
+plugin_manager({ action: "install_bundle", target: "dsh-deeper-ptc@3.8.0" })
 // or from a checkout or an archive:
 plugin_manager({ action: "install_bundle", target: "C:\\path\\to\\dsh-deeper-ptc" })
 ```
@@ -94,6 +94,7 @@ Feature switches form a tree — cards, then question cards, then the task syste
 | 0.2.3-alpha.4 | writer in `dsh-session-store` | removed |
 | 0.3.0-alpha.1 | writer in `dsh-session-store` | removed |
 | 0.3.0-rc.1 | writer in `dsh-session-store` | removed |
+| 0.3.0-rc.4 | writer in `dsh-session-store` | removed |
 
 The matrix catches a package moving, a subpath disappearing, or an export appearing. It does not catch a function keeping its name while changing how it is called — that is what the end-to-end bench (`bench/host-matrix.mjs`) and a real session are for.
 
@@ -101,7 +102,7 @@ Plugins that reorder, replace or trim the context (billion-context and similar c
 
 ## The terminal package
 
-`dsh-deeper-ptc-tui` is built from the same kernel for dsh-TUI and released alongside the main package (3.7.0-tui with 3.7.0). It skips desktop- and web-only layers (notices, sounds, DSH Go, web routes) and by long-term policy never implements deep creative mode or the virtual DSH. See [tui/README.md](tui/README.md).
+`dsh-deeper-ptc-tui` is built from the same kernel for dsh-TUI and released alongside the main package (3.8.0-tui with 3.8.0). It skips desktop- and web-only layers (notices, sounds, DSH Go, web routes) and by long-term policy never implements deep creative mode or the virtual DSH. See [tui/README.md](tui/README.md).
 
 ## Development
 
