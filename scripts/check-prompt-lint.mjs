@@ -16,6 +16,8 @@ import { CARD_ASK, READ_ONLY, REFUSED } from '../lib/interaction/unconfirmed-pol
 export const BUDGETS = Object.freeze({
   phaseRules: 2000,
   planGate: 650,
+  planPending: 120,
+  planApproved: 200,
   taskGuidance: 3800,
   pendingRefusal: 600,
   totalSections: 18000,
@@ -26,6 +28,8 @@ export const MANAGED_SHELLS = Object.freeze(['pwsh', 'bash', 'zsh', 'fl_bash']);
 export const SHELL_SCAN_FILES = Object.freeze([
   'lib/plan/phase-rules.mjs',
   'lib/plan/plan-gate.mjs',
+  'lib/plan/plan-text.mjs',
+  'lib/plan/plan-runtime.mjs',
   'lib/tasks/task-text.mjs',
   'lib/tasks/task-gate.mjs',
 ]);
@@ -58,6 +62,14 @@ const UNAVAILABLE_REQUIRED_FIELDS = Object.freeze([
   'next_allowed_calls:',
   'phase: unavailable',
 ]);
+const PLAN_DENIAL_TAG = 'DENIED[PLAN_UNAPPROVED]';
+const PLAN_REFUSAL_STATUSES = Object.freeze(['none', 'pending', 'rejected', 'unknown']);
+const PLAN_REFUSAL_REQUIRED_FIELDS = Object.freeze([
+  PLAN_DENIAL_TAG,
+  'blocked_tool:',
+  'phase:',
+  'next_allowed_calls:',
+]);
 
 const PEER_ORDER_KEYS = Object.freeze([
   'projectCardsOrder',
@@ -74,6 +86,8 @@ function checkBudget(input, violations) {
   const sections = [
     ['phaseRules', BUDGETS.phaseRules],
     ['planGate', BUDGETS.planGate],
+    ['planPending', BUDGETS.planPending],
+    ['planApproved', BUDGETS.planApproved],
     ['taskGuidance', BUDGETS.taskGuidance],
     ['pendingRefusal', BUDGETS.pendingRefusal],
   ];
@@ -239,6 +253,26 @@ function checkStructuredDenial(input, violations) {
       });
     }
   }
+
+  const planRefusals = input.planRefusals;
+  for (const status of PLAN_REFUSAL_STATUSES) {
+    const text = planRefusals && typeof planRefusals === 'object' ? planRefusals[status] : undefined;
+    if (typeof text !== 'string') {
+      violations.push({
+        rule: 'structured-denial',
+        message: `planRefusals.${status} is missing or not a string`,
+      });
+      continue;
+    }
+    for (const token of PLAN_REFUSAL_REQUIRED_FIELDS) {
+      if (!text.includes(token)) {
+        violations.push({
+          rule: 'structured-denial',
+          message: `planRefusals.${status} is missing required field/tag "${token}"`,
+        });
+      }
+    }
+  }
 }
 
 /**
@@ -274,9 +308,11 @@ export async function collectPromptInputs(rootDir = defaultRepoRoot()) {
   const load = rel => import(pathToFileURL(join(root, rel)).href);
   const read = rel => readFileSync(join(root, rel), 'utf8');
 
-  const [phaseMod, planMod, taskTextMod, taskGateMod, policyMod] = await Promise.all([
+  const [phaseMod, planMod, planTextMod, planRuntimeMod, taskTextMod, taskGateMod, policyMod] = await Promise.all([
     load('lib/plan/phase-rules.mjs'),
     load('lib/plan/plan-gate.mjs'),
+    load('lib/plan/plan-text.mjs'),
+    load('lib/plan/plan-runtime.mjs'),
     load('lib/tasks/task-text.mjs'),
     load('lib/tasks/task-gate.mjs'),
     load('lib/interaction/unconfirmed-policy.mjs'),
@@ -290,6 +326,11 @@ export async function collectPromptInputs(rootDir = defaultRepoRoot()) {
 
   const phaseRules = phaseMod.PHASE_RULES;
   const planGate = planMod.PLAN_TEXT;
+  const planPending = planTextMod.PLAN_PENDING_TEXT;
+  const planApproved = planTextMod.PLAN_APPROVED_TEXT;
+  const planRefusals = Object.fromEntries(
+    PLAN_REFUSAL_STATUSES.map(status => [status, planRuntimeMod.planRefusal({ status })]),
+  );
   const taskGuidance = taskTextMod.TASK_GUIDANCE;
   const pendingRefusal = taskGateMod.PENDING;
   const unavailableRefusal = taskGateMod.UNAVAILABLE;
@@ -297,6 +338,9 @@ export async function collectPromptInputs(rootDir = defaultRepoRoot()) {
   return {
     phaseRules,
     planGate,
+    planPending,
+    planApproved,
+    planRefusals,
     taskGuidance,
     pendingRefusal,
     unavailableRefusal,
@@ -328,6 +372,20 @@ function formatTable(input) {
       `<= ${BUDGETS.planGate}`,
       String(input.planGateOrder ?? '-'),
       asText(input.planGate).length <= BUDGETS.planGate ? 'OK' : 'OVER',
+    ],
+    [
+      'planPending',
+      String(asText(input.planPending).length),
+      `<= ${BUDGETS.planPending}`,
+      String(input.planGateOrder ?? '-'),
+      asText(input.planPending).length <= BUDGETS.planPending ? 'OK' : 'OVER',
+    ],
+    [
+      'planApproved',
+      String(asText(input.planApproved).length),
+      `<= ${BUDGETS.planApproved}`,
+      String(input.planGateOrder ?? '-'),
+      asText(input.planApproved).length <= BUDGETS.planApproved ? 'OK' : 'OVER',
     ],
     [
       'taskGuidance',
