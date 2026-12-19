@@ -14,10 +14,12 @@ const dir = mkdtempSync(join(tmpdir(), 'dpt-persona-build-'));
 after(() => rmSync(dir, { recursive: true, force: true }));
 const file = (name, text) => { const path = join(dir, name); writeFileSync(path, text, 'utf8'); return path; };
 const bundled = snapshot.plugins.find(row => row.id === 'persona' || row.name === '@deepseek-ai/dsh-persona').config;
+// The derivation rejects a shell the host cannot run: PowerShell only exists on Windows.
+const nativeEnvironment = process.platform === 'win32' ? 'powershell' : process.platform === 'darwin' ? 'zsh' : 'bash';
 
 // Every setting the derivation reads, without a Cordis config object.
 function stubConfig(overrides = {}) {
-  const settings = { environment: 'powershell', wslDistribution: '', shellExecutable: '', foregroundSeconds: 30,
+  const settings = { environment: nativeEnvironment, wslDistribution: '', shellExecutable: '', foregroundSeconds: 30,
     toolCompatibility: true, toolPreferences: [], compactToolCatalog: true, disabledShellTools: [], toolOverrides: [], ...overrides };
   return new Proxy({}, { get: (_target, key) => ({ get: () => settings[key] }) });
 }
@@ -78,3 +80,14 @@ test('a configured persona source wins over the shipped fusion file', () => {
   assert.equal(personaSourcePath({ personaSource: '  ', personaFusion: true }), FUSION_PERSONA);
   assert.equal(personaSourcePath({ personaSource: '', personaFusion: false }), '');
 });
+
+test('the powershell environment builds the persona preset on Windows',
+  { skip: process.platform !== 'win32' && 'PowerShell is only available on Windows' }, async () => {
+    const warnings = [];
+    const preset = await buildPreset(stubHost(warnings),
+      stubConfig({ environment: 'powershell', personaFusion: false }), { ...health });
+    const row = personaRow(preset);
+    assert.equal(row.config.suffix, bundled.suffix);
+    assert.equal(row.config.prefix, bundled.prefix);
+    assert.equal(warnings.filter(line => /persona source/u.test(line)).length, 0);
+  });

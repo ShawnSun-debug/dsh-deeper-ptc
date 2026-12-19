@@ -1,9 +1,25 @@
 # 插件协作与验证范围 / Plugin workflows and verification
 
+## 3.8.0 · 2026-12-19
+
+- 宿主验证覆盖六档：`0.2.2-rc.1`、`0.2.2-rc.5`、`0.2.3-alpha.4`、`0.3.0-alpha.1`、`0.3.0-rc.1`、`0.3.0-rc.4`。每档都有一份 `test/fixtures/hosts/<版本>.json` 导出表快照并在 `test/host-matrix.test.mjs` 里断言；`0.2.2-rc.1`、`0.2.2-rc.5`、`0.2.3-alpha.4`、`0.3.0-alpha.1` 的隔离宿主端到端记录见 `evidence/host-compat/00-alpha-support.md`，`0.3.0-rc.1` 补入矩阵的记录见 `evidence/host-compat/01-rc1-coverage.md`，`0.3.0-rc.4` 的适配与真实宿主验证见 `evidence/host-compat/02-rc4-coverage.md`。回退预设与契约快照钉 `0.3.0-rc.4`。
+- `appendPluginRecord` 在 alpha 线从 `@deepseek-ai/dsh-session` 移到 `@deepseek-ai/dsh-session-store`，并移除 `dsh-session/surface` 子路径。账本与虚拟 DSH 按能力回落（`lib/core/host-records.mjs`），不按版本号判断；`test/host-matrix.test.mjs` 用六档导出表快照离线守着这条链，并校验本文档、README、README.zh 与 TEST_REPORT 的宿主矩阵和宿主列表与 `compatibility.json` / fixtures 一致。
+
+<!-- host-matrix:start -->
+| 宿主 | 写入函数在 | `dsh-session/surface` |
+| --- | --- | --- |
+| 0.2.2-rc.1 | `dsh-session` | 有 |
+| 0.2.2-rc.5 | `dsh-session` | 有 |
+| 0.2.3-alpha.4 | `dsh-session-store` | 无 |
+| 0.3.0-alpha.1 | `dsh-session-store` | 无 |
+| 0.3.0-rc.1 | `dsh-session-store` | 无 |
+| 0.3.0-rc.4 | `dsh-session-store` | 无 |
+<!-- host-matrix:end -->
+
 ## 2.8.8 · 2026-12-12
 
- - 宿主验证覆盖两代四档：`0.2.2-rc.1`、`0.2.2-rc.5`（RC 线）与 `0.2.3-alpha.4`、`0.3.0-alpha.1`（alpha 线）。每档全新 home 装插件、起 web、`ui_card`/`ask_user` 端到端通过，见 `evidence/host-compat/00-alpha-support.md`。回退预设与契约快照仍钉 `0.2.2-rc.5`，rc.1 兼容测试保留。
- - alpha 线把 `appendPluginRecord` 从 `@deepseek-ai/dsh-session` 移到 `@deepseek-ai/dsh-session-store`，并移除 `dsh-session/surface` 子路径。账本与虚拟 DSH 改为按能力回落（`lib/core/host-records.mjs`），不按版本号判断；`test/host-matrix.test.mjs` 用四档导出表快照（`test/fixtures/hosts/`）离线守着这条链。
+ - 当时验证了两代四档：`0.2.2-rc.1`、`0.2.2-rc.5`（RC 线）与 `0.2.3-alpha.4`、`0.3.0-alpha.1`（alpha 线）；现已扩至六档，当前矩阵见上方 3.8.0。每档全新 home 装插件、起 web、`ui_card`/`ask_user` 端到端通过，见 `evidence/host-compat/00-alpha-support.md`。当时回退预设与契约快照钉 `0.2.2-rc.5`，rc.1 兼容测试保留。
+ - alpha 线把 `appendPluginRecord` 从 `@deepseek-ai/dsh-session` 移到 `@deepseek-ai/dsh-session-store`，并移除 `dsh-session/surface` 子路径。账本与虚拟 DSH 改为按能力回落（`lib/core/host-records.mjs`），不按版本号判断；`test/host-matrix.test.mjs` 当时用四档导出表快照（`test/fixtures/hosts/`）离线守着这条链，现已扩至六档。
 - rc.5 提供 Office 工具，并为子代理控制工具设置 `interrupt: false`。运行中优先使用宿主声明，无法读取时才使用内置快照。
 - 主包与 TUI 的 Node 要求均为 `>=24`。TUI 依赖主包，本次将其原先单独声明的 Node 22.19 支持范围与主包对齐。
 - Deep Group 的工具仅向 Deeper PTC 主会话开放。普通 PTC 保留原来的提问方式。Deeper PTC 用 `ui_card` 的 `kind: "question"` 承担卡片提问，`skill` 支持检查历史结果。

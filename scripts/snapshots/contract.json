@@ -487,21 +487,6 @@
       "systemPrompt"
     ],
     "environment/guard.mjs:name": "deeper-ptc-reachability-guard",
-    "environment/host-shells.mjs:discoveredShells": [
-      {
-        "id": "path:C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
-        "label": "Windows PowerShell 5.1",
-        "path": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
-        "family": "powershell"
-      },
-      {
-        "id": "path:C:\\Program Files\\PowerShell\\7\\pwsh.exe",
-        "label": "PowerShell 7",
-        "path": "C:\\Program Files\\PowerShell\\7\\pwsh.exe",
-        "family": "powershell"
-      }
-    ],
-    "environment/host-shells.mjs:sshClient": "C:\\Windows\\System32\\OpenSSH\\ssh.exe",
     "environment/jobs-tool.mjs:inject": [],
     "environment/jobs-tool.mjs:name": "deeper-ptc-tool-jobs",
     "environment/reachable.mjs:YIELD_GRACE_MS": 2000,
@@ -796,7 +781,7 @@
       "tool-jobs": "@deepseek-ai/dsh-tool-jobs",
       "tool-ask-user": "@deepseek-ai/dsh-tool-ask-user"
     },
-    "preset/persona-source.mjs:FUSION_PERSONA": "<repo>\\lib\\preset\\persona-fusion.json",
+    "preset/persona-source.mjs:FUSION_PERSONA": "<repo>/lib/preset/persona-fusion.json",
     "preset/persona-source.mjs:PERSONA_KEYS": [
       "prefix",
       "suffix"
@@ -1322,6 +1307,42 @@
     "tools/tool-overrides.mjs:name": "deeper-ptc-tool-overrides",
     "tools/tool-policy.mjs:QUARANTINE_STRIKES": 3,
     "tools/tool-policy.mjs:compatibilityPolicy": "## Efficient tool cooperation\n- Search available external capabilities by function using deep_ptc_tools. Load only matching definitions; then use their actual schemas. If none fit, use an admitted official PTC tool. Provider discovery/loaders remain authoritative for provider-specific SDKs.\n- When an external capability fails, read the error: correct wrong input, and retry a temporary failure at most twice. A capability that is unavailable or keeps failing is quarantined for this conversation. Unless the user asks you to investigate it, do not retry, probe, diagnose or repair a quarantined capability; promptly use a working equivalent or the official fallback and focus on finishing the task. Only the user's Reload all tool states button resets quarantine.\n- At task completion, briefly list the failed tool names and their declared plugins (or unknown source) and say there may be a compatibility problem. Do not claim a root cause. Mention completed work first.\n- Preserve authorization, cancellation, the selected shell and managed jobs. Empty results and running/background jobs are not failures. Before replacing a partially completed write or command, read only the task state needed to avoid duplicate effects; this is task recovery, not plugin diagnosis.\n- Search skills through deep_ptc_tools(action=skills), then use the official loader named by loadWith and follow its full instructions. Reuse already-loaded instructions in the current context; discovery summaries are not skill instructions.\n- Never bypass hidden tools, policy denials, cancelled work or an unavailable whole executor. Deeper PTC's existing foreground/steering wrappers continue to govern official execution."
+  },
+  "platformExports": {
+    "environment/host-shells.mjs:discoveredShells": {
+      "win32": [
+        {
+          "id": "path:C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "label": "Windows PowerShell 5.1",
+          "path": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "family": "powershell"
+        },
+        {
+          "id": "path:C:\\Program Files\\PowerShell\\7\\pwsh.exe",
+          "label": "PowerShell 7",
+          "path": "C:\\Program Files\\PowerShell\\7\\pwsh.exe",
+          "family": "powershell"
+        }
+      ],
+      "linux": [
+        {
+          "id": "path:/bin/bash",
+          "label": "bash",
+          "path": "/bin/bash",
+          "family": "bash"
+        },
+        {
+          "id": "path:/usr/bin/bash",
+          "label": "bash",
+          "path": "/usr/bin/bash",
+          "family": "bash"
+        }
+      ]
+    },
+    "environment/host-shells.mjs:sshClient": {
+      "win32": "C:\\Windows\\System32\\OpenSSH\\ssh.exe",
+      "linux": ""
+    }
   },
   "packageExports": {
     ".": "./lib/index.mjs",
