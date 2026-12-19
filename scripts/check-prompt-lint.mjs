@@ -1,0 +1,416 @@
+// Static consistency lint for Deeper PTC prompt sections and refusal texts.
+//
+// Usage:
+//   node scripts/check-prompt-lint.mjs               print report; exit 1 on any violation
+//   node scripts/check-prompt-lint.mjs --report-only print report; always exit 0
+//
+// Module exports:
+//   lintPrompts(input)          pure checker returning [{ rule, message }]
+//   collectPromptInputs(root)   loads prompt texts, orders, policy and sources from a repo root
+
+import { readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { CARD_ASK, READ_ONLY, REFUSED } from '../lib/interaction/unconfirmed-policy.mjs';
+
+export const BUDGETS = Object.freeze({
+  phaseRules: 2000,
+  planGate: 650,
+  taskGuidance: 3800,
+  pendingRefusal: 600,
+  totalSections: 18000,
+});
+
+export const MANAGED_SHELLS = Object.freeze(['pwsh', 'bash', 'zsh', 'fl_bash']);
+
+export const SHELL_SCAN_FILES = Object.freeze([
+  'lib/plan/phase-rules.mjs',
+  'lib/plan/plan-gate.mjs',
+  'lib/tasks/task-text.mjs',
+  'lib/tasks/task-gate.mjs',
+]);
+
+export const COMPOSITE_POLICY_TOOLS = Object.freeze([
+  'task',
+  'project_cards',
+  'context',
+  'deep_ptc_tools',
+  'board',
+]);
+
+export const BANNED_PATCH_PHRASES = Object.freeze([
+  '其它段落里与它相反的说法',
+  '最高裁决口径',
+  '一律以本段为准',
+  '绝对红线',
+]);
+
+const DENIAL_TAG = 'DENIED[TASK_UNCONFIRMED]';
+const PENDING_REQUIRED_FIELDS = Object.freeze([
+  DENIAL_TAG,
+  'next_allowed_calls:',
+  'do_not:',
+  'shells_blocked:',
+  'phase:',
+]);
+const UNAVAILABLE_REQUIRED_FIELDS = Object.freeze([
+  DENIAL_TAG,
+  'next_allowed_calls:',
+  'phase: unavailable',
+]);
+
+const PEER_ORDER_KEYS = Object.freeze([
+  'projectCardsOrder',
+  'sharedBoardOrder',
+  'taskOrder',
+  'planGateOrder',
+]);
+
+const hasToken = (text, token) => new RegExp(`\\b${escapeRegExp(token)}\\b`).test(text);
+const escapeRegExp = str => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const asText = value => (typeof value === 'string' ? value : '');
+
+function checkBudget(input, violations) {
+  const sections = [
+    ['phaseRules', BUDGETS.phaseRules],
+    ['planGate', BUDGETS.planGate],
+    ['taskGuidance', BUDGETS.taskGuidance],
+    ['pendingRefusal', BUDGETS.pendingRefusal],
+  ];
+  for (const [key, limit] of sections) {
+    const text = input[key];
+    if (typeof text !== 'string') {
+      violations.push({ rule: 'budget', message: `${key} is missing or not a string` });
+      continue;
+    }
+    if (text.length > limit) {
+      violations.push({
+        rule: 'budget',
+        message: `${key} length ${text.length} exceeds budget ${limit} (+${text.length - limit})`,
+      });
+    }
+  }
+  if (input.totalSections !== undefined) {
+    if (typeof input.totalSections !== 'number' || !Number.isFinite(input.totalSections)) {
+      violations.push({ rule: 'budget', message: `totalSections is not a finite number` });
+    } else if (input.totalSections > BUDGETS.totalSections) {
+      violations.push({
+        rule: 'budget',
+        message: `totalSections length ${input.totalSections} exceeds budget ${BUDGETS.totalSections} (+${input.totalSections - BUDGETS.totalSections})`,
+      });
+    }
+  }
+}
+
+function checkOrderInvariant(input, violations) {
+  const phaseOrder = input.phaseRulesOrder;
+  if (typeof phaseOrder !== 'number' || !Number.isFinite(phaseOrder)) {
+    violations.push({ rule: 'order-invariant', message: `phaseRulesOrder is missing or not a finite number` });
+    return;
+  }
+  for (const key of PEER_ORDER_KEYS) {
+    const peerOrder = input[key];
+    if (typeof peerOrder !== 'number' || !Number.isFinite(peerOrder)) {
+      violations.push({ rule: 'order-invariant', message: `${key} is missing or not a finite number` });
+      continue;
+    }
+    if (!(phaseOrder > peerOrder)) {
+      violations.push({
+        rule: 'order-invariant',
+        message: `phaseRulesOrder (${phaseOrder}) must be strictly greater than ${key} (${peerOrder})`,
+      });
+    }
+  }
+}
+
+function isCommentLine(line) {
+  const trimmed = line.trimStart();
+  return trimmed.startsWith('//') || trimmed.startsWith('/*') || trimmed.startsWith('*');
+}
+
+function checkSingleShellSource(input, violations) {
+  for (const key of ['phaseRules', 'planGate', 'pendingRefusal']) {
+    const text = asText(input[key]);
+    const mentioned = MANAGED_SHELLS.filter(shell => hasToken(text, shell));
+    if (mentioned.length > 0 && mentioned.length < MANAGED_SHELLS.length) {
+      const missing = MANAGED_SHELLS.filter(shell => !mentioned.includes(shell));
+      violations.push({
+        rule: 'single-shell-source',
+        message: `${key} mentions [${mentioned.join(', ')}] but is missing managed shell(s): [${missing.join(', ')}]`,
+      });
+    }
+  }
+
+  const sources = input.sources;
+  if (sources && typeof sources === 'object') {
+    for (const [file, content] of Object.entries(sources)) {
+      if (typeof content !== 'string') continue;
+      const lines = content.split(/\r?\n/);
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        if (isCommentLine(line)) continue;
+        if (!line.includes('`pwsh`')) continue;
+        const missing = MANAGED_SHELLS.filter(shell => !hasToken(line, shell));
+        if (missing.length > 0) {
+          violations.push({
+            rule: 'single-shell-source',
+            message: `${file}:${i + 1} hardcodes \`pwsh\` without covering all managed shells (missing: [${missing.join(', ')}])`,
+          });
+        }
+      }
+    }
+  }
+}
+
+function checkPolicyCoverage(input, violations) {
+  const policy = input.policy;
+  if (!policy || typeof policy !== 'object') {
+    violations.push({ rule: 'policy-coverage', message: 'policy (UNCONFIRMED_TOOL_POLICY) is missing' });
+    return;
+  }
+  const phaseRules = asText(input.phaseRules);
+  const coveredClasses = new Set([READ_ONLY, CARD_ASK, REFUSED]);
+
+  for (const [name, entry] of Object.entries(policy)) {
+    if (typeof entry === 'string') {
+      if (!coveredClasses.has(entry)) continue;
+      if (entry === READ_ONLY && name === 'run_code') continue;
+      if (!hasToken(phaseRules, name)) {
+        violations.push({
+          rule: 'policy-coverage',
+          message: `phaseRules is missing top-level ${entry} tool \`${name}\``,
+        });
+      }
+    }
+  }
+
+  for (const tool of COMPOSITE_POLICY_TOOLS) {
+    const entry = policy[tool];
+    if (!entry || typeof entry !== 'object') continue;
+    if (!hasToken(phaseRules, tool)) {
+      violations.push({
+        rule: 'policy-coverage',
+        message: `phaseRules is missing composite tool \`${tool}\``,
+      });
+    }
+    for (const action of Object.keys(entry)) {
+      if (action === 'default') continue;
+      if (!hasToken(phaseRules, action)) {
+        violations.push({
+          rule: 'policy-coverage',
+          message: `phaseRules is missing action \`${action}\` of composite tool \`${tool}\``,
+        });
+      }
+    }
+  }
+}
+
+function checkNoConflictPatch(input, violations) {
+  for (const key of ['phaseRules', 'planGate']) {
+    const text = asText(input[key]);
+    for (const phrase of BANNED_PATCH_PHRASES) {
+      if (text.includes(phrase)) {
+        violations.push({
+          rule: 'no-conflict-patch',
+          message: `${key} contains banned patch override phrase: "${phrase}"`,
+        });
+      }
+    }
+  }
+}
+
+function checkStructuredDenial(input, violations) {
+  const pending = asText(input.pendingRefusal);
+  for (const token of PENDING_REQUIRED_FIELDS) {
+    if (!pending.includes(token)) {
+      violations.push({
+        rule: 'structured-denial',
+        message: `pendingRefusal is missing required field/tag "${token}"`,
+      });
+    }
+  }
+
+  const unavailable = asText(input.unavailableRefusal);
+  for (const token of UNAVAILABLE_REQUIRED_FIELDS) {
+    if (!unavailable.includes(token)) {
+      violations.push({
+        rule: 'structured-denial',
+        message: `unavailableRefusal is missing required field/tag "${token}"`,
+      });
+    }
+  }
+}
+
+/**
+ * Pure static lint for Deeper PTC prompt sections, ordering, shell references,
+ * policy coverage, banned override phrases, and structured denial contracts.
+ * @returns {Array<{ rule: string, message: string }>}
+ */
+export function lintPrompts(input = {}) {
+  const violations = [];
+  checkBudget(input, violations);
+  checkOrderInvariant(input, violations);
+  checkSingleShellSource(input, violations);
+  checkPolicyCoverage(input, violations);
+  checkNoConflictPatch(input, violations);
+  checkStructuredDenial(input, violations);
+  return violations;
+}
+
+function extractNumericConst(source, name) {
+  const match = source.match(new RegExp(`\\b${escapeRegExp(name)}\\s*=\\s*(-?\\d+(?:\\.\\d+)?)`));
+  return match ? Number(match[1]) : undefined;
+}
+
+function defaultRepoRoot() {
+  return resolve(dirname(fileURLToPath(import.meta.url)), '..');
+}
+
+/**
+ * Collect prompt inputs directly from a repository root without loading host-only modules.
+ */
+export async function collectPromptInputs(rootDir = defaultRepoRoot()) {
+  const root = resolve(rootDir);
+  const load = rel => import(pathToFileURL(join(root, rel)).href);
+  const read = rel => readFileSync(join(root, rel), 'utf8');
+
+  const [phaseMod, planMod, taskTextMod, taskGateMod, policyMod] = await Promise.all([
+    load('lib/plan/phase-rules.mjs'),
+    load('lib/plan/plan-gate.mjs'),
+    load('lib/tasks/task-text.mjs'),
+    load('lib/tasks/task-gate.mjs'),
+    load('lib/interaction/unconfirmed-policy.mjs'),
+  ]);
+
+  const projectContextSrc = read('lib/project/project-context.mjs');
+  const boardContextSrc = read('lib/board/board-context.mjs');
+  const taskContextSrc = read('lib/tasks/task-context.mjs');
+
+  const sources = Object.fromEntries(SHELL_SCAN_FILES.map(rel => [rel, read(rel)]));
+
+  const phaseRules = phaseMod.PHASE_RULES;
+  const planGate = planMod.PLAN_TEXT;
+  const taskGuidance = taskTextMod.TASK_GUIDANCE;
+  const pendingRefusal = taskGateMod.PENDING;
+  const unavailableRefusal = taskGateMod.UNAVAILABLE;
+
+  return {
+    phaseRules,
+    planGate,
+    taskGuidance,
+    pendingRefusal,
+    unavailableRefusal,
+    totalSections: phaseRules.length + planGate.length + taskGuidance.length + pendingRefusal.length,
+    phaseRulesOrder: phaseMod.PHASE_SECTION_ORDER,
+    planGateOrder: planMod.SECTION_ORDER,
+    projectCardsOrder: extractNumericConst(projectContextSrc, 'SECTION_ORDER'),
+    sharedBoardOrder: extractNumericConst(boardContextSrc, 'BOARD_SECTION_ORDER'),
+    taskOrder: extractNumericConst(taskContextSrc, 'SECTION_ORDER'),
+    policy: policyMod.UNCONFIRMED_TOOL_POLICY,
+    sources,
+  };
+}
+
+function formatTable(input) {
+  const rows = [
+    ['Section', 'Chars', 'Budget', 'Order', 'Status'],
+    ['---', '---', '---', '---', '---'],
+    [
+      'phaseRules',
+      String(asText(input.phaseRules).length),
+      `<= ${BUDGETS.phaseRules}`,
+      String(input.phaseRulesOrder ?? '-'),
+      asText(input.phaseRules).length <= BUDGETS.phaseRules ? 'OK' : 'OVER',
+    ],
+    [
+      'planGate',
+      String(asText(input.planGate).length),
+      `<= ${BUDGETS.planGate}`,
+      String(input.planGateOrder ?? '-'),
+      asText(input.planGate).length <= BUDGETS.planGate ? 'OK' : 'OVER',
+    ],
+    [
+      'taskGuidance',
+      String(asText(input.taskGuidance).length),
+      `<= ${BUDGETS.taskGuidance}`,
+      String(input.taskOrder ?? '-'),
+      asText(input.taskGuidance).length <= BUDGETS.taskGuidance ? 'OK' : 'OVER',
+    ],
+    [
+      'pendingRefusal',
+      String(asText(input.pendingRefusal).length),
+      `<= ${BUDGETS.pendingRefusal}`,
+      '-',
+      asText(input.pendingRefusal).length <= BUDGETS.pendingRefusal ? 'OK' : 'OVER',
+    ],
+    [
+      'unavailableRefusal',
+      String(asText(input.unavailableRefusal).length),
+      '-',
+      '-',
+      '-',
+    ],
+    [
+      'totalSections',
+      String(input.totalSections ?? '-'),
+      `<= ${BUDGETS.totalSections}`,
+      '-',
+      typeof input.totalSections === 'number' && input.totalSections <= BUDGETS.totalSections ? 'OK' : 'OVER',
+    ],
+    [
+      'projectCards (order)',
+      '-',
+      '-',
+      String(input.projectCardsOrder ?? '-'),
+      '-',
+    ],
+    [
+      'sharedBoard (order)',
+      '-',
+      '-',
+      String(input.sharedBoardOrder ?? '-'),
+      '-',
+    ],
+  ];
+
+  const widths = rows[0].map((_, col) => Math.max(...rows.map(row => row[col].length)));
+  return rows.map((row, idx) => {
+    const padded = row.map((cell, col) => (idx === 1 ? '-'.repeat(widths[col]) : cell.padEnd(widths[col])));
+    return `| ${padded.join(' | ')} |`;
+  }).join('\n');
+}
+
+async function main() {
+  const reportOnly = process.argv.includes('--report-only');
+  const input = await collectPromptInputs();
+  const violations = lintPrompts(input);
+
+  console.log('Prompt Static Consistency Report');
+  console.log('');
+  console.log(formatTable(input));
+  console.log('');
+
+  if (violations.length === 0) {
+    console.log('PASS: 0 violation(s)');
+    process.exitCode = 0;
+    return;
+  }
+
+  console.log(`Violations (${violations.length}):`);
+  for (const v of violations) {
+    console.log(`  [${v.rule}] ${v.message}`);
+  }
+  console.log('');
+  if (reportOnly) {
+    console.log(`REPORT-ONLY: ${violations.length} violation(s) found (exiting 0)`);
+    process.exitCode = 0;
+  } else {
+    console.log(`FAIL: ${violations.length} violation(s) found`);
+    process.exitCode = 1;
+  }
+}
+
+const isDirectRun = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isDirectRun) {
+  await main();
+}

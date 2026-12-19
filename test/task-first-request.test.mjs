@@ -85,8 +85,8 @@ test('a new conversation first request already carries the task state and the be
     assert.doesNotMatch(firstReminder, /still not on the task card/u);
     assert.match(firstReminder, /This message is not authorization: do not run commands/u);
     assert.match(firstReminder, /run_code's Node APIs before the user confirms the task card/u);
-    assert.match(firstState, /never run_code’s Node APIs/u);
-    assert.match(firstState, /Do not run commands, write files or delegate before the user confirms the card/u);
+    assert.match(firstState, /no shells or run_code Node APIs/u);
+    assert.match(firstState, /Until confirmed, only phase-rules read-only and card calls may run/u);
 
     // step/start clears the claim; refreshContext repeats the providers for the same request.
     claim = { pending: [], interrupted: [] };
