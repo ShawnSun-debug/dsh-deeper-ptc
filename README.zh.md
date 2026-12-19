@@ -87,6 +87,7 @@ Windows x64 上，`auto` 会选择内置的 `fl_bash` 执行环境：由 `flash-
 
 ## 兼容性
 
+<!-- host-matrix:start -->
 | 宿主 | 卡片与记录链路 | `dsh-session/surface` |
 | --- | --- | --- |
 | 0.2.2-rc.1 | 写入函数在 `dsh-session` | 有 |
@@ -95,6 +96,7 @@ Windows x64 上，`auto` 会选择内置的 `fl_bash` 执行环境：由 `flash-
 | 0.3.0-alpha.1 | 写入函数在 `dsh-session-store` | 无 |
 | 0.3.0-rc.1 | 写入函数在 `dsh-session-store` | 无 |
 | 0.3.0-rc.4 | 写入函数在 `dsh-session-store` | 无 |
+<!-- host-matrix:end -->
 
 这份矩阵能发现包搬家、子路径消失、导出增删；发现不了「函数名没变但调用方式变了」——那要靠端到端跑分（`bench/host-matrix.mjs`）和真实会话。
 

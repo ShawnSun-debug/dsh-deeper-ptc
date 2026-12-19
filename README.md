@@ -87,6 +87,7 @@ Feature switches form a tree — cards, then question cards, then the task syste
 
 ## Compatibility
 
+<!-- host-matrix:start -->
 | Host | Card and record path | `dsh-session/surface` |
 | --- | --- | --- |
 | 0.2.2-rc.1 | writer in `dsh-session` | present |
@@ -95,6 +96,7 @@ Feature switches form a tree — cards, then question cards, then the task syste
 | 0.3.0-alpha.1 | writer in `dsh-session-store` | removed |
 | 0.3.0-rc.1 | writer in `dsh-session-store` | removed |
 | 0.3.0-rc.4 | writer in `dsh-session-store` | removed |
+<!-- host-matrix:end -->
 
 The matrix catches a package moving, a subpath disappearing, or an export appearing. It does not catch a function keeping its name while changing how it is called — that is what the end-to-end bench (`bench/host-matrix.mjs`) and a real session are for.
 

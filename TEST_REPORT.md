@@ -1,5 +1,21 @@
 # Deeper PTC 测试报告 / Test report
 
+## 3.8.0 · 2026-12-19
+
+- 宿主验证覆盖六档：`0.2.2-rc.1`、`0.2.2-rc.5`、`0.2.3-alpha.4`、`0.3.0-alpha.1`、`0.3.0-rc.1`、`0.3.0-rc.4`。每档的 `test/fixtures/hosts/<版本>.json` 导出表快照由 `test/host-matrix.test.mjs` 离线断言写入函数（`appendPluginRecord`）所在包与 `dsh-session/surface` 子路径；实机与快照记录见 `evidence/host-compat/00-alpha-support.md`、`01-rc1-coverage.md` 与 `02-rc4-coverage.md`。
+- 文档一致性：`test/host-matrix.test.mjs` 以 `compatibility.json` 的 `verifiedHosts` 与 `test/fixtures/hosts/*.json` 为唯一来源，核对 `README.md`、`README.zh.md`、`COMPATIBILITY.md` 与本报告的宿主矩阵和宿主列表；任一文档漏列、多列或写错写入函数所在包/子路径时失败，并带有注入漂移的回归用例。
+
+<!-- host-matrix:start -->
+| 宿主 | 写入函数在 | `dsh-session/surface` |
+| --- | --- | --- |
+| 0.2.2-rc.1 | `dsh-session` | 有 |
+| 0.2.2-rc.5 | `dsh-session` | 有 |
+| 0.2.3-alpha.4 | `dsh-session-store` | 无 |
+| 0.3.0-alpha.1 | `dsh-session-store` | 无 |
+| 0.3.0-rc.1 | `dsh-session-store` | 无 |
+| 0.3.0-rc.4 | `dsh-session-store` | 无 |
+<!-- host-matrix:end -->
+
 ## 2.8.8 · 2026-12-12
 
 验证环境为 Windows、Node 24.18.0、桌面及 npm 版 DSH 0.2.2-rc.5。

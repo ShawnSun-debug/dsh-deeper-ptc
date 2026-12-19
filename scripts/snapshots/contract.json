@@ -503,20 +503,6 @@
       "systemPrompt"
     ],
     "environment/guard.mjs:name": "deeper-ptc-reachability-guard",
-    "environment/host-shells.mjs:discoveredShells": [
-      {
-        "id": "path:C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
-        "label": "Windows PowerShell 5.1",
-        "path": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
-        "family": "powershell"
-      },
-      {
-        "id": "path:C:\\Program Files\\PowerShell\\7\\pwsh.exe",
-        "label": "PowerShell 7",
-        "path": "C:\\Program Files\\PowerShell\\7\\pwsh.exe",
-        "family": "powershell"
-      }
-    ],
     "environment/jobs-tool.mjs:inject": [],
     "environment/jobs-tool.mjs:name": "deeper-ptc-tool-jobs",
     "environment/reachable.mjs:YIELD_GRACE_MS": 2000,
@@ -8160,5 +8146,37 @@
       "dpt-wave-bar",
       "dpt-wave-sel"
     ]
+  },
+  "platformExports": {
+    "environment/host-shells.mjs:discoveredShells": {
+      "win32": [
+        {
+          "id": "path:C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "label": "Windows PowerShell 5.1",
+          "path": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "family": "powershell"
+        },
+        {
+          "id": "path:C:\\Program Files\\PowerShell\\7\\pwsh.exe",
+          "label": "PowerShell 7",
+          "path": "C:\\Program Files\\PowerShell\\7\\pwsh.exe",
+          "family": "powershell"
+        }
+      ],
+      "linux": [
+        {
+          "id": "path:/bin/bash",
+          "label": "bash",
+          "path": "/bin/bash",
+          "family": "bash"
+        },
+        {
+          "id": "path:/usr/bin/bash",
+          "label": "bash",
+          "path": "/usr/bin/bash",
+          "family": "bash"
+        }
+      ]
+    }
   }
 }

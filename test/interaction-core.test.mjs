@@ -118,7 +118,7 @@ test('only the user\'s chat, their card decisions and project decisions are vali
 
 // ---- The gate ---------------------------------------------------------------------------------
 
-
+const activeTimeouts = () => process.getActiveResourcesInfo().filter(name => name === 'Timeout').length;
 
 test('the gate holds a step while a card waits, until the user writes; their message goes first', async () => {
   const g = gateHarness();
@@ -162,6 +162,43 @@ test('long work holds the step as well; stopping ends the wait without the model
   controller.abort();
   await pending;
   assert.equal(entered, true, 'the host decides what an aborted step does');
+});
+
+test('a held step is kept alive by its ref\'d poll timer and clears it when the card settles', async () => {
+  const g = gateHarness();
+  g.set(true);
+  const before = activeTimeouts();
+  const pending = g.step([]);
+  assert.equal(activeTimeouts(), before + 1, 'the poll timer holds the event loop while the step waits');
+  g.set(false);
+  assert.deepEqual(await pending, { kind: 'enter', messages: [] });
+  assert.equal(activeTimeouts(), before, 'the timer is cleared once the wait settles');
+});
+
+test('aborting or disposing the gate releases the held step and its poll timer', async () => {
+  const before = activeTimeouts();
+  const g = gateHarness();
+  g.set(false, { busy: true });
+  const controller = new AbortController();
+  const aborted = g.listeners.get('agent/pre-step')({ agent: g.agent, messages: [], signal: controller.signal }, async () => ({ kind: 'enter', messages: [] }));
+  assert.equal(activeTimeouts(), before + 1);
+  controller.abort();
+  await aborted;
+  assert.equal(activeTimeouts(), before, 'aborting clears the timer');
+
+  const listeners = new Map();
+  let dispose;
+  const ctx = { on: (name, fn) => listeners.set(name, fn), effect: factory => { dispose = factory(); }, logger: { debug() {} } };
+  let waits = true;
+  const outbox = createOutbox({ awaiting: () => waits });
+  installGate(ctx, { awaiting: () => waits, applies: () => true, outbox, pollMs: 50 });
+  const inbox = { nextStep: [], nextTurn: [], claim() { return []; } };
+  const agent = { id: 'a2', session: { id: 's2', header: { agentPreset: 'deeper-ptc' } }, inbox };
+  const held = listeners.get('agent/pre-step')({ agent, messages: [], turn: 1 }, async () => ({ kind: 'enter', messages: [] }));
+  assert.equal(activeTimeouts(), before + 1);
+  dispose();
+  await held;
+  assert.equal(activeTimeouts(), before, 'disposing clears the timer');
 });
 
 test('while a card waits, tools that change something are refused; reading stays available', () => {

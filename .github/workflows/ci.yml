@@ -2,9 +2,10 @@ name: CI
 
 on:
   push:
-    branches: [main]
   pull_request:
-    branches: [main]
+
+permissions:
+  contents: read
 
 jobs:
   verify:
@@ -21,13 +22,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: node scripts/build-client.mjs --check
-      - run: node scripts/build-fusion-persona.mjs --check
-      - run: node scripts/build-fusion-preset.mjs --check
-      - run: node scripts/check-fusion-bundle.mjs
-      - run: node scripts/check-live-update.mjs
-      - run: node scripts/check-prompt-lint.mjs
-      - run: node scripts/check.mjs
-      - run: npm run check:tui
-      - run: node scripts/contract.mjs
-        if: matrix.os == 'windows-latest'
+      - run: npm run check
       - run: npm test
+      - run: npm run test:tui
+      - run: npm run check:tui

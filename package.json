@@ -1,7 +1,7 @@
 {
   "name": "dsh-deeper-ptc",
   "version": "4.0.0",
-  "description": "Deeper PTC for DeepSeek Harness: unified card waiting via a pre-step gate, the Deep task system, subagent task cards, interruptible jobs, selectable shells, interactive cards, project cards, per-skill model visibility, deep sleep mode, alert sounds, on-demand tools and skills, and a virtual DSH for testing plugins.",
+  "description": "Deeper PTC for DeepSeek Harness: unified card waiting via a pre-step gate, the plan gate and workspace shared board, the Deep task system, subagent task cards, interruptible jobs, selectable shells including fl_bash, interactive cards, project cards, per-skill model visibility, deep sleep mode, alert sounds, on-demand tools and skills, and a virtual DSH for testing plugins.",
   "type": "module",
   "keywords": [
     "dsh-plugin",
@@ -24,6 +24,9 @@
     "side-panel",
     "alert-sounds",
     "deep-sleep",
+    "fl_bash",
+    "sharedBoard",
+    "planGate",
     "skill-management",
     "unattended-run"
   ],

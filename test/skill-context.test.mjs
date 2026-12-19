@@ -44,6 +44,29 @@ test('with nobody to ask, every loaded skill stays and nothing is rewritten', as
   assert.deepEqual(t.get().skills.map(skill => [skill.name, skill.enabled, skill.seqs]), [['office', true, [2]]]);
 });
 
+const activeTimeouts = () => process.getActiveResourcesInfo().filter(name => name === 'Timeout').length;
+
+test('the decision wait is kept alive by its ref\'d poll timer and clears it when answered or aborted', async () => {
+  const t = setup({ rows: [row('office', [2])], events: [result(2, 'office')] });
+  const presence = { connected: () => true, delivered: () => true };
+  const before = activeTimeouts();
+  const pending = decideAtCompaction(ctx(), { ...t, store, presence, pollMs: 5 }, { agent: t.agent, session: t.session });
+  assert.equal(activeTimeouts(), before + 1, 'the poll timer holds the event loop while the card waits');
+  const id = t.get().decision.id;
+  t.set(applySkillCommand(applySkillCommand(t.get(), JSON.stringify({ action: 'set', name: 'office', enabled: false })), JSON.stringify({ action: 'decide', id })));
+  await pending;
+  assert.equal(activeTimeouts(), before, 'the poll timer is cleared once the decision arrives');
+
+  const aborted = setup({ rows: [row('office', [2])], events: [result(2, 'office')] });
+  const controller = new AbortController();
+  const abortBefore = activeTimeouts();
+  const waiting = decideAtCompaction(ctx(), { ...aborted, store, presence, pollMs: 5 }, { agent: aborted.agent, session: aborted.session, signal: controller.signal });
+  assert.equal(activeTimeouts(), abortBefore + 1);
+  controller.abort();
+  await waiting;
+  assert.equal(activeTimeouts(), abortBefore, 'aborting clears the poll timer');
+});
+
 test('a released skill leaves a marker in place; a kept one stays untouched', async () => {
   const t = setup({ rows: [row('office', [2]), row('pdf', [3])], events: [result(2, 'office'), result(3, 'pdf')] });
   const presence = { connected: () => true, delivered: () => true };
