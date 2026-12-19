@@ -30,7 +30,7 @@ window.__ModuleLoader__.load({ id: 'dsh-deeper-ptc', factory: require => {
   const HOST = { ctx: undefined };
 
   // @client command
-  const { runCommand, commandResult, commandFailure, commandError, guardedRun } = createCommandHelpers({ commandText });
+  const { runCommand, commandResult, commandFailure, commandError } = createCommandHelpers({ commandText });
 
   // @client card-delivery
   const { useCardPresence, useCardReceipts } = createCardDelivery({ React });
@@ -210,16 +210,15 @@ window.__ModuleLoader__.load({ id: 'dsh-deeper-ptc', factory: require => {
   const cardLedger = createCardLedger({ cardWaiting, FEATURE_OF_KIND });
 
   // @client conversation-cards
-  const { ConversationCards, DecisionCard, waitingVersions, CardVersion } = createConversationCards({ React, h, tf, commandError, useCardReceipts,
+  const { ConversationCards, DecisionCard, waitingVersions, useLedgerIndex, CardVersion } = createConversationCards({ React, h, tf, commandError, useCardReceipts,
     useFeatures, TaskConfirmCard, TaskAdjustCard, SleepConfirmCard, cardDrafts,
     CardBlock: cardBlocks.CardBlock, initialValues: cardBlocks.initialValues, missingFor: cardBlocks.missingFor,
     TONE_ICON: cardBlocks.TONE_ICON, CardIcon: cardBlocks.CardIcon, svg: cardBlocks.svg, stroke: cardBlocks.stroke,
     QuestionCard: cardQuestions.QuestionCard, DecisionCard: cardQuestions.DecisionCard, layoutSizes,
-    needsDecision: cardLedger.needsDecision, archivedFor: cardLedger.archivedFor, shown: cardLedger.shown, waitingVersions: cardLedger.waitingVersions,
-    guardedRun });
+    needsDecision: cardLedger.needsDecision, indexOfLedger: cardLedger.indexOfLedger, shown: cardLedger.shown, waitingVersions: cardLedger.waitingVersions });
 
   // @client waiting-dock
-  const { WaitingDock } = createWaitingDock({ React, h, tf, guardedRun, projectionValue, useFeatures, waitingVersions, CardVersion, cardDrafts });
+  const { WaitingDock } = createWaitingDock({ React, h, tf, projectionValue, useFeatures, waitingVersions, useLedgerIndex, CardVersion, cardDrafts });
 
   // ---------------------------------------------------------------------------------------------
   // Settings switches for the two card features, and the 特点卡片 (project cards) view.

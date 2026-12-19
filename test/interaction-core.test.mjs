@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ANSWERED, LEDGER_EVENT, UNANSWERED, archivedReason, blankLedger, foldLedger, isWaiting, latestOf, records, waiting }
   from '../lib/interaction/ledger-state.mjs';
-import { act, awaitingUser, ledgerRuntime, registerHandler } from '../lib/interaction/ledger.mjs';
+import { act, awaitingUser, install, ledgerRuntime, registerHandler } from '../lib/interaction/ledger.mjs';
 import { CARD_WAITS, installGate } from '../lib/interaction/gate.mjs';
 import { createOutbox } from '../lib/interaction/outbox.mjs';
 import { CARD_SOURCE, PROJECT_SOURCE, SYSTEM_SOURCE, isValidInteraction } from '../lib/interaction/sources.mjs';
@@ -222,4 +222,30 @@ test('the gate appends queued notices after the user\'s decision', async () => {
   const decision = await pending;
   assert.equal(decision.messages[0].id, 'go on');
   assert.match(decision.messages[1].content[0].text, /switched/u);
+});
+
+test('ledger projection records sessionId on init and uses stateVersion 8', async () => {
+  let registered;
+  const ctx = {
+    sessionProjections: {
+      async register(spec) {
+        registered = spec;
+        return { stateOf: () => undefined };
+      },
+    },
+    commands: { register() {} },
+    on() { return () => {}; },
+    effect(fn) { return fn(); },
+  };
+  await install(ctx, async () => async () => {});
+  assert.equal(registered.stateVersion, 8);
+  const main = registered.init({ id: 'session-A' });
+  assert.equal(main.sessionId, 'session-A');
+  assert.equal(main.delegated, undefined);
+  assert.doesNotThrow(() => registered.stateSchema.parse(main));
+  assert.equal(registered.init({}).sessionId, undefined);
+  const sub = registered.init({ id: 'sub-1', parentSession: 'session-A', delegationDepth: 1 }, 5);
+  assert.equal(sub.sessionId, 'sub-1');
+  assert.equal(sub.delegated, true);
+  assert.equal(sub.own, 5);
 });
