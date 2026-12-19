@@ -17,7 +17,7 @@ const bundled = snapshot.plugins.find(row => row.id === 'persona' || row.name ==
 
 // Every setting the derivation reads, without a Cordis config object.
 function stubConfig(overrides = {}) {
-  const settings = { environment: 'powershell', wslDistribution: '', shellExecutable: '', foregroundSeconds: 30,
+  const settings = { environment: process.platform === 'win32' ? 'powershell' : 'auto', wslDistribution: '', shellExecutable: '', foregroundSeconds: 30,
     toolCompatibility: true, toolPreferences: [], compactToolCatalog: true, disabledShellTools: [], toolOverrides: [], ...overrides };
   return new Proxy({}, { get: (_target, key) => ({ get: () => settings[key] }) });
 }
