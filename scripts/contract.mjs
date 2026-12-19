@@ -18,7 +18,9 @@
 //
 // Exported constants may gain entries (a new file); every recorded one must keep its value. All other
 // sections must match exactly. Snapshots are recorded on one platform; on another the rendered
-// prompts and registrations are skipped with a note, since shell rows and texts follow the platform.
+// prompts and registrations are compared per platform: host probe exports live under
+// platformExports, machine path placeholders are compared with forward slashes, and the few prompt
+// sections that describe the platform's shell are skipped with a note. Shell rows follow the platform.
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -31,6 +33,46 @@ const root = new URL('../', import.meta.url);
 const snapshots = new URL('scripts/snapshots/', root);
 const CONTRACT = new URL('contract.json', snapshots);
 const PROMPTS = new URL('prompts.md', snapshots);
+
+// Exports whose values report what this host offers, recorded per platform instead of as one value.
+const PLATFORM_EXPORTS = new Set([
+  'environment/host-shells.mjs:discoveredShells',
+]);
+// Prompt sections that describe the selected execution environment differ by platform by design.
+const PLATFORM_PROMPTS = [
+  /^Section deeper-ptc:execution-environment \(environment\) — /u,
+  /^Section deeper-ptc:env-context \(index\) — /u,
+  /^Section deeper-ptc:reachability \(guard\) — /u,
+];
+// Dynamic host facts (free memory, network/auth state) may change between runs on one platform.
+const VOLATILE_PROMPTS = [
+  /^Section deeper-ptc:env-context \(index\) — /u,
+];
+const rowNames = rows => (rows ?? []).flatMap(row => [row?.name ?? row?.id ?? '?', ...rowNames(Array.isArray(row?.config) ? row.config : []), ...rowNames(row?.plugins)]);
+// Placeholder paths compare with forward slashes, so a Windows-recorded path matches a POSIX one.
+function normalizePlaceholderPaths(value) {
+  if (typeof value === 'string') return value.replace(/(<(?:repo|home|workspace)>)([^\s"'`]*)/gu, (_match, label, rest) => label + rest.replace(/\\+/gu, '/').replace(/\/{2,}/gu, '/'));
+  if (Array.isArray(value)) return value.map(normalizePlaceholderPaths);
+  if (value && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype)
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, normalizePlaceholderPaths(item)]));
+  return value;
+}
+function normalizePromptPaths(text) {
+  return normalizePlaceholderPaths(text).replace(/(<home>\/bin\/dsh)\.(?:cmd|exe)\b/gu, '$1');
+}
+// A platform without a recorded value still gets its probe exports checked for their shape.
+function validPlatformExport(key, value, platform) {
+  if (key === 'environment/host-shells.mjs:discoveredShells') return Array.isArray(value) && value.every(shell =>
+    shell && typeof shell === 'object' && typeof shell.path === 'string' && shell.path.length > 0
+    && shell.id === `path:${shell.path}` && typeof shell.label === 'string' && shell.label.length > 0
+    && typeof shell.family === 'string' && (platform === 'win32' ? shell.family === 'powershell' : ['bash', 'zsh'].includes(shell.family)));
+  return true;
+}
+// The published preset carries the shell rows of the platform it was built on.
+function publishedForPlatform(recorded, platform) {
+  const preset = recorded.presets?.[`${platform}/auto`];
+  return preset ? (recorded.published ?? []).map(entry => ({ ...entry, rows: rowNames(preset.plugins) })) : undefined;
+}
 
 // ---------------------------------------------------------------------------------------------------
 // Collection (child process)
@@ -156,14 +198,18 @@ async function collect() {
   const libUrl = new URL('lib/', root);
   const libFiles = readdirSync(fileURLToPath(libUrl), { recursive: true }).map(name => String(name).replaceAll('\\', '/')).filter(name => name.endsWith('.mjs')).sort();
   const manifest = JSON.parse(readFileSync(new URL('package.json', root), 'utf8'));
-  const contract = { platform: process.platform, exports: {}, packageExports: manifest.exports, failures: [] };
+  const contract = { platform: process.platform, exports: {}, platformExports: {}, packageExports: manifest.exports, failures: [] };
   const prompts = [];
 
   // Exported data constants (functions, classes and runtime bridges hold no data and are skipped).
   for (const file of libFiles) {
     let namespace;
     try { namespace = await import(new URL(file, libUrl)); } catch (error) { contract.failures.push(`import ${file}: ${error.message}`); continue; }
-    for (const [name, value] of Object.entries(namespace)) if (plainData(value)) contract.exports[`${file}:${name}`] = value;
+    for (const [name, value] of Object.entries(namespace)) if (plainData(value)) {
+      const key = `${file}:${name}`;
+      if (PLATFORM_EXPORTS.has(key)) (contract.platformExports[key] ??= {})[process.platform] = value;
+      else contract.exports[key] = value;
+    }
   }
 
   // Derived presets from the pinned official declaration, for every platform and environment.
@@ -232,7 +278,6 @@ async function collect() {
   }
   contract.hooks = [...record.hooks].sort();
   // The preset the plugin publishes on this platform with the default settings: its id and row names.
-  const rowNames = rows => (rows ?? []).flatMap(row => [row?.name ?? row?.id ?? '?', ...rowNames(Array.isArray(row?.config) ? row.config : []), ...rowNames(row?.plugins)]);
   contract.published = record.published.map(({ owner, definition }) => ({ owner, id: definition?.id ?? null, rows: rowNames(definition?.plugins) }));
   contract.failures.push(...[...new Set(record.failures)].sort());
   contract.client = collectClient();
@@ -245,7 +290,9 @@ async function collect() {
     for (const [path, label] of places) for (const spelling of spellings(path)) out = out.replaceAll(spelling, label);
     return out;
   };
-  return { contract: JSON.parse(scrub(JSON.stringify(contract))), prompts: prompts.map(([title, text]) => [title, scrub(text)]) };
+  const collected = JSON.parse(scrub(JSON.stringify(contract)));
+  collected.exports = normalizePlaceholderPaths(collected.exports);
+  return { contract: collected, prompts: prompts.map(([title, text]) => [title, scrub(text)]) };
 }
 
 /** Client contract: slots it registers (by running the bundle on a stand-in host) and the DOM and storage names it owns. */
@@ -316,33 +363,45 @@ export function promptsText(prompts, platform) {
 export function contractDifferences(recorded, current) {
   const out = [];
   for (const [key, value] of Object.entries(recorded.exports ?? {})) {
-    if (!(key in current.exports)) out.push(`export ${key} is gone`);
-    else if (JSON.stringify(current.exports[key]) !== JSON.stringify(value)) out.push(`export ${key} changed`);
+    if (!(key in (current.exports ?? {}))) out.push(`export ${key} is gone`);
+    else if (JSON.stringify(current.exports[key]) !== JSON.stringify(normalizePlaceholderPaths(value))) out.push(`export ${key} changed`);
+  }
+  for (const [key, byPlatform] of Object.entries(recorded.platformExports ?? {})) {
+    const value = current.platformExports?.[key]?.[current.platform];
+    if (value === undefined) { out.push(`export ${key} is gone`); continue; }
+    const expected = byPlatform?.[current.platform];
+    if (expected === undefined) { if (!validPlatformExport(key, value, current.platform)) out.push(`export ${key} changed`); continue; }
+    if (JSON.stringify(value) !== JSON.stringify(expected)) out.push(`export ${key} changed`);
   }
   const samePlatform = recorded.platform === current.platform;
   for (const section of Object.keys(recorded)) {
-    if (section === 'exports' || section === 'platform') continue;
+    if (section === 'exports' || section === 'platform' || section === 'platformExports') continue;
     if (!samePlatform && ['sections', 'contexts', 'tools', 'commands', 'projections', 'skills', 'hooks', 'failures'].includes(section)) continue;
-    const before = JSON.stringify(recorded[section]);
+    let expected = recorded[section];
+    if (section === 'published' && !samePlatform) {
+      expected = publishedForPlatform(recorded, current.platform);
+      if (expected === undefined) { out.push(`published: no recorded ${current.platform} preset to compare against`); continue; }
+    }
+    const before = JSON.stringify(expected);
     const after = JSON.stringify(current[section]);
     if (before === after) continue;
-    if (Array.isArray(recorded[section])) {
-      const a = new Set(recorded[section].map(row => JSON.stringify(row)));
+    if (Array.isArray(expected)) {
+      const a = new Set(expected.map(row => JSON.stringify(row)));
       const b = new Set((current[section] ?? []).map(row => JSON.stringify(row)));
       for (const row of a) if (!b.has(row)) out.push(`${section}: missing ${row}`);
       for (const row of b) if (!a.has(row)) out.push(`${section}: unexpected ${row}`);
-    } else if (recorded[section] && typeof recorded[section] === 'object') {
-      for (const key of new Set([...Object.keys(recorded[section]), ...Object.keys(current[section] ?? {})])) {
-        if (JSON.stringify(recorded[section][key]) !== JSON.stringify(current[section]?.[key])) out.push(`${section}.${key} changed`);
+    } else if (expected && typeof expected === 'object') {
+      for (const key of new Set([...Object.keys(expected), ...Object.keys(current[section] ?? {})])) {
+        if (JSON.stringify(expected[key]) !== JSON.stringify(current[section]?.[key])) out.push(`${section}.${key} changed`);
       }
     } else out.push(`${section} changed`);
   }
   return out;
 }
 
-function promptDifferences(recordedText, currentText) {
+function promptDifferences(recordedText, currentText, { crossPlatform = false, platformSpecific = () => false } = {}) {
   const split = text => {
-    const parts = text.split(new RegExp(PIECE.source, 'gmu'));
+    const parts = (crossPlatform ? normalizePromptPaths(text) : text).split(new RegExp(PIECE.source, 'gmu'));
     const pieces = new Map();
     for (let index = 1; index < parts.length; index += 2) pieces.set(parts[index], parts[index + 1]);
     return pieces;
@@ -350,9 +409,14 @@ function promptDifferences(recordedText, currentText) {
   const a = split(recordedText);
   const b = split(currentText);
   const out = [];
-  for (const [title, body] of a) if (!b.has(title)) out.push(`prompt piece missing: ${title}`); else if (b.get(title) !== body) out.push(`prompt piece changed: ${title}`);
+  const skipped = [];
+  for (const [title, body] of a) if (!b.has(title)) out.push(`prompt piece missing: ${title}`);
+    else if (b.get(title) !== body) {
+      if (platformSpecific(title)) skipped.push(title);
+      else out.push(`prompt piece changed: ${title}`);
+    }
   for (const title of b.keys()) if (!a.has(title)) out.push(`prompt piece added: ${title}`);
-  return out;
+  return { problems: out, skipped };
 }
 
 function runCollector() {
@@ -382,6 +446,15 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   const { contract, prompts } = runCollector();
   const text = promptsText(prompts, contract.platform);
   if (process.argv.includes('--record')) {
+    // A recording on one platform keeps the values other platforms recorded before it.
+    try {
+      const previous = JSON.parse(readFileSync(CONTRACT, 'utf8'));
+      for (const [key, byPlatform] of Object.entries(previous.platformExports ?? {})) {
+        for (const [platform, value] of Object.entries(byPlatform ?? {})) {
+          if (platform !== contract.platform) (contract.platformExports[key] ??= {})[platform] = value;
+        }
+      }
+    } catch { /* first recording */ }
     mkdirSync(snapshots, { recursive: true });
     writeFileSync(CONTRACT, JSON.stringify(contract, null, 2) + '\n');
     writeFileSync(PROMPTS, text);
@@ -389,8 +462,22 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   } else {
     const recorded = JSON.parse(readFileSync(CONTRACT, 'utf8'));
     const problems = contractDifferences(recorded, contract);
-    if (recorded.platform === contract.platform) problems.push(...promptDifferences(readFileSync(PROMPTS, 'utf8').replaceAll('\r\n', '\n'), text));
-    else console.log(`Contract: snapshots were recorded on ${recorded.platform}; skipped prompts and registrations on ${contract.platform}.`);
+    const recordedPrompts = readFileSync(PROMPTS, 'utf8').replaceAll('\r\n', '\n');
+    if (recorded.platform === contract.platform) {
+      const compared = promptDifferences(recordedPrompts, text, { platformSpecific: title => VOLATILE_PROMPTS.some(pattern => pattern.test(title)) });
+      problems.push(...compared.problems);
+    }
+    else {
+      const compared = promptDifferences(recordedPrompts, text, {
+        crossPlatform: true, platformSpecific: title => PLATFORM_PROMPTS.some(pattern => pattern.test(title)),
+      });
+      problems.push(...compared.problems);
+      const missing = Object.entries(recorded.platformExports ?? {})
+        .filter(([, byPlatform]) => !(contract.platform in (byPlatform ?? {}))).map(([key]) => key);
+      if (missing.length > 0) console.log(`Contract: no recorded ${contract.platform} value for ${missing.join(', ')}; checked shape only.`);
+      const skipped = [...new Set(compared.skipped)];
+      console.log(`Contract: snapshots were recorded on ${recorded.platform}; skipped ${skipped.length} platform-specific prompt pieces and the platform-dependent registrations on ${contract.platform}${skipped.length ? ` (${skipped.join(', ')})` : ''}.`);
+    }
     for (const added of Object.keys(contract.exports).filter(key => !(key in recorded.exports))) console.log(`Contract note: new export ${added}`);
     if (problems.length > 0) {
       for (const line of problems) console.log('Contract: ' + line);

@@ -39,12 +39,16 @@ function withLedger(store, fn) {
     });
 }
 
-test('CARD_SHELL_TOOLS matches card-runner SHELL_TOOLS and includes fl_bash', () => {
-  const source = readFileSync(new URL('../lib/cards/card-runner.mjs', import.meta.url), 'utf8');
-  const match = source.match(/const SHELL_TOOLS = new Set\(\[([^\]]+)\]\)/u);
-  assert.ok(match, 'expected SHELL_TOOLS declaration in card-runner.mjs');
-  const runnerTools = [...match[1].matchAll(/'([^']+)'/gu)].map(row => row[1]);
-  assert.deepEqual([...CARD_SHELL_TOOLS].sort(), runnerTools.sort());
+test('CARD_SHELL_TOOLS is defined once, shared with card-runner, and includes fl_bash', () => {
+  const execution = readFileSync(new URL('../lib/interaction/card-execution.mjs', import.meta.url), 'utf8');
+  const runner = readFileSync(new URL('../lib/cards/card-runner.mjs', import.meta.url), 'utf8');
+  const match = execution.match(/export const CARD_SHELL_TOOLS = new Set\(\[([^\]]+)\]\)/u);
+  assert.ok(match, 'expected CARD_SHELL_TOOLS declaration in card-execution.mjs');
+  const declared = [...match[1].matchAll(/'([^']+)'/gu)].map(row => row[1]);
+  assert.deepEqual([...CARD_SHELL_TOOLS].sort(), declared.sort());
+  assert.doesNotMatch(runner, /new Set\(/u, 'card-runner must not keep its own shell tool set');
+  assert.match(runner, /import \{ CARD_SHELL_TOOLS \} from '[.][.]\/interaction\/card-execution[.]mjs';/u);
+  assert.match(runner, /CARD_SHELL_TOOLS[.]has\(tool[.]name\)/u);
   for (const name of SHELLS) {
     assert.equal(CARD_SHELL_TOOLS.has(name), true, name);
     assert.equal(isMutating(name, { command: 'echo ok' }), true, `${name} is mutating`);

@@ -41,6 +41,25 @@ test('the check runs before resolution, and a slow or failing check never blocks
   assert.deepEqual(await failing.resolve('deeper-ptc'), { id: 'deeper-ptc' });
 });
 
+test('the timeout timer keeps a hung check alive and is cleared once the race settles', async () => {
+  const activeTimeouts = () => process.getActiveResourcesInfo().filter(name => name === 'Timeout').length;
+  const host = registry();
+  checkBeforeResolve(host, () => new Promise(() => {}), { timeoutMs: 30 });
+  const before = activeTimeouts();
+  const pending = host.resolve('deeper-ptc');
+  assert.equal(activeTimeouts(), before + 1, 'the timeout timer is ref\'d while the check hangs');
+  assert.deepEqual(await pending, { id: 'deeper-ptc' });
+  assert.equal(activeTimeouts(), before, 'the timer is cleared when it settles the race');
+
+  const fast = registry();
+  checkBeforeResolve(fast, async () => {}, { timeoutMs: 5000 });
+  const fastBefore = activeTimeouts();
+  const fastPending = fast.resolve('deeper-ptc');
+  assert.equal(activeTimeouts(), fastBefore + 1);
+  await fastPending;
+  assert.equal(activeTimeouts(), fastBefore, 'a fast check clears its timer before the host exits');
+});
+
 test('installing twice wraps once, and disposing restores the original method', async () => {
   const host = registry();
   const original = host.resolve;

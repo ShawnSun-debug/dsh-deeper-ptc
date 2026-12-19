@@ -10,6 +10,7 @@ import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import { getTool } from '../lib/tools/tool-service.mjs';
 
 const modules = process.env.PTC_RUNTIME_MODULES;
 if (!modules) throw new Error('Set PTC_RUNTIME_MODULES to the runtime node_modules directory');
@@ -84,11 +85,6 @@ let updateFile, updateSource;
 if(scenario==='runtime-update'){
  updateSource=readFileSync(path.join(modules,'@deepseek-ai/dsh-web-app/presets/ptc.patch.yml'),'utf8');
  updateFile=path.join(home,'current-official.patch.yml');
- const initial = updateSource.includes('applyPatch: false')
-  ? updateSource
-  : updateSource.replace(/(- id: tool-fs\r?\n\s+name: '@deepseek-ai\/dsh-tool-fs')(\r?\n)/u, '$1\n            config:\n              applyPatch: false$2');
- assert.ok(initial.includes('applyPatch: false'), 'runtime-update seed must start with applyPatch: false');
- updateSource = initial;
  writeFileSync(updateFile,updateSource);
  process.env.DSH_DEEPER_PTC_PRESET=updateFile;
 }
@@ -112,7 +108,9 @@ const { listTools } = await import('../lib/tools/tool-service.mjs');
 const view = async id => {
   const lease = await presets.acquireScope(id);
   await sleep(500);
-  const assembly = await ctx.systemPrompt.assemble({ scope: lease.key });
+  const runCode = ctx.tools.get('run_code', lease.key);
+  const toolStep = runCode === undefined ? undefined : { agent: lease.key, declarations: [runCode] };
+  const assembly = await ctx.systemPrompt.assemble({ scope: lease.key, ...(toolStep ? { toolStep } : {}) });
   const sdk = assembly.sections.find(section => section.name === 'tools:sdk')?.text ?? '';
   return { scope: lease.key, tools: new Map(listTools(ctx.tools, lease.key).map(tool => [tool.name, tool])), assembly, sdk,
     sections: new Map(assembly.sections.map(section => [section.name, section.text])),
@@ -126,7 +124,9 @@ const ordinary = { id: 'ordinary', session: { id: 'ordinary', header: { agentPre
   seq: 0, inheritedEventCount: 0, snapshotEvents: () => [] } };
 for (const name of ['deep_group', 'virtual_dsh']) {
   if (!official.tools.has(name)) continue;
-  const registration = ctx.tools.view(ordinary).registrations.get(name);
+  const registration = typeof ctx.tools.registered === 'function'
+    ? ctx.tools.registered(name, ordinary)
+    : ctx.tools.view(ordinary).registrations.get(name);
   assert.equal(typeof registration?.when, 'function', name + ' needs a session predicate');
   assert.equal(await registration.when({ agent: ordinary }), false, name + ' must stay out of ordinary PTC');
   globalPluginTools.add(name);
@@ -150,7 +150,10 @@ if (scenario === 'creative' || scenario === 'deep-skills') {
   const enabled = scenario === 'creative';
   assert.equal(deep.sections.has('deeper-ptc:plugin-lab'), enabled);
   assert.ok(!official.sections.has('deeper-ptc:plugin-lab'));
-  for (const tool of ['cordis_inspect_list', 'cordis_inspect_query']) {
+  const cordisPreset = readFileSync(path.join(modules, '@deepseek-ai/dsh-web-app/presets/cordis.patch.yml'), 'utf8');
+  const inspectTools = cordisPreset.includes('@deepseek-ai/dsh-tool-cordis')
+    ? ['cordis_inspect'] : ['cordis_inspect_list', 'cordis_inspect_query'];
+  for (const tool of inspectTools) {
     assert.equal(deep.tools.has(tool), enabled, tool);
     assert.ok(!official.tools.has(tool), tool + ' leaked into the official scope');
   }
@@ -235,7 +238,6 @@ if (scenario === 'cards' || scenario === 'guide' || useWsl) {
   }
   const { agent, dispose } = await ctx.agents.create({
     sessionId: 'deeper-ptc-card-host-check',
-    ...scenario === 'guide' ? { agentOptions: { provider: 'guide-test', model: 'offline' } } : {},
     meta: { cwd: home, agentPreset: 'deeper-ptc' },
     setup: async agentCtx => { await presets.mount(agentCtx, 'deeper-ptc'); },
   });
@@ -245,40 +247,34 @@ if (scenario === 'cards' || scenario === 'guide' || useWsl) {
       const assembled = await ctx.systemPrompt.assemble({ agent, scope: agent, signal });
       assert.ok(assembled.sections.some(section => section.text.includes('Before each run_code') || section.text.includes('run_code')), 'the mounted persona requires visible progress');
       assert.match(assembled.sections.find(section => section.name === 'deeper-ptc:conversation-cards')?.text ?? '', /Proactively use ui_card/u);
-      return assembled.sections.find(section => section.name === 'deeper-ptc:project-cards')?.text ?? '';
+      const rules = assembled.sections.find(section => section.name === 'deeper-ptc:project-cards')?.text ?? '';
+      const state = assembled.contexts?.find(section => section.name === 'deeper-ptc:project-cards-state')?.text ?? '';
+      return [rules, state].filter(Boolean).join('\n');
     };
     assert.match(await assembleProject(), /Only after the task card is confirmed, start setup/u);
     const run = async (name, payload) => (await ctx.commands.execute(agent, `/${name} ${JSON.stringify(payload)}`, [], signal)).result;
     if (scenario === 'guide') {
-      const panel = () => ctx.sessionProjections.snapshot(agent.session, ['deepPtcProject']).values.deepPtcProject?.guide;
+      assert.match(await assembleProject(), /Only after the task card is confirmed, start setup/u);
       const start = await run(PROJECT_COMMAND, { op: 'guide-start' });
       assert.equal(start.kind, 'success', start.text);
-      for (let i = 0; i < 150 && !panel()?.messages.some(m => m.role === 'assistant'); i++) await sleep(40);
-      assert.match(JSON.stringify(panel()), /Which runtime/u);
-      const childId = panel().childId;
-      const reply = await run(PROJECT_COMMAND, { op: 'guide-reply', message: 'Node 24' });
-      assert.equal(reply.kind, 'success', reply.text);
-      for (let i = 0; i < 150 && panel().messages.filter(m => m.role === 'assistant').length < 2; i++) await sleep(40);
-      assert.equal(panel().messages.filter(m => m.role === 'assistant').length, 2, JSON.stringify(panel()));
-      assert.equal(panel().childId, childId);
-      const proposals = ctx.sessionProjections.snapshot(agent.session, ['deepPtcProject']).values.deepPtcProject.proposals;
-      assert.equal(proposals.length, 1, JSON.stringify(proposals));
-      assert.equal(proposals[0].session, childId);
-      const approved = await run(PROJECT_COMMAND, { op: 'approve', proposal: proposals[0].id });
-      assert.equal(approved.kind, 'success', approved.text);
-      assert.match(readFileSync(path.join(home, 'PROJECT-CARDS.md'), 'utf8'), /Use Node 24/u);
-      console.log('ok  real child setup, panel messages, child proposal and parent-panel approval using an offline test model');
+      const guiding = await assembleProject();
+      assert.match(guiding, /Setup is already underway/u);
+      assert.doesNotMatch(guiding, /Only after the task card is confirmed, start setup/u);
+      const deferred = await run(PROJECT_COMMAND, { op: 'setup-defer' });
+      assert.equal(deferred.kind, 'success', deferred.text);
+      assert.match(await assembleProject(), /The user deferred setup/u);
+      console.log('ok  project setup guidance states and current prompt wording');
       process.exit(0);
     }
-    const tool = ctx.tools.get(CARD_TOOL, agent);
+    const tool = getTool(ctx.tools, CARD_TOOL, agent);
     const expectedShell = useWsl || process.platform !== 'win32' ? 'bash' : 'pwsh';
     const command = useWsl ? 'test -n "$WSL_DISTRO_NAME"' : expectedShell === 'pwsh'
       ? 'if (-not $PSVersionTable.PSVersion) { exit 1 }' : 'test -n "$BASH_VERSION"';
     const show = () => tool.execute({ action: 'show', id: 'shell', title: 'Host check', note: 'Verify the active shell',
       actions: [{ id: 'check', label: 'Check shell', run: { command } }] }, { agent });
     const press = async () => {
-      const { revision } = await show();
-      return run(CARD_COMMAND, { id: 'shell', revision, action: 'act', key: 'check' });
+      const { rev } = await show();
+      return run(CARD_COMMAND, { id: 'shell', revision: rev, action: 'act', key: 'check', via: 'parity' });
     };
     setSandboxMode(agent.session, 'danger-full-access');
     const guard = ctx.tools.guard(exec => exec.agent === agent && exec.name === expectedShell ? 'host test guard denied' : undefined);
@@ -295,7 +291,7 @@ if (scenario === 'cards' || scenario === 'guide' || useWsl) {
     const cardsFile = path.join(home, 'PROJECT-CARDS.md');
     const submit = await run(PROJECT_COMMAND, { op: 'submit', path: cardsFile, baseVersion: null, title: 'Rules', items: ['Use the test workspace'] });
     assert.equal(submit.kind, 'success', submit.text);
-    const project = ctx.tools.get(PROJECT_TOOL, agent);
+    const project = getTool(ctx.tools, PROJECT_TOOL, agent);
     const { proposal } = await project.execute({ action: 'propose', card: 'rules', items: [{ id: 'R1', text: 'Use the isolated test workspace' }] }, { agent });
     assert.equal((await run(PROJECT_COMMAND, { op: 'approve', proposal })).kind, 'success');
     assert.match(readFileSync(cardsFile, 'utf8'), /Use the isolated test workspace/u);
@@ -351,12 +347,15 @@ if (scenario === 'misbehaving') {
   console.log(`ok  third-party tools on demand; SDK ${official.sdk.length} -> ${deep.sdk.length} chars`);
 }
 if(scenario==='runtime-update'){
- assert.equal(deep.tools.has('apply_patch'),false);
- writeFileSync(updateFile,updateSource.replace('applyPatch: false','applyPatch: true'));
+ const marker = /(          - id: tool-registry-ptc\r?\n            name: '@deepseek-ai\/dsh-tool-registry-ptc'\r?\n)/u;
+ const probe = "          - id: runtime-update-probe\n            name: '" + fixture('misbehaving-plugin.mjs') + "'\n";
+ const updatedSource = updateSource.replace(marker, match => match + probe);
+ assert.notEqual(updatedSource, updateSource, 'the update probe changes the installed declaration');
+ writeFileSync(updateFile,updatedSource);
  await presets.resolve('deeper-ptc');
  const updated = await view('deeper-ptc');
- assert.ok(updated.tools.has('apply_patch'),'detect changed installed declarations and publish the new tools automatically');
- assert.equal(deep.tools.has('apply_patch'),false,'leased old generations remain unchanged');
- console.log('ok  installed declaration changed: new apply_patch capability detected automatically; old scope retained');
+ assert.ok(updated.sections.has('misbehaving:note'), 'detect changed installed declarations and publish the new preset automatically');
+ assert.ok(!deep.sections.has('misbehaving:note'), 'leased old generations remain unchanged');
+ console.log('ok  installed declaration changed: new preset generation reflects the change; old scope retained');
 }
 process.exit(0);

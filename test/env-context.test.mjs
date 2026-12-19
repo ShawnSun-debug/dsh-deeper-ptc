@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import {
@@ -127,7 +128,7 @@ test('hasNpmToken detects env vars and active .npmrc tokens without leaking valu
     env: {},
     homedir: '/home/u',
     readFile: (p) => {
-      assert.equal(p, '/home/u/.npmrc');
+      assert.equal(p, join('/home/u', '.npmrc'));
       return `registry=https://registry.npmjs.org/\n//registry.npmjs.org/:_authToken=${secretRc}\n`;
     },
   });
