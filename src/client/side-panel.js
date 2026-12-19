@@ -1,6 +1,6 @@
 // The Deeper PTC side panel: the subagent list and the sections (panel-sections.js) in the order the user
 // set by dragging or with the keyboard, remembered per browser. panel-host.js places it on screen.
-export function createSidePanel({ React, h, tf, HOST, PLUGIN, formValue, featureTree, ToolStateControls, EnvironmentSection, BackgroundJobs, LiveBackgroundJobs, OutputsSection, SshSection, CreativeSection, ProjectSection, DeepSleepSection, SharedBoardSection, projectionValue, readStored, writeStored }) {
+export function createSidePanel({ React, h, tf, HOST, PLUGIN, formValue, featureTree, ToolStateControls, EnvironmentSection, BackgroundJobs, LiveBackgroundJobs, OutputsSection, CreativeSection, ProjectSection, DeepSleepSection, SharedBoardSection, projectionValue, readStored, writeStored }) {
   // ---------------------------------------------------------------------------------------------
   // The Deeper PTC panel. Subagent rows follow the official subagent catalog and timing projections;
   // a row opens the official subagent chat in the right sidebar.
@@ -120,11 +120,10 @@ export function createSidePanel({ React, h, tf, HOST, PLUGIN, formValue, feature
           ? h(LiveBackgroundJobs, { key: `jobs:${sessionId}`, sessionId, useJobs, watchJobs, t })
           : h(BackgroundJobs, { key: `jobs:${sessionId}`, jobs: sessions?.jobsBySession?.[sessionId], t })) : null },
         { key: 'outputs', label: t('outputsTitle'), node: deep ? h(OutputsSection, { sessionId, outputs: activity?.outputs, t }) : null },
-        { key: 'ssh', label: t('sshTitle'), node: h(SshSection, { form, ssh: deep ? activity?.ssh : undefined, t }) },
         { key: 'tools', label: t('toolsSection'), node: deep && typeof reset === 'function' ? h(ToolStateControls, { sessionId, useProjection, reset, t }) : null },
         ].filter(section => {
           if (!hostSections) return true;
-          const owners = { agents: ['subagents'], jobs: ['background-jobs'], outputs: ['outputs', 'output-files', 'artifacts'], ssh: ['ssh'] };
+          const owners = { agents: ['subagents'], jobs: ['background-jobs'], outputs: ['outputs', 'output-files', 'artifacts'] };
           return !owners[section.key]?.some(id => hostSections.has(id));
         }) })));
   }
@@ -132,7 +131,7 @@ export function createSidePanel({ React, h, tf, HOST, PLUGIN, formValue, feature
   // The order of the side panel's sections, chosen by dragging their handles; kept per browser.
   const SECTION_ORDER_KEY = `${PLUGIN}:panel-order`;
 
-  const SECTION_KEYS = ['environment', 'sleep', 'creative', 'project', 'board', 'agents', 'jobs', 'outputs', 'ssh', 'tools'];
+  const SECTION_KEYS = ['environment', 'sleep', 'creative', 'project', 'board', 'agents', 'jobs', 'outputs', 'tools'];
 
   function normalizeOrder(value) {
     const known = Array.isArray(value) ? value.filter((key, index) => SECTION_KEYS.includes(key) && value.indexOf(key) === index) : [];

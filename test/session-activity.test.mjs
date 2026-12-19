@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { activityView, blankActivity, foldActivity, mutationPath, sshDestinations } from '../lib/environment/session-activity.mjs';
-import { parseSshConfig, sshGuidance } from '../lib/environment/ssh.mjs';
+import { activityView, blankActivity, foldActivity, mutationPath, parseActivity, parseActivityView } from '../lib/environment/session-activity.mjs';
 
 const fold = events => events.reduce((state, event, index) => foldActivity(state, { seq: index + 1, ...event }), blankActivity());
 const call = (callId, name, args) => ({ type: 'tool/call', data: { callId, name, arguments: JSON.stringify(args) } });
@@ -35,57 +34,14 @@ test('successful writes, dispatched writes and presented files are outputs, newe
     ['C:\\work\\notes.md', 'produced', 2], ['report.pdf', 'presented', 2], ['app.js', 'produced', 2],
   ]);
   assert.deepEqual(state.pending, []);
-  assert.deepEqual(Object.keys(activityView(state)).sort(), ['outputs', 'ssh', 'v']);
+  assert.deepEqual(Object.keys(activityView(state)).sort(), ['outputs', 'v']);
 });
 
-test('ssh, scp and sftp destinations are read from shell commands', () => {
-  assert.deepEqual(sshDestinations('ssh -o BatchMode=yes -p 2222 deploy@web1 "uptime"'), ['web1']);
-  assert.deepEqual(sshDestinations('ssh -i ~/.ssh/id prod-db ls; ssh gpu'), ['prod-db', 'gpu']);
-  assert.deepEqual(sshDestinations('scp -B ./a.txt build:/tmp/a.txt && scp C:\\x.txt me@[10.0.0.5]:/srv/'), ['build', '10.0.0.5']);
-  assert.deepEqual(sshDestinations('sftp -b batch.txt ssh://ops@mirror:2022'), ['mirror']);
-  assert.deepEqual(sshDestinations('& "C:\\Windows\\System32\\OpenSSH\\ssh.exe" lab hostname'), ['lab']);
-  assert.deepEqual(sshDestinations('echo sshd is fine; git push'), []);
-  assert.deepEqual(sshDestinations(undefined), []);
-});
-
-test('SSH use is recorded per host with the outcome of its call, most recent first', () => {
-  const state = fold([
-    { type: 'turn/start', data: { turn: 3 } },
-    call('a', 'bash', { command: 'ssh -o BatchMode=yes web1 uptime' }),
-    result('a'),
-    call('b', 'pwsh', { command: 'ssh db1 "df -h"' }),
-    result('b', { isError: true }),
-    call('c', 'bash', { command: 'ssh web1 whoami' }),
-    result('c'),
-  ]);
-  assert.deepEqual(state.ssh.map(row => [row.host, row.ok, row.count]), [['web1', true, 2], ['db1', false, 1]]);
-});
-
-test('ssh config aliases keep endpoints and skip patterns and secrets', () => {
-  const hosts = parseSshConfig([
-    'Host *', '  IdentityFile ~/.ssh/id_all',
-    'Host web1 web1-alias # comment', '  HostName 10.0.0.1', '  User deploy', '  Port 2222', '  HostName ignored',
-    'Host gpu', '  hostname=gpu.example.com',
-    'Match host foo', '  User nobody',
-    'Host !bad *.internal',
-  ].join('\n'));
-  assert.deepEqual(hosts, [
-    { alias: 'web1', hostName: '10.0.0.1', user: 'deploy', port: '2222' },
-    { alias: 'web1-alias', hostName: '10.0.0.1', user: 'deploy', port: '2222' },
-    { alias: 'gpu', hostName: 'gpu.example.com' },
-  ]);
-  assert.equal(JSON.stringify(hosts).includes('id_all'), false);
-});
-
-test('SSH guidance is non-interactive and names the configured aliases', () => {
-  const text = sshGuidance({ environment: 'powershell', client: 'C:\\Windows\\System32\\OpenSSH\\ssh.exe',
-    hosts: [{ alias: 'web1', hostName: '10.0.0.1', user: 'deploy', port: '2222' }, { alias: 'gpu' }] });
-  assert.match(text, /BatchMode=yes/u);
-  assert.match(text, /web1 \(deploy@10\.0\.0\.1:2222\), gpu/u);
-  assert.match(text, /OpenSSH\\ssh\.exe/u);
-  assert.match(text, /DSH Go.*POSIX.*Windows/u);
-  assert.match(text, /scp -B/u);
-  assert.match(text, /sftp -b/u);
-  assert.match(text, /ExitOnForwardFailure=yes/u);
-  assert.match(sshGuidance({ environment: 'wsl', client: '', hosts: [] }), /inside the distribution/u);
+test('persisted activity snapshots with legacy ssh fields still parse cleanly', () => {
+  const state = parseActivity({ v: 1, turn: 2, pending: [], outputs: [{ path: 'a.md', kind: 'produced', turn: 2, seq: 1 }], ssh: [{ host: 'old', ok: true, count: 1, turn: 1 }] });
+  assert.deepEqual(Object.keys(state).sort(), ['outputs', 'pending', 'turn', 'v']);
+  assert.equal(state.outputs.length, 1);
+  const view = parseActivityView({ v: 1, outputs: [{ path: 'a.md' }], ssh: [{ host: 'old' }] });
+  assert.deepEqual(Object.keys(view).sort(), ['outputs', 'v']);
+  assert.equal(view.outputs.length, 1);
 });

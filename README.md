@@ -83,7 +83,7 @@ Feature switches form a tree — cards, then question cards, then the task syste
 - **Virtual DSH.** An isolated Harness that mounts your plugin so you can test it without touching the one you are using.
 - **Execution environments.** `fl_bash` (the Windows x64 default), PowerShell, bash, zsh, WSL, or a shell of your own.
 - **Skills and tools on demand.** Every skill this plugin and the host can load is listed in settings with its own model-visibility switch; tools load when a task needs them.
-- **Panel, sounds, SSH, output files.** A side panel for the run, alert sounds you can replace with your own, SSH sessions as managed jobs, and files the model produced.
+- **Panel, sounds, output files.** A side panel for the run, alert sounds you can replace with your own, and files the model produced.
 
 ## Compatibility
 
