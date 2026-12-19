@@ -51,9 +51,24 @@ function makeValidFixture() {
     'next_allowed_calls: task.read',
   ].join('\n');
 
+  const makePlanRefusal = status => [
+    'DENIED[PLAN_UNAPPROVED]',
+    'blocked_tool: task(action=propose)',
+    `phase: plan-${status}`,
+    'next_allowed_calls: submit or wait',
+  ].join('\n');
+
   return {
     phaseRules,
     planGate,
+    planPending: 'Plan pending.',
+    planApproved: 'Plan approved.',
+    planRefusals: {
+      none: makePlanRefusal('none'),
+      pending: makePlanRefusal('pending'),
+      rejected: makePlanRefusal('rejected'),
+      unknown: makePlanRefusal('unknown'),
+    },
     taskGuidance,
     pendingRefusal,
     unavailableRefusal,
@@ -67,6 +82,8 @@ function makeValidFixture() {
     sources: {
       'lib/plan/phase-rules.mjs': '// `pwsh` comment is ignored\nexport const X = "no hardcoded shell";\n',
       'lib/plan/plan-gate.mjs': 'export const Y = shells.join(", ");\n',
+      'lib/plan/plan-text.mjs': 'export const P = "phase texts";\n',
+      'lib/plan/plan-runtime.mjs': 'export const R = "plan gate";\n',
       'lib/tasks/task-text.mjs': 'export const Z = "`pwsh`, `bash`, `zsh`, `fl_bash`";\n',
       'lib/tasks/task-gate.mjs': 'export const W = "blocked";\n',
     },
@@ -82,6 +99,8 @@ test('budget rule reports section and totalSections overruns', () => {
   const checks = [
     ['phaseRules', BUDGETS.phaseRules + 1],
     ['planGate', BUDGETS.planGate + 1],
+    ['planPending', BUDGETS.planPending + 1],
+    ['planApproved', BUDGETS.planApproved + 1],
     ['taskGuidance', BUDGETS.taskGuidance + 1],
     ['pendingRefusal', BUDGETS.pendingRefusal + 1],
   ];
@@ -214,6 +233,25 @@ test('structured-denial rule enforces required tags and fields on pending and un
       `expected structured-denial for unavailableRefusal missing ${field}`,
     );
   }
+
+  const planFields = ['DENIED[PLAN_UNAPPROVED]', 'blocked_tool:', 'phase:', 'next_allowed_calls:'];
+  for (const status of ['none', 'pending', 'rejected', 'unknown']) {
+    const missingStatus = makeValidFixture();
+    delete missingStatus.planRefusals[status];
+    assert.ok(
+      lintPrompts(missingStatus).some(v => v.rule === 'structured-denial' && v.message.includes(`planRefusals.${status}`)),
+      `expected structured-denial for missing planRefusals.${status}`,
+    );
+    for (const field of planFields) {
+      const fixture = makeValidFixture();
+      fixture.planRefusals[status] = fixture.planRefusals[status].replace(field, '');
+      const violations = lintPrompts(fixture);
+      assert.ok(
+        violations.some(v => v.rule === 'structured-denial' && v.message.includes(`planRefusals.${status}`) && v.message.includes(field)),
+        `expected structured-denial for planRefusals.${status} missing ${field}`,
+      );
+    }
+  }
 });
 
 test('CLI --report-only exits 0 and prints the budget table', async () => {
@@ -221,6 +259,8 @@ test('CLI --report-only exits 0 and prints the budget table', async () => {
   assert.match(stdout, /\|\s*Section\s*\|/);
   assert.match(stdout, /\|\s*phaseRules\s*\|/);
   assert.match(stdout, /\|\s*planGate\s*\|/);
+  assert.match(stdout, /\|\s*planPending\s*\|/);
+  assert.match(stdout, /\|\s*planApproved\s*\|/);
   assert.match(stdout, /\|\s*taskGuidance\s*\|/);
   assert.match(stdout, /\|\s*pendingRefusal\s*\|/);
   assert.match(stdout, /PASS:\s*0 violation\(s\)/);
