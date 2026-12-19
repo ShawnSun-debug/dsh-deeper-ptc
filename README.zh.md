@@ -1,6 +1,6 @@
 # Deeper PTC
 
-[English](README.md) · MIT · **4.0.0**
+[English](README.md) · MIT · **4.0.5**
 
 [更新日志](CHANGELOG.md) · [兼容性](COMPATIBILITY.md) · [测试报告](TEST_REPORT.md)
 
@@ -14,7 +14,7 @@ Deeper PTC 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harnes
 
 | | 上游 `dsh-deep-ptc-mode` | 本仓库 `dsh-deeper-ptc` |
 | --- | --- | --- |
-| 包名 | `dsh-deep-ptc-mode`，最新 2.9.9 | `dsh-deeper-ptc`，另立版本线（4.0.0） |
+| 包名 | `dsh-deep-ptc-mode`，最新 2.9.9 | `dsh-deeper-ptc`，另立版本线（4.0.5） |
 | 内核 | Deep PTC 模式 | 同一份内核，起点是 2.8.8 那条线，同步到 2.9.9 |
 | 人格 | 官方 PTC 人格 | 另有**融合人格**，开关 `personaFusion`，默认开 |
 | 计划闸门 | 无 | **改文件之前要你批准计划**，开关 `planGate`，默认开 |
@@ -47,7 +47,7 @@ Deeper PTC 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harnes
 ## 安装或升级
 
 ```js
-plugin_manager({ action: "install_bundle", target: "dsh-deeper-ptc@4.0.0" })
+plugin_manager({ action: "install_bundle", target: "dsh-deeper-ptc@4.0.5" })
 // 或者从本地检出、本地压缩包安装：
 plugin_manager({ action: "install_bundle", target: "C:\\path\\to\\dsh-deeper-ptc" })
 ```
@@ -104,7 +104,7 @@ Windows x64 上，`auto` 会选择内置的 `fl_bash` 执行环境：由 `flash-
 
 ## 终端包
 
-`dsh-deeper-ptc-tui` 用同一份内核为 dsh-TUI 构建，并与主包同步发版（本次为 4.0.0-tui，对应主包 4.0.0）。它跳过仅桌面与 Web 的层（通知、音效、DSH Go、Web 路由），并且长期策略上不实现深度创造模式与虚拟 DSH。见 [tui/README.md](tui/README.md)。
+`dsh-deeper-ptc-tui` 用同一份内核为 dsh-TUI 构建，并与主包同步发版（本次为 4.0.5-tui，对应主包 4.0.5）。它跳过仅桌面与 Web 的层（通知、音效、DSH Go、Web 路由），并且长期策略上不实现深度创造模式与虚拟 DSH。见 [tui/README.md](tui/README.md)。
 
 ## 开发
 
