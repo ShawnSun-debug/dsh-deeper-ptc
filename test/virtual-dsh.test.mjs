@@ -459,7 +459,7 @@ test('the interface is driven with a browser already on the machine', () => {
 test('a virtual launcher error becomes a recoverable failure', () => {
   const dir = mkdtempSync(join(tmpdir(), 'dpt-launch-'));
   const child = new EventEmitter();
-  const api = createApi({ stateFile: join(dir, 'state.json'), spawn: () => child });
+  const api = createApi({ stateFile: join(dir, 'state.json'), cli: process.execPath, spawn: () => child });
   try {
     api.start();
     child.emit('error', new Error('mock launch failure'));
