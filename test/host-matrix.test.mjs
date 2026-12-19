@@ -50,6 +50,7 @@ const KNOWN = {
   '0.2.3-alpha.4': { carrier: '@deepseek-ai/dsh-session-store', surface: false },
   '0.3.0-alpha.1': { carrier: '@deepseek-ai/dsh-session-store', surface: false },
   '0.3.0-rc.1': { carrier: '@deepseek-ai/dsh-session-store', surface: false },
+  '0.3.0-rc.4': { carrier: '@deepseek-ai/dsh-session-store', surface: false },
 };
 
 test('every recorded host is listed with the package that carries the writer', () => {

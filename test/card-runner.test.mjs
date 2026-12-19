@@ -12,7 +12,12 @@ test('card commands enter the host pipeline with the owning session and obey the
   let names = ['bash'];
   const ctx = { tools: { definitions(scope) { assert.equal(scope, agent); return names.map(name => ({ name })); } } };
   let result = { value: { kind: 'foreground', exitCode: 0 } };
-  class ToolExecutionPipeline { constructor(context) { assert.equal(context, ctx); } }
+  class ToolExecutionPipeline {
+    constructor(context, source) {
+      assert.equal(context, ctx);
+      assert.equal(typeof source?.get, 'function');
+    }
+  }
   const load = async () => ({
     ToolExecutionPipeline,
     executeToolBatch: async (input, pipeline) => {

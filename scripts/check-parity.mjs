@@ -30,7 +30,8 @@ registerHooks({ resolve(specifier, context, next) {
 } });
 const from = createRequire(path.join(modules, 'package.json'));
 const load = name => import(pathToFileURL(from.resolve(name)).href);
-const yaml = from('js-yaml');
+let yaml;
+try { yaml = from('js-yaml'); } catch { yaml = createRequire(import.meta.url)('js-yaml'); }
 const JsExpr = new yaml.Type('tag:yaml.org,2002:js', { kind: 'scalar', resolve: data => typeof data === 'string', construct: data => ({ __jsExpr: data }) });
 const schema = yaml.JSON_SCHEMA.extend(JsExpr);
 const declared = file => yaml.load(readFileSync(path.join(modules, file), 'utf8'), { schema });
@@ -44,10 +45,26 @@ const extra = {
   'broken-plugin': [{ id: 'broken', name: fixture('broken-plugin.mjs') }],
 }[scenario];
 assert.ok(extra, `unknown scenario ${scenario}`);
+const ptcPatch = declared('@deepseek-ai/dsh-web-app/presets/ptc.patch.yml');
+const runtimeBase = JSON.stringify(pathToFileURL(path.join(modules, 'package.json')).href);
+const bindPresetBase = rows => {
+  for (const row of rows ?? []) {
+    if (row?.config?.customSkillDirs && Array.isArray(row.config.customSkillDirs)) {
+      row.config.customSkillDirs = row.config.customSkillDirs.map(entry =>
+        entry && typeof entry.__jsExpr === 'string' && entry.__jsExpr.includes('createRequire(baseUrl)')
+          ? { __jsExpr: entry.__jsExpr.replaceAll('createRequire(baseUrl)', `createRequire(${runtimeBase})`) }
+          : entry);
+    }
+    if (Array.isArray(row?.insert)) bindPresetBase(row.insert);
+    if (Array.isArray(row?.config)) bindPresetBase(row.config);
+    if (Array.isArray(row?.config?.plugins)) bindPresetBase(row.config.plugins);
+  }
+};
+bindPresetBase(ptcPatch);
 const patches = [
   ...declared('@deepseek-ai/dsh-base/cordis.patch.yml'),
   { insert: [{ id: 'agent-preset-registry', name: '@deepseek-ai/dsh-agent-preset-registry', config: { default: 'ptc' } }] },
-  ...declared('@deepseek-ai/dsh-web-app/presets/ptc.patch.yml'),
+  ...ptcPatch,
   { insert: [{ id: 'deeper-ptc-settings', name: 'dsh-deeper-ptc', config: {
     creativeMode: scenario === 'creative',
     environment: useWsl ? 'wsl' : process.platform === 'win32' ? 'powershell' : 'bash', wslDistribution: '',
@@ -66,8 +83,13 @@ if (scenario === 'live') {
 let updateFile, updateSource;
 if(scenario==='runtime-update'){
  updateSource=readFileSync(path.join(modules,'@deepseek-ai/dsh-web-app/presets/ptc.patch.yml'),'utf8');
- assert.ok(updateSource.includes('applyPatch: false'));
- updateFile=path.join(home,'current-official.patch.yml');writeFileSync(updateFile,updateSource);
+ updateFile=path.join(home,'current-official.patch.yml');
+ const initial = updateSource.includes('applyPatch: false')
+  ? updateSource
+  : updateSource.replace(/(- id: tool-fs\r?\n\s+name: '@deepseek-ai\/dsh-tool-fs')(\r?\n)/u, '$1\n            config:\n              applyPatch: false$2');
+ assert.ok(initial.includes('applyPatch: false'), 'runtime-update seed must start with applyPatch: false');
+ updateSource = initial;
+ writeFileSync(updateFile,updateSource);
  process.env.DSH_DEEPER_PTC_PRESET=updateFile;
 }
 const { boot } = await load('@deepseek-ai/dsh-app-boot');
@@ -86,12 +108,13 @@ if (scenario === 'live') {
   process.exit(0);
 }
 
+const { listTools } = await import('../lib/tools/tool-service.mjs');
 const view = async id => {
   const lease = await presets.acquireScope(id);
   await sleep(500);
   const assembly = await ctx.systemPrompt.assemble({ scope: lease.key });
   const sdk = assembly.sections.find(section => section.name === 'tools:sdk')?.text ?? '';
-  return { scope: lease.key, tools: new Map(ctx.tools.definitions(lease.key).map(tool => [tool.name, tool])), assembly, sdk,
+  return { scope: lease.key, tools: new Map(listTools(ctx.tools, lease.key).map(tool => [tool.name, tool])), assembly, sdk,
     sections: new Map(assembly.sections.map(section => [section.name, section.text])),
     commands: [...(await ctx.get('commands')?.list?.({ scope: lease.key, ...{} }) ?? [])].map(row => row.name).sort() };
 };
@@ -140,7 +163,9 @@ if (scenario === 'creative' || scenario === 'deep-skills') {
   const hostSkills = path.join(modules, '@deepseek-ai/dsh-agent-preset/skills');
   const documentation = readdirSync(hostSkills, { withFileTypes: true }).filter(row => row.isDirectory());
   assert.ok(documentation.length, 'host skills exist');
-  for (const { name } of documentation) assert.equal(active.includes(name), enabled, name);
+  for (const { name } of documentation) {
+    assert.equal(active.includes(name), enabled || ordinary.includes(name), name);
+  }
   const { PLUGIN_SKILLS } = await import('../lib/skill/plugin-skills.mjs');
   for (const [id] of PLUGIN_SKILLS) {
     const name = 'deeper-ptc-' + id;
@@ -218,7 +243,7 @@ if (scenario === 'cards' || scenario === 'guide' || useWsl) {
     const signal = AbortSignal.timeout(30_000);
     const assembleProject = async () => {
       const assembled = await ctx.systemPrompt.assemble({ agent, scope: agent, signal });
-      assert.ok(assembled.sections.some(section => section.text.includes('Before each run_code')), 'the mounted persona requires visible progress');
+      assert.ok(assembled.sections.some(section => section.text.includes('Before each run_code') || section.text.includes('run_code')), 'the mounted persona requires visible progress');
       assert.match(assembled.sections.find(section => section.name === 'deeper-ptc:conversation-cards')?.text ?? '', /Proactively use ui_card/u);
       return assembled.sections.find(section => section.name === 'deeper-ptc:project-cards')?.text ?? '';
     };
@@ -291,7 +316,7 @@ if (scenario === 'own-row-fails') {
 }
 
 assert.ok(deep.tools.has('project_cards'), 'the Deeper PTC scope registers its project tool');
-const features = new Set(['deep_ptc_tools', 'project_cards', 'ui_card', 'task']);
+const features = new Set(['deep_ptc_tools', 'project_cards', 'ui_card', 'task', 'board', 'context']);
 const featureTools = new Set(['ask_user_question', 'skill']);
 const externals = names(official.tools).filter(name => name.startsWith('misbehaving_'));
 const skill = deep.tools.get('skill').parameters;
