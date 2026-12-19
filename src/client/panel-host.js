@@ -324,7 +324,7 @@ export function createPanelHost({ React, h, ReactDOM, HOST, PLUGIN, Boundary, SE
   }
 
   // The host's own Session panel draws the Deeper PTC controls, and keeps the sections it already
-  // has: subagents, background jobs, output files and SSH are not drawn twice.
+  // has: subagents, background jobs and output files are not drawn twice.
   function SessionPanelSection(props) {
     const { sessionId, useProjection } = props;
     const deep = projectionValue(useProjection, 'agentPreset') === 'deeper-ptc';

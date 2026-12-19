@@ -77,10 +77,13 @@ test('per-conversation state stays in session projections; the profile config ho
   // is the plan-approval switch (SHA-9), also a preference rather than per-conversation state.
   // mcpCache is a preference as well: which on-demand MCP definitions this profile persists.
   assert.deepEqual(Object.keys(Config.dict).sort(), [
-    'compactToolCatalog', 'conversationCards', 'creativeMode', 'deepSleep', 'disabledShellTools', 'environment', 'foregroundSeconds',
+    'compactToolCatalog', 'conversationCards', 'creativeMode', 'deepSleep', 'disabledShellTools',
+    'envContextCustom', 'envContextEnabled', 'envContextGithub', 'envContextGithubCustom', 'envContextHardware', 'envContextHardwareCustom',
+    'envContextNpm', 'envContextNpmCustom', 'envContextSystem', 'envContextSystemCustom',
+    'environment', 'foregroundSeconds',
     'hostArch', 'hostPlatform', 'mcpCache', 'mcpMask', 'mobileCards', 'noticeAnswers', 'notifyCardSound', 'notifyDone', 'notifyDoneSound', 'notifyHost', 'notifyPopup',
     'notifySound', 'notifyVolume', 'personaFusion', 'personaSource', 'planGate', 'pluginLab', 'presetCompat', 'presetFallback', 'presetSupport', 'projectCards',
-    'projectProposals', 'questionCards', 'sharedBoard', 'shellChoices', 'shellExecutable', 'sounds', 'sshClient', 'sshHosts', 'surface', 'taskBrief',
+    'projectProposals', 'questionCards', 'sharedBoard', 'shellChoices', 'shellExecutable', 'sounds', 'surface', 'taskBrief',
     'taskSystem', 'toolCompatibility', 'toolOverrides', 'toolPreferences', 'virtualDsh', 'wslDistribution',
   ]);
 });

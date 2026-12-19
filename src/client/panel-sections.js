@@ -1,5 +1,5 @@
 // The sections of the Deeper PTC side panel: tool state, execution environment, background jobs, output
-// files, SSH, deep creative mode with the virtual DSH, project cards with their scope tree, and deep
+// files, deep creative mode with the virtual DSH, project cards with their scope tree, and deep
 // sleep. side-panel.js arranges them.
 export function createPanelSections({ React, h, tf, commandCode, stripCode, commandText, HOST, PLUGIN, SkillSwitch, commandError, commandResult, commandFailure, useFormValue, allowedEnvironments, effectiveEnvironment, envLabel, shellLabel, useSettingsForm, projectionValue, openConversationTab }) {
   function ToolStateControls({ sessionId, useProjection, reset, t }) {
@@ -306,54 +306,6 @@ export function createPanelSections({ React, h, tf, commandCode, stripCode, comm
       failed ? h('p', { className: 'dpt-side-note', role: 'status' }, t('outputOpenFailed')) : null);
   }
 
-  // SSH: the configured host aliases and the hosts this conversation reached, most recent first.
-  function SshSection({ form, ssh, t }) {
-    const settings = useSettingsForm(form);
-    const [copyStatus, setCopyStatus] = React.useState();
-    const configured = settings.status === 'ready' && Array.isArray(settings.value?.sshHosts) ? settings.value.sshHosts : [];
-    const client = settings.status === 'ready' ? settings.value?.sshClient : undefined;
-    const used = Array.isArray(ssh) ? ssh : [];
-    const names = new Set(used.map(row => row.host));
-    const rows = [...used.map(row => ({ host: row.host, used: row, config: configured.find(item => item.alias === row.host) })),
-      ...configured.filter(item => !names.has(item.alias)).map(item => ({ host: item.alias, config: item }))];
-    const endpoint = config => config ? [config.user ? `${config.user}@` : '', config.hostName || '', config.port && config.port !== '22' ? `:${config.port}` : ''].join('') : '';
-    async function copyHost(item, go) {
-      const config = item.config;
-      let text;
-      if (go) {
-        text = tf(t, 'sshGoDetails', { host: config?.hostName || item.host, port: config?.port || '22',
-          user: config?.user || t('sshUserNeeded'), alias: item.host });
-      } else {
-        const value = settings.value;
-        const powershell = effectiveEnvironment(value?.environment ?? 'auto', value?.hostPlatform, value?.hostArch) === 'powershell';
-        const quoteEscape = powershell ? "''" : "'\\''";
-        const host = "'" + item.host.replaceAll("'", quoteEscape) + "'";
-        text = `ssh -o BatchMode=yes -o ConnectTimeout=10 -o ConnectionAttempts=1 -- ${host} hostname`;
-      }
-      try {
-        await navigator.clipboard.writeText(text);
-        setCopyStatus('sshCopied');
-      } catch { setCopyStatus('sshCopyFailed'); }
-    }
-    const title = t('sshTitle');
-    return h('section', { className: 'dpt-side-section dpt-side-ssh', 'aria-label': title, 'data-compact': rows.length || copyStatus ? undefined : '' },
-      h('div', { className: 'dpt-side-label' }, h('span', null, title),
-        h('span', { className: 'dpt-side-hint', 'data-tone': client === '' ? 'warn' : undefined, title: client === '' ? undefined : rows.length ? t('sshHint') : t('sshEmpty') },
-          client === '' ? t('sshNoClient') : rows.length ? t('sshHint') : t('sshNone'))),
-      rows.length ? h('ul', { className: 'dpt-files' }, ...rows.slice(0, 8).map(item => h('li', { key: item.host },
-        h('div', { className: 'dpt-file dpt-host',
-        'data-state': item.used ? (item.used.ok ? 'ok' : 'failed') : 'idle', title: endpoint(item.config) || item.host },
-        h('span', { className: 'dpt-agent-dot', 'aria-hidden': 'true' }),
-        h('span', { className: 'dpt-file-name' }, item.host),
-        h('span', { className: 'dpt-file-meta' }, item.used
-          ? tf(t, item.used.ok ? 'sshUsed' : 'sshFailed', { count: item.used.count, turn: item.used.turn })
-          : endpoint(item.config) || t('sshConfigured'))),
-        h('div', { className: 'dpt-ssh-actions' },
-          h('button', { type: 'button', className: 'dpt-link', onClick: () => { void copyHost(item, false); } }, t('sshCopy')),
-          h('button', { type: 'button', className: 'dpt-link', onClick: () => { void copyHost(item, true); } }, t('sshGoCopy')))))) : null,
-      copyStatus ? h('p', { className: 'dpt-side-note', role: 'status' }, t(copyStatus)) : null);
-  }
-
   // Deep creative mode in one place: the switch, and the virtual DSH with a status card the panel
   // keeps current by itself (lib/virtual-dsh.mjs). Nothing here reaches the chat or the model.
   function CreativeSection({ runCreative, runVirtual, useProjection, t }) {
@@ -591,7 +543,7 @@ export function createPanelSections({ React, h, tf, commandCode, stripCode, comm
       h(ProjectAccess, { key: sessionId, project, runProject, t }));
   }
 
-  // One conversation's environment, subagents, jobs, outputs, SSH and tool state.
+  // One conversation's environment, subagents, jobs, outputs and tool state.
   // Deep sleep mode: the same switch and label row as Deep creative mode. Turning it on only arms the
   // mode; the model asks the batch and the user's confirmation starts the run.
   function DeepSleepSection({ sessionId, useProjection, runSleep, compact, t }) {
@@ -626,5 +578,5 @@ export function createPanelSections({ React, h, tf, commandCode, stripCode, comm
       message ? h('p', { className: 'dpt-side-note', role: 'alert', 'data-tone': 'error' }, message) : null);
   }
 
-  return { ToolStateControls, EnvironmentSection, BackgroundJobs, LiveBackgroundJobs, OutputsSection, SshSection, CreativeSection, ProjectSection, DeepSleepSection };
+  return { ToolStateControls, EnvironmentSection, BackgroundJobs, LiveBackgroundJobs, OutputsSection, CreativeSection, ProjectSection, DeepSleepSection };
 }
