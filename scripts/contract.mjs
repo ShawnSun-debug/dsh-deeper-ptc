@@ -9,7 +9,7 @@
 //                                    descriptions and schemas, and skill bodies.
 //
 // Collection runs in a child process with HOME, USERPROFILE, DSH_HOME and TEMP pointed at an empty
-// folder, so nothing reads or writes the user's profile, SSH config or virtual DSH homes. The plugin
+// folder, so nothing reads or writes the user's profile or virtual DSH homes. The plugin
 // is driven through a stand-in host that records registrations; host modules are absent, so every
 // layer that needs one is reported the same way on every run.
 //
@@ -110,7 +110,7 @@ const CONFIG = {
   presetCompat: true, presetFallback: 'ptc', presetSupport: {}, disabledShellTools: [], toolOverrides: [],
   conversationCards: true, projectCards: true, taskBrief: true, deepSleep: true, mobileCards: true,
   notifySound: true, notifyDone: true, notifyPopup: 'always', notifyVolume: 70, notifyCardSound: 'default',
-  notifyDoneSound: 'default', notifyHost: 'client', shellChoices: [], sshClient: '', sshHosts: [],
+  notifyDoneSound: 'default', notifyHost: 'client', shellChoices: [],
 };
 const config = new Proxy({}, { get: (_target, key) => ({ get: () => CONFIG[key] }) });
 
@@ -167,15 +167,13 @@ async function collect() {
   }
 
   // Derived presets from the pinned official declaration, for every platform and environment.
-  const { availableEnvironments, BASE_SNAPSHOT, deriveDeepPtc, personaFrom, resolveEnvironment } = await import(new URL('preset/model.mjs', libUrl));
+  const { availableEnvironments, BASE_SNAPSHOT, deriveDeepPtc, personaFrom } = await import(new URL('preset/model.mjs', libUrl));
   const { parseOfficialPreset } = await import(new URL('preset/upstream.mjs', libUrl));
-  const { sshGuidance } = await import(new URL('environment/ssh.mjs', libUrl));
   const provenance = JSON.parse(readFileSync(new URL('compatibility.json', root), 'utf8'));
   const upstream = parseOfficialPreset(readFileSync(new URL(`test/fixtures/ptc-${provenance.verifiedUpstream}.patch.yml`, root), 'utf8'));
   const settingsFor = (environment, platform, arch = 'x64') => ({ environment, hostArch: arch, wslDistribution: '', shellExecutable: platform === 'win32' && environment === 'bash' ? 'C:/niubash/bash.exe' : '',
     pluginLab: false, foregroundSeconds: 30, toolCompatibility: true, toolPreferences: [], compactToolCatalog: true, disabledShellTools: [], toolOverrides: [],
-    projectCards: true, conversationCards: true, taskBrief: true, deepSleep: true, safeMode: false, executors: BASE_SNAPSHOT,
-    sshGuidance: sshGuidance({ environment: resolveEnvironment(environment, platform, arch), client: '', hosts: [] }) });
+    projectCards: true, conversationCards: true, taskBrief: true, deepSleep: true, safeMode: false, executors: BASE_SNAPSHOT });
   contract.presets = {};
   const rowConfigs = new Map();
   const persona = personaFrom();

@@ -105,8 +105,7 @@ function fixture({ snapshot, mutate = async () => true, outcome = { ok: true, va
 
 const windows = (value = {}) => ({ status: 'ready', writable: true, revision: 7, value: {
   environment: 'powershell', wslDistribution: '', shellExecutable: 'pwsh-7', hostPlatform: 'win32', hostArch: 'x64',
-  shellChoices: [{ id: 'pwsh-7', label: 'PowerShell 7', path: 'C:/pwsh.exe', family: 'powershell' }],
-  sshClient: 'C:\\Windows\\System32\\OpenSSH\\ssh.exe', sshHosts: [], ...value } });
+  shellChoices: [{ id: 'pwsh-7', label: 'PowerShell 7', path: 'C:/pwsh.exe', family: 'powershell' }], ...value } });
 const noTools = { v: 1, epoch: 0, blocked: [], report: null };
 
 // Render one conversation's Deeper PTC panel (or its capsule) and unmount it even when an assertion
@@ -154,17 +153,16 @@ test('the panel uses the composer dock and its own settings page, with a hint fo
   assert.ok(f.dock, 'the capsule lives in the composer dock');
 });
 
-test('the panel holds the environment switch, outputs, SSH and tool state', async () => {
+test('the panel holds the environment switch, outputs and tool state', async () => {
   const f = fixture({ snapshot: windows() });
   await withPanel(f, {}, async view => {
     assert.deepEqual(radios(view).map(node => node.props.children), ['envAuto', 'fl_bash', 'WSL', 'PowerShell', 'Bash']);
     assert.equal(checked(view), 'PowerShell');
     assert.match(text(view), /envForNew/u, 'the switch applies to new sessions');
     assert.ok(view.root.findAllByType('button').some(node => node.props['aria-label'] === 'toolReset'));
-    assert.deepEqual(sections(view), ['environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'boardTitle', 'agentsTitle', 'jobsTitle', 'outputsTitle', 'sshTitle', 'toolsSection']);
+    assert.deepEqual(sections(view), ['environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'boardTitle', 'agentsTitle', 'jobsTitle', 'outputsTitle', 'toolsSection']);
     assert.equal(view.root.findAllByProps({ role: 'switch', 'aria-label': 'visualEffects' }).length, 0, 'the effects switch lives in settings');
     assert.ok(view.root.findAll(node => node.props.title === 'outputsEmpty').length > 0);
-    assert.ok(view.root.findAll(node => node.props.title === 'sshEmpty').length > 0);
   });
 });
 
@@ -289,7 +287,7 @@ test('every subagent renders, and the list is a scroll container once it outgrow
 test('output files show the newest first in three positions, and overflow takes one of them', async () => {
   const f = fixture({ snapshot: windows() });
   for (const [count, visible, hidden] of [[1, 1, 0], [3, 3, 0], [4, 2, 2], [9, 2, 7]]) {
-    await withPanel(f, { activity: { v: 1, outputs: outputs(count), ssh: [] } }, async view => {
+    await withPanel(f, { activity: { v: 1, outputs: outputs(count) } }, async view => {
       const section = view.root.findByProps({ 'aria-label': 'outputsTitle' });
       const list = section.findAllByType('ul')[0];
       const shown = list.children.filter(node => node.props.className !== 'dpt-files-more');
@@ -363,43 +361,6 @@ test('output opening supports the older viewer API and reports a failed preview 
     await act(async () => section.findByType('button').props.onClick());
     assert.match(visibleText(section.findByProps({role:'status'})), /outputOpenFailed/u);
   });
-});
-
-test('SSH lists reached hosts first with their outcome, then configured aliases', async () => {
-  const f = fixture({ snapshot: windows({ sshHosts: [
-    { alias: 'web1', hostName: '10.0.0.1', user: 'deploy', port: '2222' }, { alias: 'gpu', hostName: '', user: '', port: '' }] }) });
-  const activity = { v: 1, outputs: [], ssh: [{ host: 'db1', ok: false, count: 1, turn: 4 }, { host: 'web1', ok: true, count: 3, turn: 2 }] };
-  await withPanel(f, { activity }, async view => {
-    const rows = view.root.findByProps({ 'aria-label': 'sshTitle' }).findAllByProps({ className: 'dpt-file dpt-host' });
-    assert.deepEqual(rows.map(node => [node.findByProps({ className: 'dpt-file-name' }).props.children, node.props['data-state']]),
-      [['db1', 'failed'], ['web1', 'ok'], ['gpu', 'idle']]);
-    assert.equal(rows[1].props.title, 'deploy@10.0.0.1:2222');
-  });
-  await withPanel(fixture({ snapshot: windows({ sshClient: '' }) }), {}, async view => assert.match(text(view), /sshNoClient/u));
-});
-
-test('SSH exposes a general connection check and optional DSH Go connection details', async () => {
-  const f = fixture({ localeId: 'en', snapshot: windows({ sshHosts: [
-    { alias: 'web1', hostName: '10.0.0.1', user: 'deploy', port: '2222' },
-  ] }) });
-  await withPanel(f, {}, async view => {
-    const section = view.root.findByProps({ 'aria-label': 'SSH connections' });
-    await act(async () => section.findAllByType('button').find(button => button.props.children === 'Copy SSH check command').props.onClick());
-    assert.equal(f.copies[0], "ssh -o BatchMode=yes -o ConnectTimeout=10 -o ConnectionAttempts=1 -- 'web1' hostname");
-    await act(async () => section.findAllByType('button').find(button => button.props.children === 'Copy DSH Go connection details').props.onClick());
-    assert.match(f.copies[1], /Host: 10\.0\.0\.1\nPort: 2222\nUser: deploy/u);
-    assert.match(f.copies[1], /attach-only.*Windows/u);
-    assert.equal(f.calls.length, 0, 'copying information starts no connection');
-  });
-  for (const environment of ['powershell', 'bash', 'fl-bash']) {
-    const quoted = fixture({ localeId: 'en', snapshot: windows({ environment, sshHosts: [{ alias: "test'host" }] }) });
-    await withPanel(quoted, {}, async view => {
-      const copy = view.root.findAllByType('button').find(button => button.props.children === 'Copy SSH check command');
-      await act(async () => copy.props.onClick());
-      const target = environment === 'powershell' ? "'test''host'" : "'test'\\''host'";
-      assert.ok(quoted.copies[0].endsWith(`-- ${target} hostname`));
-    });
-  }
 });
 
 test('the bottom capsule collapses the independent side panel without opening the native sidebar', async () => {
@@ -610,12 +571,12 @@ test('the reload button resets only the current conversation through the host co
 test('the panel and an existing reload result follow the DSH language', async () => {
   const f = fixture({ snapshot: windows(), localeId: 'en' });
   await withPanel(f, { sessions: { jobsBySession: { deep: jobs(1, 'running') } } }, async view => {
-    assert.match(text(view), /Background jobs.*Output files.*SSH connections.*Tool state/u);
+    assert.match(text(view), /Background jobs.*Output files.*Tool state/u);
     const reload = view.root.findAllByType('button').find(node => node.props['aria-label'] === 'Reload all tool states');
     await act(async () => reload.props.onClick());
     assert.match(text(view), /Tool states reloaded for this conversation/u);
     await act(async () => f.setLocale('zh'));
-    assert.match(text(view), /后台任务.*运行中.*输出文件.*SSH 连接.*本对话工具状态已重载/u);
+    assert.match(text(view), /后台任务.*运行中.*输出文件.*本对话工具状态已重载/u);
     assert.doesNotMatch(text(view), /Tool states reloaded for this conversation/u);
     assert.equal(f.calls.length, 1);
     assert.equal(f.writes.length, 0);
@@ -657,11 +618,10 @@ test('without settings or a readable tool state the panel keeps the reload butto
 
 test('other modes have no Deeper PTC side panel or capsule', async () => {
   const f = fixture({ snapshot: windows() });
-  await withPanel(f, { preset: 'standard', activity: { v: 1, outputs: outputs(2), ssh: [{ host: 'x-host', ok: true, count: 1, turn: 1 }] } }, async view => {
+  await withPanel(f, { preset: 'standard', activity: { v: 1, outputs: outputs(2) } }, async view => {
     assert.equal(view.toJSON(), null);
     assert.equal(view.root.findAllByType('button').some(node => node.props['aria-label'] === 'toolReset'), false);
     assert.equal(view.root.findAllByProps({ 'aria-label': 'outputsTitle' }).length, 0);
-    assert.doesNotMatch(text(view), /x-host/u, 'another mode\'s SSH use is not listed');
     assert.equal(f.calls.length, 0);
   });
 });
@@ -904,11 +864,11 @@ test('the effects never rewrite host design tokens, fonts or every control on th
 
 test('opening an older layout drops retired sections and preserves the remaining order', async () => {
   const key = 'dsh-deeper-ptc:panel-order';
-  const storage = new Map([[key, JSON.stringify(['ssh', 'retired', 'environment'])]]);
+  const storage = new Map([[key, JSON.stringify(['outputs', 'ssh', 'retired', 'environment'])]]);
   const f = fixture({ snapshot: windows(), storage });
   await withPanel(f, {}, async view => {
-    assert.deepEqual(sections(view).slice(0, 2), ['sshTitle', 'environment']);
-    assert.deepEqual(JSON.parse(storage.get(key)), ['ssh', 'environment', 'sleep', 'creative', 'project', 'board', 'agents', 'jobs', 'outputs', 'tools']);
+    assert.deepEqual(sections(view).slice(0, 2), ['outputsTitle', 'environment']);
+    assert.deepEqual(JSON.parse(storage.get(key)), ['outputs', 'environment', 'sleep', 'creative', 'project', 'board', 'agents', 'jobs', 'tools']);
   });
 });
 
@@ -930,24 +890,24 @@ test('panel sections reorder by drag or keyboard, and the order is remembered', 
       assert.equal(view.root.findAll(node => node.props?.className === 'dpt-sortable' && node.props['data-drop']).length, 1, 'a drop line shows');
       await act(async () => gripOf(key).props.onPointerUp({ clientX: 0, clientY }));
     };
-    assert.deepEqual(order(), ['environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'boardTitle', 'agentsTitle', 'jobsTitle', 'outputsTitle', 'sshTitle', 'toolsSection']);
-    // Drag SSH onto the upper half of the environment section: it moves to the top.
-    await drag('ssh', 10);
-    assert.deepEqual(order(), ['sshTitle', 'environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'boardTitle', 'agentsTitle', 'jobsTitle', 'outputsTitle', 'toolsSection']);
-    // Drag SSH onto the lower half of output files: it lands after them.
+    assert.deepEqual(order(), ['environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'boardTitle', 'agentsTitle', 'jobsTitle', 'outputsTitle', 'toolsSection']);
+    // Drag tool state onto the upper half of the environment section: it moves to the top.
+    await drag('tools', 10);
+    assert.deepEqual(order(), ['toolsSection', 'environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'boardTitle', 'agentsTitle', 'jobsTitle', 'outputsTitle']);
+    // Drag tool state onto the lower half of output files: it lands after them.
     under = { key: 'outputs', top: 0 };
-    await drag('ssh', 90);
-    assert.deepEqual(order(), ['environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'boardTitle', 'agentsTitle', 'jobsTitle', 'outputsTitle', 'sshTitle', 'toolsSection']);
+    await drag('tools', 90);
+    assert.deepEqual(order(), ['environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'boardTitle', 'agentsTitle', 'jobsTitle', 'outputsTitle', 'toolsSection']);
     under = { key: 'environment', top: 0 };
-    await drag('ssh', 10);
-    assert.deepEqual(order(), ['sshTitle', 'environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'boardTitle', 'agentsTitle', 'jobsTitle', 'outputsTitle', 'toolsSection']);
-    // Keyboard: the tool state section moves up one place.
-    await act(async () => grips()[9].props.onKeyDown({ key: 'ArrowUp', preventDefault() {} }));
-    assert.deepEqual(order(), ['sshTitle', 'environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'boardTitle', 'agentsTitle', 'jobsTitle', 'toolsSection', 'outputsTitle']);
+    await drag('tools', 10);
+    assert.deepEqual(order(), ['toolsSection', 'environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'boardTitle', 'agentsTitle', 'jobsTitle', 'outputsTitle']);
+    // Keyboard: the output files section moves up one place.
+    await act(async () => grips()[8].props.onKeyDown({ key: 'ArrowUp', preventDefault() {} }));
+    assert.deepEqual(order(), ['toolsSection', 'environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'boardTitle', 'agentsTitle', 'outputsTitle', 'jobsTitle']);
     await act(async () => grips()[0].props.onKeyDown({ key: 'ArrowDown', preventDefault() {} }));
-    assert.deepEqual(order(), ['environment', 'sshTitle', 'sleepSection', 'creativeSwitch', 'projectTab', 'boardTitle', 'agentsTitle', 'jobsTitle', 'toolsSection', 'outputsTitle']);
+    assert.deepEqual(order(), ['environment', 'toolsSection', 'sleepSection', 'creativeSwitch', 'projectTab', 'boardTitle', 'agentsTitle', 'outputsTitle', 'jobsTitle']);
   });
-  assert.deepEqual(JSON.parse(storage.get('dsh-deeper-ptc:panel-order')), ['environment', 'ssh', 'sleep', 'creative', 'project', 'board', 'agents', 'jobs', 'tools', 'outputs'], 'hidden sections keep a place too');
+  assert.deepEqual(JSON.parse(storage.get('dsh-deeper-ptc:panel-order')), ['environment', 'tools', 'sleep', 'creative', 'project', 'board', 'agents', 'outputs', 'jobs'], 'hidden sections keep a place too');
 });
 
 test('the panel location setting moves the whole panel into the right sidebar tab', async () => {
@@ -1159,7 +1119,7 @@ test('the host session panel hosts the Deeper PTC controls, and the sidecar stan
   try {
     assert.equal(native.root.findAll(node => node.props.className === 'dpt-native-panel').length, 1);
     assert.ok(native.root.findAll(node => node.props.className === 'dpt-panel').length > 0, 'the whole panel is drawn in the host section');
-    assert.deepEqual(sections(native), ['environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'boardTitle', 'agentsTitle', 'jobsTitle', 'outputsTitle', 'sshTitle', 'toolsSection']);
+    assert.deepEqual(sections(native), ['environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'boardTitle', 'agentsTitle', 'jobsTitle', 'outputsTitle', 'toolsSection']);
     // The same conversation's composer dock draws the capsule, but no second copy of the panel.
     const dock = await mount(f, f.dock);
     try {
@@ -1171,11 +1131,11 @@ test('the host session panel hosts the Deeper PTC controls, and the sidecar stan
 });
 
 test('the host panel drops the sections it already draws, and the sidecar returns when it closes', async () => {
-  const f = fixture({ snapshot: windows(), sectionIds: ['environment', 'subagents', 'outputs', 'ssh'], activityIds: ['background-jobs'] });
+  const f = fixture({ snapshot: windows(), sectionIds: ['environment', 'subagents', 'outputs'], activityIds: ['background-jobs'] });
   const native = await mount(f, f.slots.get(NATIVE_SECTION));
   try {
     assert.deepEqual(sections(native), ['environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'boardTitle', 'toolsSection'],
-      'subagents, background jobs, output files and SSH stay in the host panel');
+      'subagents, background jobs and output files stay in the host panel');
     assert.match(text(native), /sleepNeedsConfirmation/u, 'the sleep section says how it starts, compactly');
     assert.match(text(native), /"title":"sleepHintOff"/u, 'the long explanation stays as its tooltip');
   } finally { await act(async () => native.unmount()); }

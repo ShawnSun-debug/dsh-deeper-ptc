@@ -153,11 +153,6 @@ body[data-dpt-resizing],body[data-dpt-resizing] *{cursor:col-resize!important;us
 .dpt-file[data-kind="presented"] .dpt-file-name{color:var(--dpt-accent,#3370ff)}
 .dpt-files-more{padding:0 6px}
 .dpt-files-more summary{cursor:pointer;height:22px;font-size:11px;line-height:22px;color:var(--dsw-alias-label-tertiary,#667085)}
-.dpt-host .dpt-agent-dot{width:6px;height:6px;margin-top:0}
-.dpt-host[data-state="ok"] .dpt-agent-dot{background:var(--dsw-alias-state-success-primary,#0f7a4f)}
-.dpt-host[data-state="failed"] .dpt-agent-dot{background:var(--dsw-alias-state-error-primary,#c4321f)}
-.dpt-ssh-actions{display:flex;gap:6px;padding:2px 6px 6px}
-.dpt-ssh-actions .dpt-link{font-size:11px}
 [data-chat-flow-kind="command"]:has([data-dpt-hidden-command]){display:none!important}
 .dpt-command-error{padding:4px 2px;font-size:12px;line-height:18px;color:var(--dsw-alias-state-error-primary,#c4321f)}
 .dpt-board{display:flex;flex-direction:column;gap:8px}
