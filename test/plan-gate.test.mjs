@@ -1,8 +1,13 @@
-// The plan gate is prompt-level on purpose, so what is testable is what it says and when it exists:
-// the clause itself, the switch that registers it, and its silence outside Deeper PTC.
+// The plan gate is prompt-level on purpose, so what is testable is its compact text, dynamic shell
+// derivation, confirmed-phase invariant, switch registration, and silence outside Deeper PTC.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PLAN_TEXT, SECTION_NAME, SECTION_ORDER, installPlanGate } from '../lib/plan/plan-gate.mjs';
+import { readFileSync } from 'node:fs';
+import { PLAN_CONFIRMED_TEXT, PLAN_TEXT, SECTION_NAME, SECTION_ORDER, installPlanGate } from '../lib/plan/plan-gate.mjs';
+import { PHASE_ORDER_TEXT, PHASE_SECTION_ORDER } from '../lib/plan/phase-rules.mjs';
+import { REFUSED, toolNamesOf } from '../lib/interaction/unconfirmed-policy.mjs';
+
+const SHELL_TOOLS = toolNamesOf(REFUSED).filter(name => ['pwsh', 'bash', 'zsh', 'fl_bash'].includes(name));
 
 function harness() {
   const sections = new Map();
@@ -17,41 +22,77 @@ function harness() {
 }
 
 const deepPtc = { session: { header: { agentPreset: 'deeper-ptc' } } };
+const confirmedState = {
+  v: 1, turn: 1, rev: 2, draft: null,
+  versions: [{ v: 1, seq: 1, via: 'new', items: [] }],
+  progress: {}, messages: [], rounds: 0, paused: false, tasks: [],
+};
+const heldConfirmedState = { ...confirmedState, hold: { reason: 'paused', source: 'model', seq: 2 } };
+const pendingState = { ...confirmedState, draft: { rev: 1, items: [] } };
 
-test('the gate clause names its trigger, both halves of the plan and the order', () => {
+test('PLAN_TEXT and PLAN_CONFIRMED_TEXT fit budgets and retain core invariants', () => {
+  assert.equal(SECTION_NAME, 'deeper-ptc:plan-gate');
+  assert.equal(SECTION_ORDER, 10199);
+  assert.ok(SECTION_ORDER < PHASE_SECTION_ORDER, 'plan gate comes before phase rules');
+  assert.ok(PLAN_TEXT.length <= 650, `PLAN_TEXT too long: ${PLAN_TEXT.length}`);
+  assert.ok(PLAN_CONFIRMED_TEXT.length <= 160, `PLAN_CONFIRMED_TEXT too long: ${PLAN_CONFIRMED_TEXT.length}`);
+
   assert.match(PLAN_TEXT, /\*\*Context\*\*/u);
   assert.match(PLAN_TEXT, /\*\*Verification\*\*/u);
-  assert.match(PLAN_TEXT, /\*\*没有例外\*\*/u);
-  assert.match(PLAN_TEXT, /优先于任何"小任务直接做"的判断/u, 'the gate overrides the persona\'s small-task shortcut');
-  assert.match(PLAN_TEXT, /用 `read`、`glob`、`grep` 等只读工具读、搜，以及问答、解释免闸门/u);
-  assert.match(PLAN_TEXT, /计划批准 → 任务卡确认 → 动手/u);
-  assert.match(PLAN_TEXT, /不写文件、不改配置、不跑会改变状态的命令/u);
   assert.match(PLAN_TEXT, /`ui_card` 提问卡（`kind: 'question'`/u);
-  assert.match(PLAN_TEXT, /提问卡不可用时/u, 'a host without cards still gets a plan the user can approve');
-  assert.doesNotMatch(PLAN_TEXT, /跑只读命令/u, 'no shell command is promised before the plan is approved');
-  assert.match(PLAN_TEXT, /`pwsh` 在任务卡确认前不可用/u);
-  assert.match(PLAN_TEXT, /只读的 shell 命令也不可用/u);
-  assert.match(PLAN_TEXT, /会改状态的工作先提交计划并获批/u);
-  assert.match(PLAN_TEXT, /随后才提交任务卡确认卡/u);
-  assert.match(PLAN_TEXT, /草稿不算授权/u);
-  assert.match(PLAN_TEXT, /两道都过才动手/u);
-  assert.doesNotMatch(PLAN_TEXT, /卡还没立就先立卡/u, 'a plan-stage draft does not turn the order around');
+  assert.match(PLAN_TEXT, /不可用时发消息等待/u);
+  assert.match(PLAN_TEXT, /发出后立即停下等待/u);
+  assert.match(PLAN_TEXT, /计划批准 != 任务卡确认/u);
+  assert.match(PLAN_TEXT, /task action=file/u);
+  assert.match(PLAN_TEXT, /task action=propose/u);
+  assert.match(PLAN_TEXT, /Node API\/子进程\/动态 import\/联网写入/u);
+  assert.match(PLAN_TEXT, /计划批准 → 任务卡确认 → 动手/u);
+  assert.ok(PLAN_TEXT.includes(PHASE_ORDER_TEXT));
+  assert.doesNotMatch(PLAN_TEXT, /跑只读命令/u);
+  assert.doesNotMatch(PLAN_TEXT, /卡还没立就先立卡/u);
+
+  for (const shell of ['pwsh', 'bash', 'zsh', 'fl_bash']) {
+    assert.ok(SHELL_TOOLS.includes(shell), `SHELL_TOOLS includes ${shell}`);
+    assert.ok(PLAN_TEXT.includes('`' + shell + '`'), `PLAN_TEXT includes ${shell}`);
+  }
+  const source = readFileSync(new URL('../lib/plan/plan-gate.mjs', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /`pwsh`/u, 'must not hardcode backticked pwsh prose');
+  assert.match(source, /toolNamesOf\(REFUSED\)\.filter\(/u);
+
+  assert.match(PLAN_CONFIRMED_TEXT, /重大新改动|扩大已确认范围/u);
+  assert.match(PLAN_CONFIRMED_TEXT, /task action=adjust/u);
 });
 
-test('the gate says a plan approval is not the card confirmation and covers run_code side effects', () => {
-  assert.match(PLAN_TEXT, /计划闸门覆盖所有改状态的方式/u);
-  assert.match(PLAN_TEXT, /Node API、子进程、动态 import、联网写入/u);
-  assert.match(PLAN_TEXT, /计划批准不是任务卡确认/u);
-  assert.match(PLAN_TEXT, /口头同意、批准计划、“继续”都不算/u);
-  assert.match(PLAN_TEXT, /发出计划提问卡后必须真的停下等待回答/u);
-  assert.match(PLAN_TEXT, /shell 和 Node 直调都不算“只读调查”/u);
+test('installPlanGate switches to PLAN_CONFIRMED_TEXT only for confirmed unheld tasks', () => {
+  const h = harness();
+  let state;
+  let api = { read: () => state };
+  installPlanGate(h.ctx, { enabled: () => true, tasks: { get api() { return api; } } });
+  const textFn = h.sections.get(SECTION_NAME).text;
+
+  state = confirmedState;
+  assert.equal(textFn({ agent: deepPtc }), PLAN_CONFIRMED_TEXT);
+  state = heldConfirmedState;
+  assert.equal(textFn({ agent: deepPtc }), PLAN_TEXT);
+  state = pendingState;
+  assert.equal(textFn({ agent: deepPtc }), PLAN_TEXT);
+  state = { ...confirmedState, closed: { status: 'done', seq: 2 } };
+  assert.equal(textFn({ agent: deepPtc }), PLAN_TEXT);
+  api = { read: () => { throw new Error('unreadable'); } };
+  assert.equal(textFn({ agent: deepPtc }), PLAN_TEXT);
+  api = undefined;
+  assert.equal(textFn({ agent: deepPtc }), PLAN_TEXT);
 });
 
 test('the switch adds and removes the section, which stays empty outside Deeper PTC', () => {
   const h = harness();
   let on = true;
   let listener;
-  installPlanGate(h.ctx, { enabled: () => on, watch: fn => { listener = fn; return () => { listener = undefined; }; } });
+  installPlanGate(h.ctx, {
+    enabled: () => on,
+    watch: fn => { listener = fn; return () => { listener = undefined; }; },
+    tasks: { api: undefined },
+  });
   assert.equal(h.sections.has(SECTION_NAME), true, 'on by default');
   const entry = h.sections.get(SECTION_NAME);
   assert.equal(entry.order, SECTION_ORDER);
