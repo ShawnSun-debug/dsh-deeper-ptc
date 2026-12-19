@@ -632,7 +632,10 @@ test('the settings page holds the form, the effects switch and copyable diagnost
   let view;
   await act(async () => { view = Renderer.create(React.createElement(page.render, {})); });
   try {
-    assert.equal(view.root.findAllByType('form').length, 1, 'the environment form');
+    assert.equal(view.root.findAllByType('form').length, 2, 'the environment and env-context forms');
+    for (const label of ['envCtxEnabled', 'envCtxSystem', 'envCtxHardware', 'envCtxGithub', 'envCtxNpm']) {
+      assert.equal(view.root.findAllByProps({ role: 'switch', 'aria-label': label }).length, 1, label);
+    }
     assert.equal(view.root.findAllByProps({ role: 'switch', 'aria-label': 'visualEffects' }).length, 1);
     const copy = view.root.findAllByType('button').find(node => node.props.children === 'diagCopy');
     await act(async () => copy.props.onClick());

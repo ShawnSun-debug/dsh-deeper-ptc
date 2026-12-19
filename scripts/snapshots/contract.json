@@ -260,7 +260,7 @@
     "context/context-tool.mjs:MAX_LIMIT": 50,
     "context/progress.mjs:ASKING_WITHOUT_CARDS": "## How to ask the user\nQuestion cards are off in this session. Ask with ask_user_question via run_code: one to three self-contained questions with concrete options, recommended option first. timeout is in seconds (default 120, at most 300). An unanswered question becomes pending: it is not an answer and silence is not approval, so do not perform dependent actions; continue independent work or end the turn, and the user's later answer arrives as a message.",
     "context/progress.mjs:ASKING_WITH_CARDS": "## How to ask the user\nAsk with ui_card, kind: \"question\": title, subtitle and questions, each a single choice, a multiple choice or a short text answer, with your recommendation marked. The user sees the card at once, inline in the transcript. The host's ask_user_question is not available in this mode while question cards are on. It returns at once, so post the question last in its run_code program; the conversation then waits, and your next step starts with the decision as a [Card answer: …] message. Never repeat the question in plain text. For a decision tied to a result you are showing, a display ui_card with a choice and a reply button works too, and you wait for it the same way. Display cards never wait. Ask as often as the work needs: there is no limit on questions or cards.\nA waiting card ends only in one of two ways: the user answers or operates the card, or the user writes to you in the chat (that settles the card as unanswered, and their message is the decision). Nothing else counts. Job completions, subagent reports, reminders, task continuation notices and other notices may arrive meanwhile: they answer nothing and approve nothing, and Deeper PTC holds them until the user acts and delivers them after the user’s answer. If a wait ends any other way (the card could not be shown), do no work that depends on the decision.",
-    "context/progress.mjs:HOST_GUIDANCE": "## Where you are running\n- You run inside DeepSeek Harness (DSH), a local agent runtime. DSH owns the session log, the tools, the sandbox and approvals, compaction of long histories, and the desktop and web chat the user sees. You act only through tools: run_code programs that call the SDK bound to this session, plus any tool listed directly. A message the user sends while you work reaches you at the next step boundary.\n- Deeper PTC is the agent mode you are in: a DSH plugin built on the official PTC preset. It adds managed background jobs that keep you reachable; the execution environment and shell the user selected; a compact tool catalog (deep_ptc_tools) that finds and loads other plugins' tools and skills on demand; conversation cards (ui_card: display cards, and question cards with kind \"question\") that the user answers and clicks in the chat; this conversation's task card (task), which replaces DSH's goal; the workspace's project cards (project_cards, stored in PROJECT-CARDS.md); and a side panel showing your environment, subagents, jobs, output files, SSH connections and tool state.\n- Everything you need to use these is in this prompt, the SDK declarations and the deeper-ptc-* skills. Do not explore the DSH installation, its packages, logs or this plugin's source to learn how they work, and do not probe a tool with trial calls to discover its arguments: read its declaration. For facts about DSH itself (a setting, a feature, a plugin), load deeper-ptc-dsh-operations; it points to the dsh-doc skill when available. Explore the host only when the user's task is about the host.\n- The user can switch features off. A tool missing from your SDK is off for this session: use the fallback the relevant section names instead of looking for it.",
+    "context/progress.mjs:HOST_GUIDANCE": "## Where you are running\n- You run inside DeepSeek Harness (DSH), a local agent runtime. DSH owns the session log, the tools, the sandbox and approvals, compaction of long histories, and the desktop and web chat the user sees. You act only through tools: run_code programs that call the SDK bound to this session, plus any tool listed directly. A message the user sends while you work reaches you at the next step boundary.\n- Deeper PTC is the agent mode you are in: a DSH plugin built on the official PTC preset. It adds managed background jobs that keep you reachable; the execution environment and shell the user selected; a compact tool catalog (deep_ptc_tools) that finds and loads other plugins' tools and skills on demand; conversation cards (ui_card: display cards, and question cards with kind \"question\") that the user answers and clicks in the chat; this conversation's task card (task), which replaces DSH's goal; the workspace's project cards (project_cards, stored in PROJECT-CARDS.md); and a side panel showing your environment, subagents, jobs, output files and tool state.\n- Everything you need to use these is in this prompt, the SDK declarations and the deeper-ptc-* skills. Do not explore the DSH installation, its packages, logs or this plugin's source to learn how they work, and do not probe a tool with trial calls to discover its arguments: read its declaration. For facts about DSH itself (a setting, a feature, a plugin), load deeper-ptc-dsh-operations; it points to the dsh-doc skill when available. Explore the host only when the user's task is about the host.\n- The user can switch features off. A tool missing from your SDK is off for this session: use the fallback the relevant section names instead of looking for it.",
     "context/progress.mjs:PROGRESS_GUIDANCE": "# Keeping the user informed\nThe user should be able to tell at any moment what you are doing and how. Before your first tool call in a turn, say in one sentence what you are about to do. Then, every one or two tool steps, write one or two short sentences: what you just found, what you now think, and what you will try next.\nAn update does not need a milestone. A hypothesis, a dead end, a change of plan, or the file you are reading and why are all worth a line. Keep each update short and new; do not repeat earlier updates or narrate trivial reads one by one.\nBefore a long program, wait or subagent run, say what it does and roughly how long it takes. When something needs the user (an approval, a question, a decision), say so in plain words right away.\nHonor an explicit request from the user to work quietly.",
     "context/prompt-baseline.mjs:BASELINE_EVENT": "plugin:dsh-deeper-ptc/prompt-baseline",
     "core/features.mjs:FEATURES": [
@@ -471,6 +471,22 @@
       "restarting"
     ],
     "environment/approval-jobs.mjs:APPROVAL_PREFIX": "approval-",
+    "environment/env-context-routes.mjs:ENV_CONTEXT_API": "/deeper-ptc/env-context",
+    "environment/env-context.mjs:DEFAULT_ENV_CONTEXT_CONFIG": {
+      "enabled": true,
+      "system": true,
+      "systemCustom": "",
+      "hardware": true,
+      "hardwareCustom": "",
+      "github": true,
+      "githubCustom": "",
+      "npm": true,
+      "npmCustom": "",
+      "custom": ""
+    },
+    "environment/env-context.mjs:ENV_CONTEXT_ORDER": 10189,
+    "environment/env-context.mjs:ENV_CONTEXT_PREFIX": "/deeper-ptc/env-context",
+    "environment/env-context.mjs:ENV_CONTEXT_SECTION": "deeper-ptc:env-context",
     "environment/environment.mjs:CARD_SHELL_SERVICE": "deepPtcCardShell",
     "environment/environment.mjs:inject": [
       "systemPrompt"
@@ -501,7 +517,6 @@
         "family": "powershell"
       }
     ],
-    "environment/host-shells.mjs:sshClient": "C:\\Windows\\System32\\OpenSSH\\ssh.exe",
     "environment/jobs-tool.mjs:inject": [],
     "environment/jobs-tool.mjs:name": "deeper-ptc-tool-jobs",
     "environment/reachable.mjs:YIELD_GRACE_MS": 2000,
@@ -1409,8 +1424,7 @@
               "name": "dsh-deeper-ptc/environment",
               "config": {
                 "environment": "fl-bash",
-                "wslDistribution": "",
-                "ssh": "SSH to external hosts: use the OpenSSH client from the execution environment's shell.\nNo OpenSSH client was found where the system installs it; check `ssh -V` before relying on it, and tell the user if it is missing.\nEvery SSH call must be non-interactive: `ssh -o BatchMode=yes -o ConnectTimeout=10 <host> '<command>'`, `scp -B -o ConnectTimeout=10 <src> <dst>`, `sftp -b <batchfile> <host>`. Never open an interactive remote shell, and never wait for a password, passphrase or host-key confirmation.\nIf authentication or host-key verification fails, stop and tell the user which host failed and why; do not retry with other credentials, disable host-key checking or edit their SSH configuration.\nEach remote command is self-contained (cd, environment and quoting included). Remote work longer than the foreground limit runs as a background job; check it with job_output.\nRun long-lived forwarding as a managed job, with explicit loopback binding, ExitOnForwardFailure=yes and keepalives. Verify readiness before use.\nFor DSH Go, confirm the remote OS: managed dsh web requires POSIX; attach-only can use an existing Windows service. Use its actual loopback port and protect its token. Configure a phone-reachable host and authentication in DSH Go, which manages its own tunnel."
+                "wslDistribution": ""
               }
             }
           ]
@@ -1788,8 +1802,7 @@
               "name": "dsh-deeper-ptc/environment",
               "config": {
                 "environment": "fl-bash",
-                "wslDistribution": "",
-                "ssh": "SSH to external hosts: use the OpenSSH client from the execution environment's shell.\nNo OpenSSH client was found where the system installs it; check `ssh -V` before relying on it, and tell the user if it is missing.\nEvery SSH call must be non-interactive: `ssh -o BatchMode=yes -o ConnectTimeout=10 <host> '<command>'`, `scp -B -o ConnectTimeout=10 <src> <dst>`, `sftp -b <batchfile> <host>`. Never open an interactive remote shell, and never wait for a password, passphrase or host-key confirmation.\nIf authentication or host-key verification fails, stop and tell the user which host failed and why; do not retry with other credentials, disable host-key checking or edit their SSH configuration.\nEach remote command is self-contained (cd, environment and quoting included). Remote work longer than the foreground limit runs as a background job; check it with job_output.\nRun long-lived forwarding as a managed job, with explicit loopback binding, ExitOnForwardFailure=yes and keepalives. Verify readiness before use.\nFor DSH Go, confirm the remote OS: managed dsh web requires POSIX; attach-only can use an existing Windows service. Use its actual loopback port and protect its token. Configure a phone-reachable host and authentication in DSH Go, which manages its own tunnel."
+                "wslDistribution": ""
               }
             }
           ]
@@ -2180,8 +2193,7 @@
               "name": "dsh-deeper-ptc/environment",
               "config": {
                 "environment": "wsl",
-                "wslDistribution": "",
-                "ssh": "SSH to external hosts: use the OpenSSH client from the execution environment's shell.\nIn WSL, ssh, scp and sftp run inside the distribution with its own ~/.ssh and authentication agent. Windows host aliases below are reference metadata; confirm the matching host, user, port and key paths in WSL before reusing them.\nEvery SSH call must be non-interactive: `ssh -o BatchMode=yes -o ConnectTimeout=10 <host> '<command>'`, `scp -B -o ConnectTimeout=10 <src> <dst>`, `sftp -b <batchfile> <host>`. Never open an interactive remote shell, and never wait for a password, passphrase or host-key confirmation.\nIf authentication or host-key verification fails, stop and tell the user which host failed and why; do not retry with other credentials, disable host-key checking or edit their SSH configuration.\nEach remote command is self-contained (cd, environment and quoting included). Remote work longer than the foreground limit runs as a background job; check it with job_output.\nRun long-lived forwarding as a managed job, with explicit loopback binding, ExitOnForwardFailure=yes and keepalives. Verify readiness before use.\nFor DSH Go, confirm the remote OS: managed dsh web requires POSIX; attach-only can use an existing Windows service. Use its actual loopback port and protect its token. Configure a phone-reachable host and authentication in DSH Go, which manages its own tunnel."
+                "wslDistribution": ""
               }
             }
           ]
@@ -2566,8 +2578,7 @@
               "name": "dsh-deeper-ptc/environment",
               "config": {
                 "environment": "powershell",
-                "wslDistribution": "",
-                "ssh": "SSH to external hosts: use the OpenSSH client from the execution environment's shell.\nNo OpenSSH client was found where the system installs it; check `ssh -V` before relying on it, and tell the user if it is missing.\nEvery SSH call must be non-interactive: `ssh -o BatchMode=yes -o ConnectTimeout=10 <host> '<command>'`, `scp -B -o ConnectTimeout=10 <src> <dst>`, `sftp -b <batchfile> <host>`. Never open an interactive remote shell, and never wait for a password, passphrase or host-key confirmation.\nIf authentication or host-key verification fails, stop and tell the user which host failed and why; do not retry with other credentials, disable host-key checking or edit their SSH configuration.\nEach remote command is self-contained (cd, environment and quoting included). Remote work longer than the foreground limit runs as a background job; check it with job_output.\nRun long-lived forwarding as a managed job, with explicit loopback binding, ExitOnForwardFailure=yes and keepalives. Verify readiness before use.\nFor DSH Go, confirm the remote OS: managed dsh web requires POSIX; attach-only can use an existing Windows service. Use its actual loopback port and protect its token. Configure a phone-reachable host and authentication in DSH Go, which manages its own tunnel."
+                "wslDistribution": ""
               }
             }
           ]
@@ -2958,8 +2969,7 @@
               "name": "dsh-deeper-ptc/environment",
               "config": {
                 "environment": "bash",
-                "wslDistribution": "",
-                "ssh": "SSH to external hosts: use the OpenSSH client from the execution environment's shell.\nNo OpenSSH client was found where the system installs it; check `ssh -V` before relying on it, and tell the user if it is missing.\nEvery SSH call must be non-interactive: `ssh -o BatchMode=yes -o ConnectTimeout=10 <host> '<command>'`, `scp -B -o ConnectTimeout=10 <src> <dst>`, `sftp -b <batchfile> <host>`. Never open an interactive remote shell, and never wait for a password, passphrase or host-key confirmation.\nIf authentication or host-key verification fails, stop and tell the user which host failed and why; do not retry with other credentials, disable host-key checking or edit their SSH configuration.\nEach remote command is self-contained (cd, environment and quoting included). Remote work longer than the foreground limit runs as a background job; check it with job_output.\nRun long-lived forwarding as a managed job, with explicit loopback binding, ExitOnForwardFailure=yes and keepalives. Verify readiness before use.\nFor DSH Go, confirm the remote OS: managed dsh web requires POSIX; attach-only can use an existing Windows service. Use its actual loopback port and protect its token. Configure a phone-reachable host and authentication in DSH Go, which manages its own tunnel."
+                "wslDistribution": ""
               }
             }
           ]
@@ -3350,8 +3360,7 @@
               "name": "dsh-deeper-ptc/environment",
               "config": {
                 "environment": "zsh",
-                "wslDistribution": "",
-                "ssh": "SSH to external hosts: use the OpenSSH client from the execution environment's shell.\nNo OpenSSH client was found where the system installs it; check `ssh -V` before relying on it, and tell the user if it is missing.\nEvery SSH call must be non-interactive: `ssh -o BatchMode=yes -o ConnectTimeout=10 <host> '<command>'`, `scp -B -o ConnectTimeout=10 <src> <dst>`, `sftp -b <batchfile> <host>`. Never open an interactive remote shell, and never wait for a password, passphrase or host-key confirmation.\nIf authentication or host-key verification fails, stop and tell the user which host failed and why; do not retry with other credentials, disable host-key checking or edit their SSH configuration.\nEach remote command is self-contained (cd, environment and quoting included). Remote work longer than the foreground limit runs as a background job; check it with job_output.\nRun long-lived forwarding as a managed job, with explicit loopback binding, ExitOnForwardFailure=yes and keepalives. Verify readiness before use.\nFor DSH Go, confirm the remote OS: managed dsh web requires POSIX; attach-only can use an existing Windows service. Use its actual loopback port and protect its token. Configure a phone-reachable host and authentication in DSH Go, which manages its own tunnel."
+                "wslDistribution": ""
               }
             }
           ]
@@ -3742,8 +3751,7 @@
               "name": "dsh-deeper-ptc/environment",
               "config": {
                 "environment": "zsh",
-                "wslDistribution": "",
-                "ssh": "SSH to external hosts: use the OpenSSH client from the execution environment's shell.\nNo OpenSSH client was found where the system installs it; check `ssh -V` before relying on it, and tell the user if it is missing.\nEvery SSH call must be non-interactive: `ssh -o BatchMode=yes -o ConnectTimeout=10 <host> '<command>'`, `scp -B -o ConnectTimeout=10 <src> <dst>`, `sftp -b <batchfile> <host>`. Never open an interactive remote shell, and never wait for a password, passphrase or host-key confirmation.\nIf authentication or host-key verification fails, stop and tell the user which host failed and why; do not retry with other credentials, disable host-key checking or edit their SSH configuration.\nEach remote command is self-contained (cd, environment and quoting included). Remote work longer than the foreground limit runs as a background job; check it with job_output.\nRun long-lived forwarding as a managed job, with explicit loopback binding, ExitOnForwardFailure=yes and keepalives. Verify readiness before use.\nFor DSH Go, confirm the remote OS: managed dsh web requires POSIX; attach-only can use an existing Windows service. Use its actual loopback port and protect its token. Configure a phone-reachable host and authentication in DSH Go, which manages its own tunnel."
+                "wslDistribution": ""
               }
             }
           ]
@@ -4128,8 +4136,7 @@
               "name": "dsh-deeper-ptc/environment",
               "config": {
                 "environment": "bash",
-                "wslDistribution": "",
-                "ssh": "SSH to external hosts: use the OpenSSH client from the execution environment's shell.\nNo OpenSSH client was found where the system installs it; check `ssh -V` before relying on it, and tell the user if it is missing.\nEvery SSH call must be non-interactive: `ssh -o BatchMode=yes -o ConnectTimeout=10 <host> '<command>'`, `scp -B -o ConnectTimeout=10 <src> <dst>`, `sftp -b <batchfile> <host>`. Never open an interactive remote shell, and never wait for a password, passphrase or host-key confirmation.\nIf authentication or host-key verification fails, stop and tell the user which host failed and why; do not retry with other credentials, disable host-key checking or edit their SSH configuration.\nEach remote command is self-contained (cd, environment and quoting included). Remote work longer than the foreground limit runs as a background job; check it with job_output.\nRun long-lived forwarding as a managed job, with explicit loopback binding, ExitOnForwardFailure=yes and keepalives. Verify readiness before use.\nFor DSH Go, confirm the remote OS: managed dsh web requires POSIX; attach-only can use an existing Windows service. Use its actual loopback port and protect its token. Configure a phone-reachable host and authentication in DSH Go, which manages its own tunnel."
+                "wslDistribution": ""
               }
             }
           ]
@@ -4514,8 +4521,7 @@
               "name": "dsh-deeper-ptc/environment",
               "config": {
                 "environment": "bash",
-                "wslDistribution": "",
-                "ssh": "SSH to external hosts: use the OpenSSH client from the execution environment's shell.\nNo OpenSSH client was found where the system installs it; check `ssh -V` before relying on it, and tell the user if it is missing.\nEvery SSH call must be non-interactive: `ssh -o BatchMode=yes -o ConnectTimeout=10 <host> '<command>'`, `scp -B -o ConnectTimeout=10 <src> <dst>`, `sftp -b <batchfile> <host>`. Never open an interactive remote shell, and never wait for a password, passphrase or host-key confirmation.\nIf authentication or host-key verification fails, stop and tell the user which host failed and why; do not retry with other credentials, disable host-key checking or edit their SSH configuration.\nEach remote command is self-contained (cd, environment and quoting included). Remote work longer than the foreground limit runs as a background job; check it with job_output.\nRun long-lived forwarding as a managed job, with explicit loopback binding, ExitOnForwardFailure=yes and keepalives. Verify readiness before use.\nFor DSH Go, confirm the remote OS: managed dsh web requires POSIX; attach-only can use an existing Windows service. Use its actual loopback port and protect its token. Configure a phone-reachable host and authentication in DSH Go, which manages its own tunnel."
+                "wslDistribution": ""
               }
             }
           ]
@@ -4906,8 +4912,7 @@
               "name": "dsh-deeper-ptc/environment",
               "config": {
                 "environment": "zsh",
-                "wslDistribution": "",
-                "ssh": "SSH to external hosts: use the OpenSSH client from the execution environment's shell.\nNo OpenSSH client was found where the system installs it; check `ssh -V` before relying on it, and tell the user if it is missing.\nEvery SSH call must be non-interactive: `ssh -o BatchMode=yes -o ConnectTimeout=10 <host> '<command>'`, `scp -B -o ConnectTimeout=10 <src> <dst>`, `sftp -b <batchfile> <host>`. Never open an interactive remote shell, and never wait for a password, passphrase or host-key confirmation.\nIf authentication or host-key verification fails, stop and tell the user which host failed and why; do not retry with other credentials, disable host-key checking or edit their SSH configuration.\nEach remote command is self-contained (cd, environment and quoting included). Remote work longer than the foreground limit runs as a background job; check it with job_output.\nRun long-lived forwarding as a managed job, with explicit loopback binding, ExitOnForwardFailure=yes and keepalives. Verify readiness before use.\nFor DSH Go, confirm the remote OS: managed dsh web requires POSIX; attach-only can use an existing Windows service. Use its actual loopback port and protect its token. Configure a phone-reachable host and authentication in DSH Go, which manages its own tunnel."
+                "wslDistribution": ""
               }
             }
           ]
@@ -5292,8 +5297,7 @@
               "name": "dsh-deeper-ptc/environment",
               "config": {
                 "environment": "bash",
-                "wslDistribution": "",
-                "ssh": "SSH to external hosts: use the OpenSSH client from the execution environment's shell.\nNo OpenSSH client was found where the system installs it; check `ssh -V` before relying on it, and tell the user if it is missing.\nEvery SSH call must be non-interactive: `ssh -o BatchMode=yes -o ConnectTimeout=10 <host> '<command>'`, `scp -B -o ConnectTimeout=10 <src> <dst>`, `sftp -b <batchfile> <host>`. Never open an interactive remote shell, and never wait for a password, passphrase or host-key confirmation.\nIf authentication or host-key verification fails, stop and tell the user which host failed and why; do not retry with other credentials, disable host-key checking or edit their SSH configuration.\nEach remote command is self-contained (cd, environment and quoting included). Remote work longer than the foreground limit runs as a background job; check it with job_output.\nRun long-lived forwarding as a managed job, with explicit loopback binding, ExitOnForwardFailure=yes and keepalives. Verify readiness before use.\nFor DSH Go, confirm the remote OS: managed dsh web requires POSIX; attach-only can use an existing Windows service. Use its actual loopback port and protect its token. Configure a phone-reachable host and authentication in DSH Go, which manages its own tunnel."
+                "wslDistribution": ""
               }
             }
           ]
@@ -6521,6 +6525,26 @@
         "durationSeconds": "{s} 秒",
         "envAuto": "自动",
         "envAutoNow": "当前按自动选择：{env}。本会话保持创建时的环境。",
+        "envCtxBaseline": "当前基准：{value}",
+        "envCtxCustom": "额外自定义备注",
+        "envCtxCustomHint": "可选，追加在环境基准末尾（最多 2000 字符）",
+        "envCtxDetecting": "检测中…",
+        "envCtxEnabled": "启用环境信息注入",
+        "envCtxGithub": "GitHub 登录态与账号",
+        "envCtxGithubHint": "留空使用自动检测，例如：token: yes, account: octocat",
+        "envCtxHardware": "硬件性能（CPU / 内存）",
+        "envCtxHardwareHint": "留空使用自动检测，例如：16 cores, 32 GB RAM (high)",
+        "envCtxHint": "在每次对话开始前注入运行环境基准；绝不读取或注入真实 token 值，仅检测是否存在及公开账号名。每项留空即使用自动探测基准，填写则覆盖。",
+        "envCtxNpm": "npm 登录态与账号",
+        "envCtxNpmHint": "留空使用自动检测，例如：token: yes, account: myuser",
+        "envCtxOverrideLabel": "自定义覆盖",
+        "envCtxPreview": "预览当前注入内容",
+        "envCtxProbeFailed": "环境检测失败（仍可使用自定义值）。",
+        "envCtxRefresh": "重新检测",
+        "envCtxRefreshing": "检测中…",
+        "envCtxSection": "对话前环境注入",
+        "envCtxSystem": "系统与 Node 版本",
+        "envCtxSystemHint": "留空使用自动检测，例如：windows x64, Node v24",
         "envDefaultDistribution": "默认发行版",
         "envFailed": "未能保存，请检查发行版名称或设置是否已在别处修改。",
         "envForNew": "新会话生效",
@@ -6756,7 +6780,7 @@
         "shellPreview": "PowerShell 7 预览版",
         "shellStore": "PowerShell 7（应用商店）",
         "shellSystem": "{name}（系统自带）",
-        "sideGuide": "执行环境、子代理、后台任务、输出文件与 SSH",
+        "sideGuide": "执行环境、子代理、后台任务与输出文件",
         "sideNone": "无",
         "sideOtherMode": "当前对话不是Deeper PTC 模式。这里的执行环境用于之后新建的Deeper PTC 会话。",
         "sideTitle": "Deeper PTC",
@@ -6847,20 +6871,6 @@
         "soundUploading": "上传中：{name} · {progress}%",
         "soundVolume": "音量",
         "soundVolumeHint": "拖动时立即以新音量试听当前卡片提示音，松手后保存。",
-        "sshConfigured": "已配置",
-        "sshCopied": "已复制",
-        "sshCopy": "复制 SSH 检查命令",
-        "sshCopyFailed": "复制失败，请检查剪贴板权限。",
-        "sshEmpty": "~/.ssh/config 中没有主机别名，本会话也未连接过远程主机。",
-        "sshFailed": "第 {turn} 轮失败",
-        "sshGoCopy": "复制 DSH Go 连接资料",
-        "sshGoDetails": "DSH Go SSH 连接\n主机：{host}\n端口：{port}\n用户：{user}\nSSH 别名（本机）：{alias}\n\n在 DSH Go 中选择 SSH 并配置认证。远端为 Linux/macOS 时可选托管启动 dsh web；远端为 Windows 时选择仅连接已有服务，端口取自实际启动结果。服务监听 127.0.0.1，授权信息在客户端填写。手机需要能访问这里的主机地址。",
-        "sshHint": "非交互连接",
-        "sshNoClient": "未找到 OpenSSH 客户端",
-        "sshNone": "未配置",
-        "sshTitle": "SSH 连接",
-        "sshUsed": "第 {turn} 轮 · {count} 次",
-        "sshUserNeeded": "在客户端填写远程用户名",
         "summary": "选择执行环境，应用于之后新建的Deeper PTC 会话。",
         "taskAdjustHint": "取消勾选的行不会生效。",
         "taskAdjustKicker": "任务调整",
@@ -7202,6 +7212,26 @@
         "durationSeconds": "{s}s",
         "envAuto": "Auto",
         "envAutoNow": "Automatic picks {env}. This session keeps the environment it was created with.",
+        "envCtxBaseline": "Detected baseline: {value}",
+        "envCtxCustom": "Extra custom notes",
+        "envCtxCustomHint": "Optional notes appended after the baseline (max 2000 chars)",
+        "envCtxDetecting": "Detecting…",
+        "envCtxEnabled": "Inject environment baseline",
+        "envCtxGithub": "GitHub auth & account",
+        "envCtxGithubHint": "Blank for auto-detection, e.g. token: yes, account: octocat",
+        "envCtxHardware": "Hardware (CPU / RAM)",
+        "envCtxHardwareHint": "Blank for auto-detection, e.g. 16 cores, 32 GB RAM (high)",
+        "envCtxHint": "Injects a baseline before each conversation. Raw token values are never read or injected—only presence and public account names. Leave an item blank to use auto-detection, or enter text to override it.",
+        "envCtxNpm": "npm auth & account",
+        "envCtxNpmHint": "Blank for auto-detection, e.g. token: yes, account: myuser",
+        "envCtxOverrideLabel": "custom override",
+        "envCtxPreview": "Preview injected text",
+        "envCtxProbeFailed": "Detection failed (custom overrides still apply).",
+        "envCtxRefresh": "Re-detect",
+        "envCtxRefreshing": "Detecting…",
+        "envCtxSection": "Pre-conversation environment",
+        "envCtxSystem": "OS & Node version",
+        "envCtxSystemHint": "Blank for auto-detection, e.g. windows x64, Node v24",
         "envDefaultDistribution": "Default distribution",
         "envFailed": "Could not save. Check the distribution name, or whether settings changed elsewhere.",
         "envForNew": "for new sessions",
@@ -7437,7 +7467,7 @@
         "shellPreview": "PowerShell 7 Preview",
         "shellStore": "PowerShell 7 (Microsoft Store)",
         "shellSystem": "{name} (system)",
-        "sideGuide": "Environment, subagents, background jobs, output files and SSH",
+        "sideGuide": "Environment, subagents, background jobs and output files",
         "sideNone": "None",
         "sideOtherMode": "This conversation is not in Deeper PTC mode. The environment here applies to new Deeper PTC sessions.",
         "sideTitle": "Deeper PTC",
@@ -7528,20 +7558,6 @@
         "soundUploading": "Uploading: {name} · {progress}%",
         "soundVolume": "Volume",
         "soundVolumeHint": "Moving it plays the current card sound at the new volume; the value is saved when you stop.",
-        "sshConfigured": "Configured",
-        "sshCopied": "Copied",
-        "sshCopy": "Copy SSH check command",
-        "sshCopyFailed": "Could not copy. Check clipboard permissions.",
-        "sshEmpty": "No host aliases in ~/.ssh/config and no remote host reached in this conversation.",
-        "sshFailed": "Failed in turn {turn}",
-        "sshGoCopy": "Copy DSH Go connection details",
-        "sshGoDetails": "DSH Go SSH connection\nHost: {host}\nPort: {port}\nUser: {user}\nLocal SSH alias: {alias}\n\nChoose SSH and configure authentication in DSH Go. Use managed dsh web on a Linux/macOS remote host, or attach-only with an existing service on a Windows host. Read the actual service port from its launch result. Bind the service to 127.0.0.1 and enter authorization in the client. The phone must be able to reach this host address.",
-        "sshHint": "non-interactive",
-        "sshNoClient": "OpenSSH client not found",
-        "sshNone": "None configured",
-        "sshTitle": "SSH connections",
-        "sshUsed": "Turn {turn} · {count}×",
-        "sshUserNeeded": "Enter the remote user in the client",
         "summary": "Choose the execution environment for new Deeper PTC sessions.",
         "taskAdjustHint": "Unchecked rows do not take effect.",
         "taskAdjustKicker": "Task change",
@@ -7916,6 +7932,16 @@
       "dpt-direct",
       "dpt-done",
       "dpt-dot-flash",
+      "dpt-envctx",
+      "dpt-envctx-actions",
+      "dpt-envctx-bar",
+      "dpt-envctx-baseline",
+      "dpt-envctx-custom",
+      "dpt-envctx-input",
+      "dpt-envctx-item",
+      "dpt-envctx-items",
+      "dpt-envctx-preview",
+      "dpt-envctx-textarea",
       "dpt-explore-range",
       "dpt-explore-tabs",
       "dpt-explore-view",
@@ -7932,7 +7958,6 @@
       "dpt-files-more",
       "dpt-grip",
       "dpt-grow",
-      "dpt-host",
       "dpt-icon-btn",
       "dpt-input",
       "dpt-job",
@@ -8023,7 +8048,6 @@
       "dpt-side-project",
       "dpt-side-section",
       "dpt-side-sleep",
-      "dpt-side-ssh",
       "dpt-side-tail",
       "dpt-side-tools",
       "dpt-sidebar-panel",
@@ -8058,7 +8082,6 @@
       "dpt-sound-upload",
       "dpt-spin",
       "dpt-spin-pulse",
-      "dpt-ssh-actions",
       "dpt-switch",
       "dpt-switch-thumb",
       "dpt-tab-title",

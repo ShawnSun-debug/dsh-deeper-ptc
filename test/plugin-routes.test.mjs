@@ -33,6 +33,7 @@ test('both plugin routes register once the web server mounts after the plugin', 
   for (const { names, callback } of injections) if (names.length === 1 && names[0] === 'webServer') callback(child);
   assert.deepEqual(routes.sort(), [
     '/deeper-ptc/cards/received',
+    '/deeper-ptc/env-context',
     '/deeper-ptc/notices/open',
     '/deeper-ptc/preset-status',
     '/deeper-ptc/skills',

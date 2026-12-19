@@ -1,7 +1,7 @@
 // Settings → Deeper PTC: the plugin manager card, and the settings page's three modules (basic, skills,
 // cards) with their sections: environment card, notices, appearance, capsule and panel placement,
 // diagnostics, the skill list and the card switches.
-export function createSettingsPage({ React, h, tf, appearancePlugin, getEffects, getEffectsChoice, subscribeEffects, toggleEffects, diagnostics, SkillSwitch, SoundSettings, useFormValue, useFeatures, allowedEnvironments, effectiveEnvironment, shellLabel, PLACEMENTS, LOCATIONS, BETTER, PANEL, usePanel, useCompactComposer, resolvePlacement }) {
+export function createSettingsPage({ React, h, tf, appearancePlugin, getEffects, getEffectsChoice, subscribeEffects, toggleEffects, diagnostics, SkillSwitch, SoundSettings, EnvContextSettings, useFormValue, useFeatures, allowedEnvironments, effectiveEnvironment, shellLabel, PLACEMENTS, LOCATIONS, BETTER, PANEL, usePanel, useCompactComposer, resolvePlacement }) {
   function Card({ view, form, t }) {
     const subscribe = React.useCallback(listener => form.subscribe(listener), [form]);
     const read = React.useCallback(() => form.getSnapshot(), [form]);
@@ -325,6 +325,8 @@ export function createSettingsPage({ React, h, tf, appearancePlugin, getEffects,
     return h(React.Fragment, null,
       h('section', { 'aria-label': t('environment') },
         form ? h(Card, { form, t }) : h('p', { className: 'dpt-side-note' }, t('readOnly'))),
+      h('section', { 'aria-label': t('envCtxSection') }, h('h3', null, t('envCtxSection')),
+        form ? h(EnvContextSettings, { form, t }) : h('p', { className: 'dpt-side-note' }, t('readOnly'))),
       h('section', { 'aria-label': t('modesSection') }, h('h3', null, t('modesSection')),
         ...rows(form, t, [['creativeMode', 0], ['virtualDsh', 1]])),
       h('section', { 'aria-label': t('soundSection') }, h('h3', null, t('soundSection')),
