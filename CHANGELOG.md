@@ -1,5 +1,23 @@
 # Changelog
 
+## 4.0.5 — 2026-12-19
+
+- **可配置的对话前环境信息注入与移除 SSH 支持（#54）。** 新增 `lib/environment/env-context.mjs` 与 `lib/environment/env-context-routes.mjs`，在每次对话开始前非阻塞注入运行环境基准（系统与 Node 版本、CPU/内存性能与 tier、GitHub 登录态与账号、npm 登录态与账号），绝不读取、回传或注入真实 token 值（仅检测存在性与公开账号名）。新增设置页控制区（`src/client/env-context-settings.js`），支持总开关、重新检测、逐项独立开关与覆盖文本、额外备注及预览，补全中英文 i18n 与样式。同时彻底移除 SSH 连接模块 `lib/environment/ssh.mjs` 及相关配置、提示词段、活动追踪（兼容忽略历史持久化 `ssh` 字段）、侧边栏 UI、文档与测试。
+
+- **Configurable pre-conversation environment baseline and SSH removal (#54).** Adds `lib/environment/env-context.mjs` and `lib/environment/env-context-routes.mjs` to inject a non-blocking runtime baseline before each conversation (OS & Node version, CPU/RAM & tier, GitHub auth/account, npm auth/account) without ever reading, returning, or injecting raw token values. Adds the settings UI (`src/client/env-context-settings.js`) with master toggle, re-detect action, per-item switches and custom overrides, extra notes, preview, and bilingual i18n/styles. Removes `lib/environment/ssh.mjs` and SSH connection config, prompt section, activity tracking (ignoring legacy persisted `ssh` fields), side-panel UI, docs, and tests.
+
+- **统一其余 `tools/pre-execute` 拒绝契约（#55）。** 将 `CARD_WAITS`、`EXECUTION_HELD`、`DEEP_SLEEP_NO_ASK` 与 `SUBAGENT_REPORT_TO_PARENT` 收口为 `DENIED[...]` 结构化格式（保留 `REPORT_TO_PARENT` 用于系统提示词），并扩展 `scripts/check-prompt-lint.mjs` 校验 `CARD_WAITS` 与 `HELD`。
+
+- **Unify remaining `tools/pre-execute` denial contracts (#55).** Converts `CARD_WAITS`, `EXECUTION_HELD`, `DEEP_SLEEP_NO_ASK`, and `SUBAGENT_REPORT_TO_PARENT` refusals to structured `DENIED[...]` format (keeping `REPORT_TO_PARENT` for system prompts) and extends `scripts/check-prompt-lint.mjs` to validate `CARD_WAITS` and `HELD`.
+
+- **Linux 测试全绿与 GitHub Actions CI（#56）。** 移除 `gate.mjs`、`skill-context.mjs`、`freshness.mjs` 中导致事件循环提前退出的 `timer.unref?.()`，修复 `persona-build.test.mjs` 与 `virtual-dsh.test.mjs`，Linux 全量测试达成 0 fail / 0 cancelled；新增 Ubuntu + Windows（Node 24）CI 工作流 `.github/workflows/ci.yml`。
+
+- **Green Linux test baseline and GitHub Actions CI (#56).** Removes premature `timer.unref?.()` calls in `gate.mjs`, `skill-context.mjs`, and `freshness.mjs`, fixes `persona-build.test.mjs` and `virtual-dsh.test.mjs` (0 fail / 0 cancelled on Linux), and adds `.github/workflows/ci.yml` for Ubuntu and Windows on Node 24.
+
+- **清理历史遗留与新工作区开工票据看板发布（#57 / #31）。** 移除 `package.json` 中残留的 Deep Group 描述与 `deep-group` 关键词，删除 `scripts/snapshots/contract.json.bak-nogroup`，移除未使用的 `guardedRun`；合入新工作区开工票据发布到共享看板的更新（#31）。
+
+- **Legacy cleanup and kickoff board publishing (#57 / #31).** Removes stale Deep Group metadata from `package.json`, deletes `scripts/snapshots/contract.json.bak-nogroup`, removes unused `guardedRun`, and includes publishing new-workspace kickoff tickets to the shared board (#31).
+
 ## 4.0.0 — 2026-12-19
 
 - **系统提示词工程化改造（Step 1，#51）。** 将原本堆叠在 `systemPrompt` 中的规则拆分为按阶段动态注入的协议块：`lib/plan/phase-rules.mjs` 顺序调至 `10250`（置于 task/plan 段之后），重写为精简协议块 `PHASE_RULES` 并新增 `PHASE_WAITING_RULES` / `PHASE_HOLD_RULES` / `PHASE_CONFIRMED_RULES`、`resolvePhase`、`renderPhaseRules`（fail-closed）；`lib/tasks/task-gate.mjs` 新增 `formatDenial`，将 `PENDING` / `UNAVAILABLE` / `WAS_CONFIRMED` 改为结构化 `DENIED[TASK_UNCONFIRMED]`；`task-text.mjs`、`project-context.mjs`、`board-context.mjs` 统一动态引用 `UNCONFIRMED_TOOL_POLICY` 中的 4 个 shell；修复 `project-cards.mjs` 的旧引导与未确认阶段规则冲突；新增 `scripts/check-prompt-lint.mjs`（6 条规则）并接入 `npm run check`。提示词总字符数从 12,714 精简至 5,956（lint 违规 27 → 0）。
