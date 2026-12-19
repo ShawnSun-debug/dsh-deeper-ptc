@@ -517,3 +517,158 @@ test('a successful waiting-dock submit stays locked while the ledger projection 
     assert.equal(field().props.disabled, true);
   } finally { await act(async () => dock.unmount()); }
 });
+
+test('a submitted revision locks chat and dock across remounts without locking another session', async () => {
+  const f = fixture();
+  const card = { id: 'same', kind: 'question', phase: 'open', title: 'Test',
+    questions: [{ id: 'q', type: 'text', prompt: 'Why?' }] };
+  const field = view => view.root.findByType('textarea').props;
+  const state = { ...stateOf([card]), sessionId: 'session-A' };
+  const useProjection = key => key === 'deepPtcCards' ? state : undefined;
+  let a = await render(f, [card], { useProjection });
+  let dock;
+  await act(async () => { dock = Renderer.create(React.createElement(f.dock.render, {
+    ...f.dock.slot.inject('session-A'), useProjection })); });
+  await act(async () => dock.root.findByProps({ className: 'dpt-wait-row' }).props.onClick());
+  await act(async () => field(a).onChange({ target: { value: 'A only' } }));
+  const stale = field(dock).onChange;
+  await act(async () => {
+    for (const view of [a, dock]) view.root.findByType('form').props.onSubmit({ preventDefault() {} });
+  });
+  assert.equal(f.calls.length, 1);
+  assert.equal(field(dock).disabled, true);
+  await act(async () => stale({ target: { value: 'late event' } }));
+  await act(async () => a.unmount());
+  a = await render(f, [card], { useProjection });
+  assert.equal(field(a).disabled, true);
+  assert.equal(field(a).value, '');
+  const b = await render(f, [card], f.live.slot.inject('session-B'));
+  assert.equal(field(b).disabled, false);
+  assert.equal(field(b).value, '');
+  const mixed = await render(f, [card], { ...f.live.slot.inject('session-B'), useProjection });
+  assert.equal(mixed.root.findAllByType('textarea').length, 0);
+  let mixedDock;
+  await act(async () => { mixedDock = Renderer.create(React.createElement(f.dock.render, {
+    ...f.dock.slot.inject('session-B'), useProjection })); });
+  assert.equal(mixedDock.toJSON(), null);
+  await act(async () => { a.unmount(); b.unmount(); mixed.unmount(); mixedDock.unmount(); dock.unmount(); });
+});
+
+test('a rejected submit releases the shared lock and keeps the draft editable across chat and dock', async () => {
+  const f = fixture({ commandResult: { ok: false, error: { message: 'nope' } } });
+  const card = { id: 'retry', kind: 'question', phase: 'open', title: 'Retry',
+    questions: [{ id: 'q', type: 'text', prompt: 'Why?' }] };
+  const field = view => view.root.findByType('textarea').props;
+  const state = { ...stateOf([card]), sessionId: 'session-A' };
+  const useProjection = key => key === 'deepPtcCards' ? state : undefined;
+  const chat = await render(f, [card], { useProjection });
+  let dock;
+  await act(async () => { dock = Renderer.create(React.createElement(f.dock.render, {
+    ...f.dock.slot.inject('session-A'), useProjection })); });
+  try {
+    await act(async () => dock.root.findByProps({ className: 'dpt-wait-row' }).props.onClick());
+    await act(async () => field(chat).onChange({ target: { value: 'keep me' } }));
+    await act(async () => chat.root.findByType('form').props.onSubmit({ preventDefault() {} }));
+    assert.equal(f.calls.length, 1);
+    assert.equal(field(chat).disabled, false);
+    assert.equal(field(dock).disabled, false);
+    assert.equal(field(chat).value, 'keep me');
+    assert.equal(field(dock).value, 'keep me');
+    await act(async () => dock.root.findByType('form').props.onSubmit({ preventDefault() {} }));
+    assert.equal(f.calls.length, 2);
+  } finally { await act(async () => { chat.unmount(); dock.unmount(); }); }
+});
+
+test('a settled projection releases the pending lock and clears the draft outside the rendered anchor', async () => {
+  const f = fixture();
+  const open = { id: 'settle-lock', kind: 'question', phase: 'open', title: 'Settle lock',
+    questions: [{ id: 'q', type: 'text', prompt: 'Why?' }] };
+  const field = view => view.root.findByType('textarea').props;
+  let view = await render(f, [open], { useProjection: key => key === 'deepPtcCards' ? { ...stateOf([open]), sessionId: 'session-A' } : undefined });
+  await act(async () => field(view).onChange({ target: { value: 'pending answer' } }));
+  await act(async () => view.root.findByType('form').props.onSubmit({ preventDefault() {} }));
+  assert.equal(field(view).disabled, true);
+  await act(async () => view.unmount());
+  const settled = { ...open, phase: 'answered', result: { answers: { q: 'done' } } };
+  await act(async () => {
+    view = Renderer.create(React.createElement(f.live.render, { ...f.live.slot.inject('session-A'), node: { data: { anchor: '2' } }, turn: { turn: 1 },
+      useProjection: key => key === 'deepPtcCards' ? { ...stateOf([settled]), sessionId: 'session-A' } : undefined }));
+  });
+  await act(async () => view.unmount());
+  view = await render(f, [open], { useProjection: key => key === 'deepPtcCards' ? { ...stateOf([open]), sessionId: 'session-A' } : undefined });
+  try {
+    assert.equal(field(view).disabled, false);
+    assert.equal(field(view).value, '');
+  } finally { await act(async () => view.unmount()); }
+});
+
+test('task-confirm, task-adjust and sleep-confirm disable inputs and adjust switches while pending', async () => {
+  let resolveCommand;
+  const f = fixture();
+  const original = f.live.slot.inject;
+  const pendingRun = () => new Promise(resolve => { resolveCommand = () => resolve({ ok: true }); });
+  const renderWithPending = async (card, sessionId) => {
+    let view;
+    const state = { ...stateOf([card]), sessionId };
+    await act(async () => {
+      view = Renderer.create(React.createElement(f.live.render, {
+        ...original(sessionId), run: pendingRun, node: { data: { anchor: '1' } }, turn: { turn: 1 },
+        useProjection: key => key === 'deepPtcCards' ? state : undefined,
+      }));
+    });
+    return view;
+  };
+
+  // task-confirm
+  const confirmCard = { kind: 'task-confirm', id: 'tc', phase: 'open', title: 'Confirm',
+    items: [{ id: 'G1', section: 'goal', text: 'Ship it' }] };
+  const tc = await renderWithPending(confirmCard, 's-tc');
+  await act(async () => button(tc, 'taskRevise').props.onClick());
+  await act(async () => tc.root.findByType('input').props.onChange({ target: { value: 'item note' } }));
+  await act(async () => tc.root.findByType('textarea').props.onChange({ target: { value: 'overall note' } }));
+  let tcSubmit;
+  await act(async () => { tcSubmit = button(tc, 'taskSendRevision').props.onClick(); });
+  assert.equal(tc.root.findByType('input').props.disabled, true);
+  assert.equal(tc.root.findByType('textarea').props.disabled, true);
+  resolveCommand();
+  await act(async () => tcSubmit);
+  await act(async () => tc.unmount());
+
+  // task-adjust
+  const adjustCard = { kind: 'task-adjust', id: 'ta', phase: 'open', title: 'Adjust', reason: 'Update',
+    rows: [{ key: 'r1', op: 'edit', id: 'G1', before: 'old', after: 'new' }] };
+  const ta = await renderWithPending(adjustCard, 's-ta');
+  let taSubmit;
+  await act(async () => { taSubmit = button(ta, 'taskApply').props.onClick(); });
+  assert.equal(ta.root.findByProps({ type: 'checkbox' }).props.disabled, true);
+  assert.equal(ta.root.findByProps({ className: 'dpt-cc-input' }).props.disabled, true);
+  resolveCommand();
+  await act(async () => taSubmit);
+  await act(async () => ta.unmount());
+
+  // sleep-confirm
+  const sleepCard = { kind: 'sleep-confirm', id: 'sc', phase: 'open', title: 'Sleep', rounds: 20, quota: 20, rows: [] };
+  const sc = await renderWithPending(sleepCard, 's-sc');
+  await act(async () => button(sc, 'taskRevise').props.onClick());
+  let scSubmit;
+  await act(async () => { scSubmit = button(sc, 'taskSendRevision').props.onClick(); });
+  assert.equal(sc.root.findByProps({ type: 'number' }).props.disabled, true);
+  assert.equal(sc.root.findByType('textarea').props.disabled, true);
+  resolveCommand();
+  await act(async () => scSubmit);
+  await act(async () => sc.unmount());
+});
+
+test('many chat anchors share one ledger scan per snapshot', async () => {
+  const f = fixture();
+  const state = stateOf(Array.from({ length: 150 }, (_, i) => ({
+    id: 'card-' + i, anchor: i + 1, phase: 'dismissed', title: 'Past' })));
+  let reads = 0;
+  const rows = state.versions;
+  Object.defineProperty(state, 'versions', { get() { reads++; return rows; } });
+  const views = [];
+  for (let i = 1; i <= 20; i++) views.push(await render(f, [], {
+    node: { data: { anchor: String(i) } }, useProjection: key => key === 'deepPtcCards' ? state : undefined }));
+  assert.ok(reads <= 4, 'ledger reads: ' + reads);
+  await act(async () => { for (const view of views) view.unmount(); });
+});

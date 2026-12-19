@@ -1,4 +1,4 @@
-export function createConversationCards({ React, h, tf, commandError, useCardReceipts, useFeatures, TaskConfirmCard, TaskAdjustCard, SleepConfirmCard, cardDrafts, CardBlock, initialValues, missingFor, TONE_ICON, CardIcon, svg, stroke, QuestionCard, DecisionCard, layoutSizes, needsDecision, archivedFor, shown, waitingVersions, guardedRun }) {
+export function createConversationCards({ React, h, tf, commandError, useCardReceipts, useFeatures, TaskConfirmCard, TaskAdjustCard, SleepConfirmCard, cardDrafts, CardBlock, initialValues, missingFor, TONE_ICON, CardIcon, svg, stroke, QuestionCard, DecisionCard, layoutSizes, needsDecision, indexOfLedger, shown, waitingVersions }) {
 
   const ARCHIVE_LABEL = { superseded: 'cardSuperseded', 'earlier-turn': 'cardArchived', unanswered: 'cardUnanswered' };
   const closeButton = (t, disabled, onClick) => h('button', { type: 'button', className: 'dpt-cc-close', disabled, 'aria-label': t('cardDismiss'), title: t('cardDismiss'), onClick },
@@ -76,54 +76,55 @@ export function createConversationCards({ React, h, tf, commandError, useCardRec
   const KIND_VIEWS = { question: QuestionCard, 'task-ask': QuestionCard, 'task-confirm': TaskConfirmCard, 'task-adjust': TaskAdjustCard, 'sleep-confirm': SleepConfirmCard };
   const viewOf = version => KIND_VIEWS[version.kind] ?? CardView;
 
+  function useLedgerIndex(state, sessionId) {
+    const index = state?.sessionId && state.sessionId !== sessionId ? undefined : indexOfLedger(state);
+    React.useEffect(() => {
+      if (!sessionId || !index || index.cleaned.has(sessionId)) return;
+      index.cleaned.add(sessionId);
+      for (const row of index.archived.keys()) {
+        const id = cardDrafts.ledgerKey(sessionId, row);
+        cardDrafts.clear(id);
+        cardDrafts.release(id);
+      }
+    }, [sessionId, index]);
+    return index;
+  }
+
   function ConversationCards({ anchor, sessionId, useProjection, run, form, t }) {
-    const versionKey = version => cardDrafts.ledgerKey(sessionId, version) ?? `${version.id}:${version.rev}`;
-    const state = useProjection('deepPtcCards');
+    const versionKey = version => cardDrafts.ledgerKey(sessionId, version) ?? version.id + ':' + version.rev;
+    const index = useLedgerIndex(useProjection('deepPtcCards'), sessionId);
     const features = useFeatures(form);
-    const [busy, setBusy] = React.useState(() => new Set());
-    const versions = state?.versions ?? [];
-    const latest = new Map(versions.map(version => [version.id, version]));
-    const here = versions.filter(version => String(version.anchor ?? version.rev) === anchor && shown(features, version));
+    const here = (index?.anchors.get(anchor) ?? []).filter(version => shown(features, version));
     // A card shown again in the same group keeps its place in the grid with its newest state.
     const newest = new Map(here.map(version => [version.id, version]));
     const mine = here.filter(version => newest.get(version.id) === version);
-    const keys = mine.filter(version => needsDecision(version) && !archivedFor(state, version, latest))
+    const keys = mine.filter(version => needsDecision(version) && !index.archived.has(version))
       .map(version => 'card:' + version.id + ':' + version.rev);
     const ref = useCardReceipts(sessionId, typeof run === 'function' ? keys : []);
-    const markPending = (id, pending) => setBusy(current => {
-      if (current.has(id) === pending) return current;
-      const next = new Set(current);
-      if (pending) next.add(id); else next.delete(id);
-      return next;
-    });
-    React.useEffect(() => {
-      for (const version of versions) if (archivedFor(state, version, latest)) cardDrafts.clear(cardDrafts.ledgerKey(sessionId, version));
-    }, [sessionId, state]);
-    React.useEffect(() => {
-      const active = new Set(versions.filter(version => !archivedFor(state, version, latest)).map(versionKey));
-      setBusy(current => {
-        if (!current.size) return current;
-        const next = new Set([...current].filter(id => active.has(id)));
-        return next.size === current.size ? current : next;
-      });
-    }, [sessionId, state]);
     if (!mine.length) return null;
-    const guarded = version => async (action, extra) => guardedRun(version, action, extra, { run, t, pendingKey: versionKey(version), setPending: markPending });
     const sizes = layoutSizes(mine.filter(version => version.phase !== 'dismissed'));
     return h('section', { ref, className: 'dpt-cards', 'aria-label': t('cardLabel') },
-      ...mine.map(version => {
-        const archived = archivedFor(state, version, latest);
-        if (version.phase === 'dismissed') return h(ClosedStub, { key: versionKey(version), card: version, t });
-        const props = { key: versionKey(version), draftKey: archived ? undefined : cardDrafts.ledgerKey(sessionId, version),
-          card: version, size: sizes.get(version), archived, pending: busy.has(versionKey(version)), t, run: guarded(version) };
-        return h(viewOf(version), props);
-      }));
+      ...mine.map(version => version.phase === 'dismissed'
+        ? h(ClosedStub, { key: versionKey(version), card: version, t })
+        : h(CardVersion, { key: versionKey(version), sessionId, version, size: sizes.get(version),
+          archived: index.archived.get(version), run, t })));
   }
 
-  /** One version, live, outside its place in the chat (the waiting dock). */
-  function CardVersion({ version, sessionId, run, pending, t }) {
-    return h(viewOf(version), { draftKey: cardDrafts.ledgerKey(sessionId, version), card: version, size: 'full', archived: undefined, pending, t, run });
+  // Both surfaces use the same synchronous lock, including across unmounts.
+  function CardVersion({ version, sessionId, run, t, archived, size }) {
+    const id = archived ? undefined : cardDrafts.ledgerKey(sessionId, version);
+    const pending = cardDrafts.usePending(id);
+    const guarded = async (action, extra) => {
+      if (!cardDrafts.begin(id)) return { ok: false, error: { message: 'unavailable' } };
+      let result;
+      try { result = await run(version.id, action, { rev: version.rev, ...extra }); }
+      catch (error) { result = { ok: false, error }; }
+      if (!result?.ok || commandError(result, t) !== undefined) cardDrafts.release(id);
+      return result;
+    };
+    return h(viewOf(version), { draftKey: id, card: version, size, archived,
+      pending: !archived && pending, t, run: guarded });
   }
 
-  return { ConversationCards, DecisionCard, layoutSizes, waitingVersions, CardVersion };
+  return { ConversationCards, DecisionCard, layoutSizes, waitingVersions, useLedgerIndex, CardVersion };
 }
