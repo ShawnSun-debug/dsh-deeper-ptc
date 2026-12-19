@@ -4,7 +4,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { TASK_EVENT, blankTask, foldTask, records, taskStatus } from '../lib/tasks/task-state.mjs'
-import { PENDING, UNAVAILABLE, installConfirmGate, refusalFor, refusesWork } from '../lib/tasks/task-gate.mjs'
+import { PENDING, UNAVAILABLE, WAS_CONFIRMED, installConfirmGate, refusalFor, refusesWork } from '../lib/tasks/task-gate.mjs'
 import { HELD, advancesWork, installExecutionGate } from '../lib/tasks/execution-control.mjs'
 import { CARD_ASK, PRE_CARD, READ_ONLY, REFUSED, UNCONFIRMED_TOOL_POLICY, isAllowedUnconfirmed, toolNamesOf, unconfirmedAccess } from '../lib/interaction/unconfirmed-policy.mjs'
 import { CARD_WAITS, installGate } from '../lib/interaction/gate.mjs'
@@ -142,7 +142,8 @@ test('run_code is the allowed program entry; each nested tool call is still judg
   assert.equal(at('ui_card', { kind: 'question', title: 'Q' }).kind, 'allow', 'a nested card passes')
   const write = at('write', { file_path: 'x', content: 'x' })
   assert.equal(write.kind, 'deny', 'a nested write is still refused')
-  assert.equal(write.reason, PENDING)
+  assert.equal(write.reason, refusalFor(unconfirmed()[0][1], { name: 'write' }))
+  assert.match(write.reason, /^DENIED\[TASK_UNCONFIRMED\]\nblocked_tool: write\nphase: none\n/u)
   assert.equal(at('pwsh', { command: 'Get-ChildItem' }).kind, 'deny', 'a nested shell is still refused')
   assert.equal(at('task', { action: 'assign' }).kind, 'deny', 'a nested delegation is still refused')
 })
@@ -154,7 +155,7 @@ test('every unconfirmed state refuses work calls at the gate and keeps read-only
     for (const [name, args] of WORK) {
       const decision = at(name, args)
       assert.equal(decision.kind, 'deny', `${label}: ${name} ${JSON.stringify(args)} should be refused`)
-      assert.equal(decision.reason, reason, `${label}: ${name} reason`)
+      assert.equal(decision.reason, refusalFor(state, { name }), `${label}: ${name} reason`)
     }
     for (const [name, args] of OPEN) {
       assert.equal(at(name, args).kind, 'allow', `${label}: ${name} ${JSON.stringify(args)} stays open`)
@@ -188,27 +189,50 @@ test('a confirmed task card opens every board action', () => {
   }
 })
 
-test('the refusal names the state, the next step and that pwsh is unavailable even for read-only commands', () => {
+test('the refusal uses structured DENIED[TASK_UNCONFIRMED] text with blocked_tool, phase, all shells and next steps', () => {
   const cases = unconfirmed()
   for (const [label, state, reason] of cases) {
+    assert.equal(refusalFor(state), reason, `${label}: omitting exec returns PENDING`)
+    const status = taskStatus(state)
     const decision = gate(state)('pwsh', { command: 'Get-ChildItem' })
     assert.equal(decision.kind, 'deny', label)
-    assert.equal(decision.reason, reason)
-    assert.match(decision.reason, /not confirmed|confirming again/u, label)
-    assert.match(decision.reason, /read-only/u)
-    assert.match(decision.reason, /pwsh/u)
-    assert.match(decision.reason, /even for read-only commands/u, 'pwsh is unavailable even for read-only commands')
-    for (const next of ['read', 'glob', 'grep', 'ui_card', 'task action=ask', 'task action=file', 'task action=propose']) {
-      assert.ok(decision.reason.includes(next), `${label}: the refusal names ${next}`)
+    assert.equal(decision.reason, refusalFor(state, { name: 'pwsh' }))
+    assert.match(decision.reason, /^DENIED\[TASK_UNCONFIRMED\]\n/u, label)
+    assert.ok(decision.reason.includes('blocked_tool: pwsh'), `${label}: blocked_tool`)
+    assert.ok(decision.reason.includes(`phase: ${status}`), `${label}: phase`)
+    for (const shell of ['pwsh', 'bash', 'zsh', 'fl_bash']) {
+      assert.match(decision.reason, new RegExp(`shells_blocked:.*\\b${shell}\\b`, 'u'), `${label}: ${shell}`)
     }
+    assert.match(decision.reason, /even read-only commands/u, label)
+    assert.match(decision.reason, /^do_not:.*retry/mu, label)
+    for (const next of ['task(action=ask)', 'task(action=file)', 'task(action=propose)', 'task(action=read)', 'ui_card', 'board(list|get|claim)']) {
+      assert.ok(decision.reason.includes(`next_allowed_calls:`) && decision.reason.includes(next), `${label}: next ${next}`)
+    }
+    assert.match(decision.reason, /plan approval.*typed yes/u, label)
+
+    const flBash = refusalFor(state, { name: 'fl_bash' })
+    assert.ok(flBash.includes('blocked_tool: fl_bash'), `${label}: fl_bash blocked_tool`)
+    assert.ok(flBash.includes(`phase: ${status}`), `${label}: fl_bash phase`)
   }
+  assert.match(WAS_CONFIRMED, /^DENIED\[TASK_UNCONFIRMED\]\n/u)
+  assert.match(WAS_CONFIRMED, /phase: was-confirmed/u)
+  for (const shell of ['pwsh', 'bash', 'zsh', 'fl_bash']) {
+    assert.match(WAS_CONFIRMED, new RegExp(`shells_blocked:.*\\b${shell}\\b`, 'u'), `WAS_CONFIRMED: ${shell}`)
+  }
+  assert.ok(WAS_CONFIRMED.includes('task(action=keep)'))
 })
 
 test('an unreadable task state refuses work by default and still lets read-only calls through', () => {
   const at = gate(undefined)
   assert.equal(refusalFor(undefined), UNAVAILABLE)
+  assert.match(UNAVAILABLE, /^DENIED\[TASK_UNCONFIRMED\]\n/u)
+  assert.ok(UNAVAILABLE.includes('phase: unavailable'))
+  assert.ok(UNAVAILABLE.includes('next_allowed_calls: task(action=read)'))
   assert.equal(at('write').kind, 'deny')
-  assert.equal(at('write').reason, UNAVAILABLE)
+  assert.equal(at('write').reason, refusalFor(undefined, { name: 'write' }))
+  assert.ok(at('write').reason.includes('blocked_tool: write'))
+  assert.ok(at('write').reason.includes('phase: unavailable'))
+  assert.ok(at('write').reason.includes('next_allowed_calls: task(action=read)'))
   assert.equal(at('pwsh').kind, 'deny')
   assert.equal(at('no_such_tool').kind, 'deny')
   assert.equal(at('read').kind, 'allow')
