@@ -23,15 +23,5 @@ export function createCommandHelpers({ commandText }) {
     return outcome?.kind === 'error' ? commandText(outcome.text, t) : undefined;
   }
 
-  async function guardedRun(version, action, extra, { run, t, pendingKey, setPending }) {
-    setPending(pendingKey, true);
-    let result;
-    try { result = await run(version.id, action, { rev: version.rev, ...extra }); } catch (error) { result = { ok: false, error }; }
-    // A successful command stays locked until the ledger projection removes this revision.
-    // A rejected command unlocks the inputs so the draft can be corrected and retried.
-    if (commandError(result, t) !== undefined) setPending(pendingKey, false);
-    return result;
-  }
-
-  return { runCommand, commandResult, commandFailure, commandError, guardedRun };
+  return { runCommand, commandResult, commandFailure, commandError };
 }
