@@ -2,6 +2,7 @@
 // tabs may mount the same card simultaneously, or unmount it during navigation.
 export function createCardDrafts({ React }) {
   const entries = new Map();
+  const pending = new Set();
   const listeners = new Map();
   const revisions = new Map();
   const key = (sessionId, ...parts) => sessionId ? JSON.stringify([sessionId, ...parts]) : undefined;
@@ -17,14 +18,23 @@ export function createCardDrafts({ React }) {
   function forget(id) {
     revisions.delete(id);
   }
+  function begin(id) {
+    if (!id || pending.has(id)) return false;
+    pending.add(id);
+    bump(id);
+    return true;
+  }
+  function release(id) {
+    if (pending.delete(id)) bump(id);
+    if (!listeners.has(id) && !entries.has(id)) forget(id);
+  }
   function clear(id) {
     if (!id || !entries.delete(id)) return;
     bump(id);
     if (!listeners.has(id)) forget(id);
   }
-  function useField(id, field, initial) {
-    const [local, setLocal] = React.useState(initial);
-    const subscribe = React.useCallback(fn => {
+  function useSubscription(id) {
+    return React.useCallback(fn => {
       if (!id) return () => {};
       const set = listeners.get(id) ?? new Set();
       listeners.set(id, set);
@@ -37,6 +47,15 @@ export function createCardDrafts({ React }) {
         }
       };
     }, [id]);
+  }
+  function usePending(id) {
+    const subscribe = useSubscription(id);
+    const read = () => !id || pending.has(id);
+    return React.useSyncExternalStore(subscribe, read, read);
+  }
+  function useField(id, field, initial) {
+    const [local, setLocal] = React.useState(initial);
+    const subscribe = useSubscription(id);
     // Subscribe to a primitive revision. The value itself may come from a fresh initializer
     // after a clear; useSyncExternalStore must not be asked to cache that object for us.
     const snapshot = () => id ? revision(id) : 0;
@@ -50,6 +69,7 @@ export function createCardDrafts({ React }) {
     const value = read();
     const write = next => {
       if (!id) return setLocal(next);
+      if (pending.has(id)) return;
       const updated = typeof next === 'function' ? next(read()) : next;
       const entry = entries.get(id);
       entries.delete(id);
@@ -62,5 +82,5 @@ export function createCardDrafts({ React }) {
     };
     return [value, write];
   }
-  return { key, ledgerKey, useField, clear };
+  return { key, ledgerKey, useField, clear, begin, release, usePending };
 }
