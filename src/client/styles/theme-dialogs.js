@@ -131,5 +131,9 @@ ${DARK} .dpt-dg-menu{background:var(--dsw-alias-bg-l2,#1e222b);color:var(--dsw-a
 .dpt-envctx-textarea{resize:vertical;min-height:56px}
 .dpt-envctx-preview{font-size:12px;border:1px solid var(--dsw-alias-border-l1,#e5e7eb);border-radius:8px;padding:6px 10px}
 .dpt-envctx-preview pre{margin:6px 0 0;white-space:pre-wrap;word-break:break-word;font-size:11.5px;opacity:.85}
+.dpt-envctx-row{display:flex;align-items:center;gap:6px;min-width:0}
+.dpt-envctx-row .dpt-envctx-input{flex:1;min-width:0;width:auto}
+.dpt-envctx-clear{flex:none;border:0;background:transparent;color:var(--dpt-accent,#3370ff);font:inherit;font-size:12px;line-height:18px;padding:2px 4px;border-radius:4px;cursor:pointer}
+.dpt-envctx-clear:hover{background:color-mix(in srgb,var(--dpt-accent,#3370ff) 10%,transparent)}
 `;
 }
