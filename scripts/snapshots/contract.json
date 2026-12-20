@@ -1,7 +1,7 @@
 {
-  "platform": "linux",
+  "platform": "win32",
   "exports": {
-    "board/board-context.mjs:BOARD_RULES": "# Shared board\nThis workspace has a shared board for work that leaves a conversation. The task card stays inside this conversation; a board ticket is a self-contained item that other conversations in this workspace (and the user) can read. Use it when work must be handed off, especially when this conversation is running out of context. Do not write handoff documents or handoff notes on disk: publish or update a board ticket instead.\nUse the board tool:\n- post a ticket (only after the task card is confirmed) before the context is lost: title, background (what happened and what is known), ask (what should be done) and acceptance (how to check it). Write it so a fresh conversation needs nothing from this transcript.\n- list and get read the board. When an unclaimed ticket could be taken here, ask the user whether you should claim it or leave it with its author. Do not claim without their agreement. If the user says to do a ticket, claim it first; then work on it under this conversation’s normal task-card and plan rules. A ticket is not a confirmed task card.\n- While working on a claimed ticket (only after the task card is confirmed), use update to record progress. Use complete with a result when it is done, release when you cannot finish, and reopen when a done ticket needs more work. Pass the rev from the latest get or list; if the ticket changed, read it again.\n- Do not claim tickets automatically just because they are open. Do not put secrets or private conversation content on the board.",
+    "board/board-context.mjs:BOARD_RULES": "# Shared board\nThis workspace has a shared board for work that leaves a conversation. The task card stays inside this conversation; a board ticket is a self-contained item that other conversations in this workspace (and the user) can read. Use it when work must be handed off, especially when this conversation is running out of context. Do not write handoff documents or handoff notes on disk: publish or update a board ticket instead.\nUse the board tool:\n- post a ticket (only after the task card is confirmed) before the context is lost: title, background (what happened and what is known), ask (what should be done) and acceptance (how to check it). Write it so a fresh conversation needs nothing from this transcript.\n- list and get read the board. When an unclaimed ticket could be taken here, ask the user whether you should claim it or leave it with its author. Do not claim without their agreement. If the user says to do a ticket, claim it first; then work on it under this conversation’s normal task-card and plan rules. A ticket is not a confirmed task card.\n- While working on a claimed ticket (only after the task card is confirmed), use update to record progress. Use complete with a result when it is done, release when you cannot finish, and reopen when a done ticket needs more work. Pass the rev from the latest get or list; if the ticket changed, read it again.\n- delete removes a done ticket for good when its author or assignee no longer needs it, which frees a slot on a full board. Only done tickets can be deleted; open or claimed tickets stay on the board.\n- Do not claim tickets automatically just because they are open. Do not put secrets or private conversation content on the board.",
     "board/board-context.mjs:BOARD_SECTION": "deeper-ptc:shared-board",
     "board/board-context.mjs:BOARD_SECTION_ORDER": 10195.5,
     "board/board-context.mjs:BOARD_TOOL": "board",
@@ -683,7 +683,8 @@
         "update": "refused",
         "release": "refused",
         "complete": "refused",
-        "reopen": "refused"
+        "reopen": "refused",
+        "delete": "refused"
       },
       "pwsh": "refused",
       "bash": "refused",
@@ -735,7 +736,7 @@
     "plan/phase-rules.mjs:PHASE_CONFIRMED_RULES": "## PHASE: CONFIRMED\n\n- 已确认任务卡持续有效，在已确认范围内直接推进；普通聊天跟进不必重新确认同一张卡。\n- 范围变化或遇到阻塞项走 `task action=adjust`；阶段进展与验收证据记 `task action=progress`。\n- 涉及宿主重启或停服前，先 `task action=propose`（`requiresHostShutdown: true`）取得确认。\n- 闭环前核对全部目标与验收项，不要跳过验收。",
     "plan/phase-rules.mjs:PHASE_HOLD_RULES": "## PHASE: HOLD\n\n用户已暂停执行（hold 生效中）：不要推进任务、写文件、跑命令、委派或自我续跑；等待用户明确恢复。仅在用户要求时回答或只读查看。",
     "plan/phase-rules.mjs:PHASE_ORDER_TEXT": "顺序固定：**计划批准 → 任务卡确认 → 动手**。改状态工作先获批计划再提任务卡确认；计划阶段可先起草，草稿不算授权，两道都过才动手。",
-    "plan/phase-rules.mjs:PHASE_RULES": "## PHASE: UNCONFIRMED\n\nORDER: plan approval -> task card confirmation -> work. 顺序固定：**计划批准 → 任务卡确认 → 动手**。改状态工作先获批计划再提任务卡确认；计划阶段可先起草，草稿不算授权，两道都过才动手。\n\nALLOWED (source: unconfirmed-policy.mjs):\n- read-only: read, glob, grep, read_image, skill, web_search, web_fetch, session_search, session_trace, session_event_search, session_event_read, session_event_trace, list_agents, list_subagent_models, job_list, job_output, list_mcp_resources, list_mcp_resource_templates, read_mcp_resource, schedule_list, schedule_view, cordis_inspect, timeline_read, timeline_pull\n- entry: run_code（仅调用入口，内部按表判定；禁 node:fs/node:child_process/worker_threads/动态 import()/eval/new Function/fetch/定时器）\n- card/ask: ui_card, ask_user_question\n- task: allow read, source, ask, file, propose, keep, adjust, progress, complete, pause, resume, report; refuse assign, sleep, 带 verdict 的 complete, 未知 action\n- project_cards: allow read; refuse propose, write, setup, suggest, clarify, 未知\n- context: op=list; 其余拒绝\n- deep_ptc_tools: allow search, skills, load; 其余拒绝\n- board: allow list, get, claim（领取）; refuse post, update, release, complete, reopen, 未知\n\nBLOCKED:\n- tools: pwsh, bash, zsh, fl_bash, write, edit, apply_patch, str_replace_editor, subagent, subagent_fork, subagent_codex, timeline_tree, timeline_tasks, timeline_reply, cua, plugin_manager, virtual_dsh, schedule_create, schedule_edit, enter_worktree, exit_worktree, send_message, job_kill, present, workflow, team_task_create, team_task_update, job_cancel\n- shell: pwsh, bash, zsh, fl_bash（连只读命令也不可用）\n- 未知工具/action 及包装绕过（MCP/技能/ui_card/脚本/Timeline 建树/项目卡 setup/子代理）\n\nTRANSITION:\n- 无已确认卡（无卡/草稿/pending/done/dropped）时，工作请求首动作必须是 task action=ask/file/propose；纯问答免卡。\n- 计划批准/口头同意/沉默/未报错/未被拦截均不算确认；仅任务确认卡确认结果有效。小任务/时间紧/已写方案不破例。\n- 禁伪造任务卡或策略状态；若越界立即停手告知并回到 task。\n\nON_DENIAL:\n- 禁换工具/换 shell/换参数/拆小块/Node API 重试；回到 task(ask|file|propose|read) 或说明等待确认。",
+    "plan/phase-rules.mjs:PHASE_RULES": "## PHASE: UNCONFIRMED\n\nORDER: plan approval -> task card confirmation -> work. 顺序固定：**计划批准 → 任务卡确认 → 动手**。改状态工作先获批计划再提任务卡确认；计划阶段可先起草，草稿不算授权，两道都过才动手。\n\nALLOWED (source: unconfirmed-policy.mjs):\n- read-only: read, glob, grep, read_image, skill, web_search, web_fetch, session_search, session_trace, session_event_search, session_event_read, session_event_trace, list_agents, list_subagent_models, job_list, job_output, list_mcp_resources, list_mcp_resource_templates, read_mcp_resource, schedule_list, schedule_view, cordis_inspect, timeline_read, timeline_pull\n- entry: run_code（仅调用入口，内部按表判定；禁 node:fs/node:child_process/worker_threads/动态 import()/eval/new Function/fetch/定时器）\n- card/ask: ui_card, ask_user_question\n- task: allow read, source, ask, file, propose, keep, adjust, progress, complete, pause, resume, report; refuse assign, sleep, 带 verdict 的 complete, 未知 action\n- project_cards: allow read; refuse propose, write, setup, suggest, clarify, 未知\n- context: op=list; 其余拒绝\n- deep_ptc_tools: allow search, skills, load; 其余拒绝\n- board: allow list, get, claim（领取）; refuse post, update, release, complete, reopen, delete, 未知\n\nBLOCKED:\n- tools: pwsh, bash, zsh, fl_bash, write, edit, apply_patch, str_replace_editor, subagent, subagent_fork, subagent_codex, timeline_tree, timeline_tasks, timeline_reply, cua, plugin_manager, virtual_dsh, schedule_create, schedule_edit, enter_worktree, exit_worktree, send_message, job_kill, present, workflow, team_task_create, team_task_update, job_cancel\n- shell: pwsh, bash, zsh, fl_bash（连只读命令也不可用）\n- 未知工具/action 及包装绕过（MCP/技能/ui_card/脚本/Timeline 建树/项目卡 setup/子代理）\n\nTRANSITION:\n- 无已确认卡（无卡/草稿/pending/done/dropped）时，工作请求首动作必须是 task action=ask/file/propose；纯问答免卡。\n- 计划批准/口头同意/沉默/未报错/未被拦截均不算确认；仅任务确认卡确认结果有效。小任务/时间紧/已写方案不破例。\n- 禁伪造任务卡或策略状态；若越界立即停手告知并回到 task。\n\nON_DENIAL:\n- 禁换工具/换 shell/换参数/拆小块/Node API 重试；回到 task(ask|file|propose|read) 或说明等待确认。",
     "plan/phase-rules.mjs:PHASE_SECTION_NAME": "deeper-ptc:phase-rules",
     "plan/phase-rules.mjs:PHASE_SECTION_ORDER": 10250,
     "plan/phase-rules.mjs:PHASE_WAITING_RULES": "## PHASE: WAITING\n\n有卡片等待用户操作：停止调用任何工具，简短说明并结束本轮，等待 `[Card answer]`。不要提前执行下一步、重发卡片或猜测选择。",
@@ -1496,7 +1497,8 @@
         "update": "refused",
         "release": "refused",
         "complete": "refused",
-        "reopen": "refused"
+        "reopen": "refused",
+        "delete": "refused"
       },
       "pwsh": "refused",
       "bash": "refused",
@@ -1658,20 +1660,6 @@
   },
   "platformExports": {
     "environment/host-shells.mjs:discoveredShells": {
-      "linux": [
-        {
-          "id": "path:/bin/bash",
-          "label": "bash",
-          "path": "/bin/bash",
-          "family": "bash"
-        },
-        {
-          "id": "path:/usr/bin/bash",
-          "label": "bash",
-          "path": "/usr/bin/bash",
-          "family": "bash"
-        }
-      ],
       "win32": [
         {
           "id": "path:C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
@@ -1684,6 +1672,20 @@
           "label": "PowerShell 7",
           "path": "C:\\Program Files\\PowerShell\\7\\pwsh.exe",
           "family": "powershell"
+        }
+      ],
+      "linux": [
+        {
+          "id": "path:/bin/bash",
+          "label": "bash",
+          "path": "/bin/bash",
+          "family": "bash"
+        },
+        {
+          "id": "path:/usr/bin/bash",
+          "label": "bash",
+          "path": "/usr/bin/bash",
+          "family": "bash"
         }
       ]
     }
@@ -1718,7 +1720,8 @@
     "./creative-tool": "./lib/creative/creative-tool.mjs"
   },
   "failures": [
-    "executor: the installed Harness provides no module undefined"
+    "executor: the installed Harness provides no module undefined",
+    "terminal: the installed Harness provides no module undefined"
   ],
   "presets": {
     "win32/auto": {
@@ -6422,6 +6425,7 @@
     }
   ],
   "hooks": [
+    "agent/disposed",
     "agent/inbox/inserted",
     "agent/pre-step",
     "agent/request",
@@ -6431,6 +6435,7 @@
     "session/disposed",
     "session/event",
     "system-prompt/assemble",
+    "tools/change",
     "tools/execute",
     "tools/post-execute",
     "tools/pre-execute",
@@ -6446,8 +6451,7 @@
         "@deepseek-ai/dsh-agent-instructions",
         "@deepseek-ai/dsh-time-context",
         "cordis:group",
-        "@deepseek-ai/dsh-bash-sandbox",
-        "dsh-deeper-ptc/terminal",
+        "dsh-deeper-ptc/fl-bash",
         "dsh-deeper-ptc/environment",
         "dsh-deeper-ptc/guard",
         "@deepseek-ai/dsh-tool-fs",
