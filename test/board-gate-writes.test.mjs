@@ -6,7 +6,7 @@ import { isMutating } from '../lib/interaction/mutating.mjs';
 import { CARD_WAITS, installGate } from '../lib/interaction/gate.mjs';
 import { createOutbox } from '../lib/interaction/outbox.mjs';
 import { HELD, advancesWork, installExecutionGate } from '../lib/tasks/execution-control.mjs';
-import { PENDING, installConfirmGate, pushesWork } from '../lib/tasks/task-gate.mjs';
+import { installConfirmGate, pushesWork } from '../lib/tasks/task-gate.mjs';
 import { PRE_CARD, READ_ONLY, REFUSED, unconfirmedAccess } from '../lib/interaction/unconfirmed-policy.mjs';
 import { TASK_EVENT, blankTask, foldTask, records } from '../lib/tasks/task-state.mjs';
 
@@ -137,7 +137,7 @@ test('before the task card is confirmed the board whitelist is unchanged', () =>
   for (const action of ['post', 'update', 'release', 'complete', 'reopen', 'delete', 'made-up']) {
     const decision = at('board', { action, id: 'T1' });
     assert.equal(decision.kind, 'deny', `board ${action}`);
-    assert.equal(decision.reason, PENDING.replace('blocked_tool: (unspecified)', 'blocked_tool: board'), `board ${action} reason`);
+    assert.match(decision.reason, /^DENIED\[TASK_UNCONFIRMED\]\nblocked_tool: board\nphase: pending\n/u, `board ${action} reason`);
   }
   assert.equal(at('board', {}).kind, 'deny');
 });

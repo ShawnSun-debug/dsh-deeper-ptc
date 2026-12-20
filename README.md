@@ -85,6 +85,8 @@ Feature switches form a tree — cards, then question cards, then the task syste
 - **Skills and tools on demand.** Every skill this plugin and the host can load is listed in settings with its own model-visibility switch; tools load when a task needs them.
 - **Panel, sounds, output files.** A side panel for the run, alert sounds you can replace with your own, and files the model produced.
 
+**What the task card gate cannot see.** The gate checks tool calls only. `run_code` stays available before confirmation only because it is the entry that calls tools: every tool call a program makes is checked again against the same whitelist. The program's own Node file and process APIs (`node:fs`, `node:child_process` and the like) are still forbidden, but the plugin cannot intercept them — that part is a rule for the model, not a lock. Real enforcement needs the host: while the card is unconfirmed, it would have to deny program access to files and processes, or not allow `run_code` at all.
+
 ## Compatibility
 
 <!-- host-matrix:start -->
