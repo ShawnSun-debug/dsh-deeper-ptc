@@ -38,8 +38,13 @@ const manifest = JSON.parse(readFileSync(join(bundleDir, 'package.json'), 'utf8'
 if (manifest.dsh?.bundle?.patch) ok(`manifest declares bundle patch ${manifest.dsh.bundle.patch}`);
 else fail('manifest has no dsh.bundle.patch');
 
+const SEMVER = String.raw`\d+\.\d+\.\d+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?`;
+const COMPARATOR = new RegExp(`^(?:>=|<=|>|<|=|~|\\^)?${SEMVER}$`, 'u');
+const HYPHEN_RANGE = new RegExp(`^${SEMVER}\\s+-\\s+${SEMVER}$`, 'u');
+const usableRange = range => typeof range === 'string' && range.length > 0
+  && range.split('||').map(part => part.trim()).every(part => part !== '' && (HYPHEN_RANGE.test(part) || part.split(/\s+/u).every(token => COMPARATOR.test(token))));
 const range = manifest.engines?.dsh;
-if (typeof range === 'string' && /^[~^]?\d+\.\d+\.\d+/.test(range)) ok(`engines.dsh = ${range}`);
+if (usableRange(range)) ok(`engines.dsh = ${range}`);
 else fail(`engines.dsh is not a usable SemVer range (${String(range)})`);
 
 /** 1. Patch file and its declaration. */
