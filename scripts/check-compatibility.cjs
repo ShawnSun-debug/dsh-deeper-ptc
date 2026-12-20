@@ -6,58 +6,67 @@ const { readFileSync, readdirSync } = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 
-const modules = process.env.PTC_RUNTIME_MODULES
-  || path.join(path.dirname(process.execPath), 'resources', 'app.asar', 'dsh', 'node_modules');
-const from = createRequire(path.join(modules, 'package.json'));
-const parentURL = pathToFileURL(path.join(modules, '__compatibility__.mjs')).href;
-registerHooks({ resolve(specifier, context, next) {
-  return specifier.startsWith('@deepseek-ai/') ? next(specifier, { ...context, parentURL }) : next(specifier, context);
-} });
-const load = name => import(pathToFileURL(from.resolve(name)));
 const local = name => import(pathToFileURL(path.join(__dirname, '..', 'lib', name + '.mjs')));
-const hasPackage = name => {
-  try { from.resolve(name + '/package.json'); return true; } catch {}
-  try { from.resolve(name); return true; } catch {}
-  return false;
-};
 const pluginOf = module => typeof module?.apply === 'function' ? module
   : (module?.default ?? module?.SessionDataService ?? module?.ToolsService ?? module);
-const loadFirst = async (names, purpose) => {
-  const tried = [];
-  for (const name of names) {
-    if (!hasPackage(name)) { tried.push(name + ' (not installed)'); continue; }
-    try { return { name, module: await load(name) }; } catch (error) { tried.push(name + ': ' + error.message); }
-  }
-  throw new Error('compatibility check cannot load ' + purpose + '; tried: ' + tried.join('; '));
-};
-const installedScope = () => {
-  try {
-    const toolsDir = path.dirname(from.resolve('@deepseek-ai/dsh-tools/package.json'));
-    return readdirSync(path.dirname(toolsDir)).map(name => '@deepseek-ai/' + name);
-  } catch { return []; }
-};
-const packageSource = name => {
-  try { return readFileSync(from.resolve(name), 'utf8'); } catch { return ''; }
-};
-const loadDiscovered = async (preferred, matches, purpose) => {
-  if (hasPackage(preferred)) {
-    try { return { name: preferred, module: await load(preferred) }; } catch (error) {
-      throw new Error('compatibility check cannot load ' + purpose + ' from ' + preferred + ': ' + error.message);
+const modules = process.env.PTC_RUNTIME_MODULES
+  || path.join(path.dirname(process.execPath), 'resources', 'app.asar', 'dsh', 'node_modules');
+const sessionPackages = ['@deepseek-ai/dsh-session-store', '@deepseek-ai/dsh-session'];
+
+const createPackageLoader = modulesDir => {
+  const from = createRequire(path.join(modulesDir, 'package.json'));
+  const parentURL = pathToFileURL(path.join(modulesDir, '__compatibility__.mjs')).href;
+  const load = name => import(pathToFileURL(from.resolve(name)));
+  const hasPackage = name => {
+    try { from.resolve(name + '/package.json'); return true; } catch {}
+    try { from.resolve(name); return true; } catch {}
+    return false;
+  };
+  const loadFirst = async (names, purpose) => {
+    const tried = [];
+    for (const name of names) {
+      if (!hasPackage(name)) { tried.push(name + ' (not installed)'); continue; }
+      try { return { name, module: await load(name) }; } catch (error) { tried.push(name + ': ' + error.message); }
     }
-  }
-  for (const name of installedScope()) {
-    if (!hasPackage(name) || !name.includes(matches.token)) continue;
-    if (!matches.match(name, packageSource(name))) continue;
-    try { return { name, module: await load(name) }; } catch { /* try the next installed match */ }
-  }
-  throw new Error('compatibility check cannot find ' + purpose + ' among the installed @deepseek-ai packages');
+    throw new Error('compatibility check cannot load ' + purpose + '; tried: ' + tried.join('; '));
+  };
+  const loadSession = () => loadFirst(sessionPackages, 'session service');
+  return { from, parentURL, load, hasPackage, loadFirst, loadSession };
 };
 
-(async () => {
+const main = async () => {
+  const loader = createPackageLoader(modules);
+  registerHooks({ resolve(specifier, context, next) {
+    return specifier.startsWith('@deepseek-ai/') ? next(specifier, { ...context, parentURL: loader.parentURL }) : next(specifier, context);
+  } });
+  const { from, load, hasPackage, loadFirst } = loader;
+  const installedScope = () => {
+    try {
+      const toolsDir = path.dirname(from.resolve('@deepseek-ai/dsh-tools/package.json'));
+      return readdirSync(path.dirname(toolsDir)).map(name => '@deepseek-ai/' + name);
+    } catch { return []; }
+  };
+  const packageSource = name => {
+    try { return readFileSync(from.resolve(name), 'utf8'); } catch { return ''; }
+  };
+  const loadDiscovered = async (preferred, matches, purpose) => {
+    if (hasPackage(preferred)) {
+      try { return { name: preferred, module: await load(preferred) }; } catch (error) {
+        throw new Error('compatibility check cannot load ' + purpose + ' from ' + preferred + ': ' + error.message);
+      }
+    }
+    for (const name of installedScope()) {
+      if (!hasPackage(name) || !name.includes(matches.token)) continue;
+      if (!matches.match(name, packageSource(name))) continue;
+      try { return { name, module: await load(name) }; } catch { /* try the next installed match */ }
+    }
+    throw new Error('compatibility check cannot find ' + purpose + ' among the installed @deepseek-ai packages');
+  };
   const { Context, Service } = await load('@deepseek-ai/cordis');
   const { default: Prompt } = await load('@deepseek-ai/dsh-system-prompt');
   const { ToolsService, defineTool } = await load('@deepseek-ai/dsh-tools');
-  const { Session } = await load('@deepseek-ai/dsh-session-store');
+  const { module: sessionModule } = await loader.loadSession();
+  const { Session } = sessionModule;
   const { HarnessError } = await load('@deepseek-ai/dsh-llm');
   const { listTools, getTool } = await local('tools/tool-service');
   const { toolSchema } = await local('tools/tool-catalog');
@@ -272,4 +281,10 @@ const loadDiscovered = async (preferred, matches, purpose) => {
   console.log('Actual DSH pipeline: provider failure -> scoped recovery guidance -> official web_fetch: passed');
   console.log('Persistent quarantine, user reset, official conditions, schemas, policy denial, session isolation, no replay and disposal: passed');
   for (const fiber of fibers.reverse()) await fiber.dispose();
-})().catch(error => { console.error(error.stack); process.exitCode = 1; });
+};
+
+if (require.main === module) {
+  main().catch(error => { console.error(error.stack); process.exitCode = 1; });
+}
+
+module.exports = { sessionPackages, createPackageLoader };
