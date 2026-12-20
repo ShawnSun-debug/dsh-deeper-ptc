@@ -1,13 +1,41 @@
 // Settings UI for pre-conversation environment context injection: master toggle, per-item switches,
 // optional per-item overrides over the detected baseline, extra custom notes, live refresh and preview.
+const ENV_CONTEXT_ITEMS = [
+  { key: 'system', toggle: 'envContextSystem', custom: 'envContextSystemCustom', label: 'envCtxSystem', hint: 'envCtxSystemHint' },
+  { key: 'hardware', toggle: 'envContextHardware', custom: 'envContextHardwareCustom', label: 'envCtxHardware', hint: 'envCtxHardwareHint' },
+  { key: 'github', toggle: 'envContextGithub', custom: 'envContextGithubCustom', label: 'envCtxGithub', hint: 'envCtxGithubHint' },
+  { key: 'npm', toggle: 'envContextNpm', custom: 'envContextNpmCustom', label: 'envCtxNpm', hint: 'envCtxNpmHint' },
+];
+const ENV_CONTEXT_LABELS = { system: '系统', hardware: '硬件', github: 'GitHub', npm: 'npm' };
+const ENV_CONTEXT_HEADING = '## 运行环境基准（对话前注入）';
+
+function clipOverride(value) {
+  return typeof value === 'string' ? value.trim().slice(0, 2000) : '';
+}
+
+export function renderClientPreview(snapshot, state, draft, t) {
+  if (!state?.enabled) return t('envCtxPreviewDisabled');
+  const lines = [];
+  for (const item of ENV_CONTEXT_ITEMS) {
+    if (!state?.[item.key]) continue;
+    const source = snapshot?.[item.key];
+    const baseline = item.key === 'hardware'
+      ? (source?.displaySummary || source?.summary || '')
+      : (source?.summary || '');
+    const value = clipOverride(draft?.[item.custom]) || baseline;
+    if (value) lines.push(`- ${ENV_CONTEXT_LABELS[item.key]}：${value}`);
+  }
+  const custom = clipOverride(draft?.envContextCustom);
+  if (custom) {
+    const indented = custom.includes('\n') ? `\n${custom.split(/\r?\n/u).map(line => `  ${line}`).join('\n')}` : '';
+    lines.push(`- 自定义：${indented || custom}`);
+  }
+  if (lines.length === 0) return t('envCtxPreviewEmpty');
+  return [ENV_CONTEXT_HEADING, ...lines].join('\n');
+}
+
 export function createEnvContextSettings({ React, h, tf, SkillSwitch, useFormValue }) {
   const ENV_CTX_API = '/deeper-ptc/env-context';
-  const ITEMS = [
-    { key: 'system', toggle: 'envContextSystem', custom: 'envContextSystemCustom', label: 'envCtxSystem', hint: 'envCtxSystemHint' },
-    { key: 'hardware', toggle: 'envContextHardware', custom: 'envContextHardwareCustom', label: 'envCtxHardware', hint: 'envCtxHardwareHint' },
-    { key: 'github', toggle: 'envContextGithub', custom: 'envContextGithubCustom', label: 'envCtxGithub', hint: 'envCtxGithubHint' },
-    { key: 'npm', toggle: 'envContextNpm', custom: 'envContextNpmCustom', label: 'envCtxNpm', hint: 'envCtxNpmHint' },
-  ];
 
   function EnvContextSettings({ form, t }) {
     const enabled = useFormValue(form, 'envContextEnabled') !== false;
@@ -17,6 +45,7 @@ export function createEnvContextSettings({ React, h, tf, SkillSwitch, useFormVal
     const [probeError, setProbeError] = React.useState(false);
     const [saving, setSaving] = React.useState(false);
     const [saveState, setSaveState] = React.useState('');
+    const [dirty, setDirty] = React.useState(false);
     const [draft, setDraft] = React.useState({
       envContextSystemCustom: '',
       envContextHardwareCustom: '',
@@ -24,11 +53,15 @@ export function createEnvContextSettings({ React, h, tf, SkillSwitch, useFormVal
       envContextNpmCustom: '',
       envContextCustom: '',
     });
-    const dirty = React.useRef(false);
+    const dirtyRef = React.useRef(false);
+    const markDirty = value => {
+      dirtyRef.current = value;
+      setDirty(value);
+    };
     const formSnapshot = form?.getSnapshot?.()?.value;
 
     React.useEffect(() => {
-      if (!formSnapshot || dirty.current) return;
+      if (!formSnapshot || dirtyRef.current) return;
       setDraft({
         envContextSystemCustom: String(formSnapshot.envContextSystemCustom ?? ''),
         envContextHardwareCustom: String(formSnapshot.envContextHardwareCustom ?? ''),
@@ -88,7 +121,7 @@ export function createEnvContextSettings({ React, h, tf, SkillSwitch, useFormVal
         const ops = Object.entries(draft).map(([path, value]) => ({ op: 'set', path: [path], value: value.trim().slice(0, 2000) }));
         const ok = await mutate(ops);
         if (ok) {
-          dirty.current = false;
+          markDirty(false);
           setSaveState('saved');
           void refresh();
         } else {
@@ -102,19 +135,23 @@ export function createEnvContextSettings({ React, h, tf, SkillSwitch, useFormVal
     }
 
     const updateField = (key, value) => {
-      dirty.current = true;
+      markDirty(true);
       setSaveState('');
       setDraft(prev => ({ ...prev, [key]: value }));
     };
 
     const snapshot = detected?.snapshot;
-    const baselineOf = key => snapshot?.[key]?.summary || t('envCtxDetecting');
+    const baselineOf = key => {
+      if (key === 'hardware') return snapshot?.hardware?.displaySummary || snapshot?.hardware?.summary || t('envCtxDetecting');
+      return snapshot?.[key]?.summary || t('envCtxDetecting');
+    };
     const itemStates = {
       system: useFormValue(form, 'envContextSystem') !== false,
       hardware: useFormValue(form, 'envContextHardware') !== false,
       github: useFormValue(form, 'envContextGithub') !== false,
       npm: useFormValue(form, 'envContextNpm') !== false,
     };
+    const preview = renderClientPreview(snapshot, { enabled, ...itemStates }, draft, t);
 
     return h('form', { className: 'dpt-envctx', onSubmit: saveText },
       h('div', { className: 'dpt-side-section' },
@@ -126,22 +163,29 @@ export function createEnvContextSettings({ React, h, tf, SkillSwitch, useFormVal
         h('button', { type: 'button', className: 'dpt-link', disabled: probing, onClick: () => { void refresh(); } }, t(probing ? 'envCtxRefreshing' : 'envCtxRefresh')),
         probeError ? h('span', { className: 'dpt-side-note', role: 'alert' }, t('envCtxProbeFailed')) : null),
       h('div', { className: 'dpt-envctx-items', 'data-disabled': !enabled ? '' : undefined },
-        ...ITEMS.map(item => {
+        ...ENV_CONTEXT_ITEMS.map(item => {
           const on = itemStates[item.key];
+          const clearable = writable && draft[item.custom] !== '';
           return h('div', { key: item.key, className: 'dpt-envctx-item' },
             h('div', { className: 'dpt-side-label' },
               h('span', null, t(item.label)),
               h(SkillSwitch, { on, label: t(item.label), disabled: !writable || !enabled, onChange: value => { void setSwitch(item.toggle, value); } })),
             h('p', { className: 'dpt-side-note dpt-envctx-baseline' }, tf(t, 'envCtxBaseline', { value: baselineOf(item.key) })),
-            h('input', {
-              type: 'text',
-              className: 'dpt-envctx-input',
-              value: draft[item.custom],
-              disabled: !writable || !enabled || !on,
-              placeholder: t(item.hint),
-              'aria-label': t(item.label) + ' ' + t('envCtxOverrideLabel'),
-              onChange: event => updateField(item.custom, event.target.value),
-            }));
+            h('div', { className: 'dpt-envctx-row' },
+              h('input', {
+                type: 'text',
+                className: 'dpt-envctx-input',
+                value: draft[item.custom],
+                disabled: !writable || !enabled || !on,
+                placeholder: t(item.hint),
+                'aria-label': t(item.label) + ' ' + t('envCtxOverrideLabel'),
+                onChange: event => updateField(item.custom, event.target.value),
+              }),
+              clearable ? h('button', {
+                type: 'button',
+                className: 'dpt-envctx-clear',
+                onClick: () => updateField(item.custom, ''),
+              }, t('envCtxClear')) : null));
         }),
         h('div', { className: 'dpt-envctx-item' },
           h('label', { className: 'dpt-side-label', htmlFor: 'dpt-envctx-custom' }, t('envCtxCustom')),
@@ -156,10 +200,11 @@ export function createEnvContextSettings({ React, h, tf, SkillSwitch, useFormVal
           }))),
       h('div', { className: 'dpt-envctx-actions' },
         h('button', { type: 'submit', disabled: !writable || saving, style: { padding: '6px 14px' } }, t(saving ? 'saving' : 'save')),
+        dirty ? h('span', { className: 'dpt-side-note', role: 'status' }, t('envCtxUnsaved')) : null,
         saveState ? h('span', { className: 'dpt-side-note', role: saveState === 'failed' ? 'alert' : 'status' }, t(saveState)) : null),
-      detected?.preview ? h('details', { className: 'dpt-envctx-preview' },
+      detected ? h('details', { className: 'dpt-envctx-preview' },
         h('summary', null, t('envCtxPreview')),
-        h('pre', null, detected.preview)) : null);
+        h('pre', null, preview)) : null);
   }
 
   return { EnvContextSettings };

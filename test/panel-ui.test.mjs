@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 import React from 'react';
 import Renderer, { act } from 'react-test-renderer';
 import { loadClient } from './harness.mjs';
+import { renderClientPreview } from '../src/client/env-context-settings.js';
+import { formatEnvContext } from '../lib/environment/env-context.mjs';
 
 // Values built inside the vm realm are compared as plain JSON.
 const plain = value => JSON.parse(JSON.stringify(value));
@@ -641,6 +643,106 @@ test('the settings page holds the form, the effects switch and copyable diagnost
     await act(async () => copy.props.onClick());
     assert.match(view.root.findByType('pre').props.children, /dsh-deeper-ptc client \| effects=/u);
   } finally { await act(async () => view.unmount()); }
+});
+
+test('env-context settings preview follows switches and drafts, shows the unsaved hint, and clears overrides', async () => {
+  const snapshot = {
+    system: { summary: 'linux x64, Node v24.0.0' },
+    hardware: {
+      summary: 'Test CPU, 8 cores @ 3200 MHz, 16.0 GB RAM, tier: medium',
+      displaySummary: 'Test CPU, 8 cores @ 3200 MHz, 16.0 GB RAM (9.5 GB free), tier: medium',
+    },
+    github: { summary: 'token: yes, account: octocat' },
+    npm: { summary: 'token: no, account: (not logged in)' },
+  };
+  const requests = [];
+  const fakeFetch = async (url, init) => {
+    requests.push([String(url), init?.method ?? 'GET']);
+    return { ok: true, json: async () => ({ snapshot, preview: 'server preview' }) };
+  };
+  const f = fixture({ snapshot: windows(), browser: { fetch: fakeFetch } });
+  const page = f.slots.get('settings.section#deeper-ptc');
+  let view;
+  await act(async () => {
+    view = Renderer.create(React.createElement(page.render, {}));
+    await new Promise(resolve => setTimeout(resolve, 0));
+  });
+  try {
+    const preview = () => view.root.findByProps({ className: 'dpt-envctx-preview' }).findByType('pre').props.children;
+    const masterSwitch = () => view.root.findAllByProps({ role: 'switch', 'aria-label': 'envCtxEnabled' })[0];
+    const clearButtons = () => view.root.findAllByType('button').filter(node => node.props.className === 'dpt-envctx-clear');
+    assert.deepEqual(plain(requests[0]), ['/deeper-ptc/env-context', 'GET']);
+    assert.match(preview(), /^## 运行环境基准（对话前注入）\n/u);
+    assert.match(preview(), /- 硬件：Test CPU, 8 cores @ 3200 MHz, 16\.0 GB RAM \(9\.5 GB free\), tier: medium/u);
+    assert.match(preview(), /- npm：token: no, account: \(not logged in\)/u);
+    assert.match(preview(), /- GitHub：token: yes, account: octocat/u);
+
+    await act(async () => { masterSwitch().props.onClick(); await new Promise(resolve => setTimeout(resolve, 0)); });
+    assert.equal(masterSwitch().props['aria-checked'], false);
+    assert.equal(preview(), 'envCtxPreviewDisabled');
+    assert.doesNotMatch(preview(), /运行环境基准/u);
+
+    await act(async () => { masterSwitch().props.onClick(); await new Promise(resolve => setTimeout(resolve, 0)); });
+    assert.equal(masterSwitch().props['aria-checked'], true);
+    assert.match(preview(), /^## 运行环境基准（对话前注入）\n/u);
+
+    const systemSwitch = () => view.root.findAllByProps({ role: 'switch', 'aria-label': 'envCtxSystem' })[0];
+    await act(async () => { systemSwitch().props.onClick(); await new Promise(resolve => setTimeout(resolve, 0)); });
+    assert.doesNotMatch(preview(), /- 系统：/u);
+    await act(async () => { systemSwitch().props.onClick(); await new Promise(resolve => setTimeout(resolve, 0)); });
+    assert.match(preview(), /- 系统：linux x64, Node v24\.0\.0/u);
+
+    const input = () => view.root.findByProps({ 'aria-label': 'envCtxSystem envCtxOverrideLabel' });
+    assert.equal(clearButtons().length, 0, 'no clear button before an override is drafted');
+    assert.doesNotMatch(text(view), /envCtxUnsaved/u);
+    await act(async () => { input().props.onChange({ target: { value: 'Draft OS' } }); });
+    assert.match(preview(), /- 系统：Draft OS/u);
+    assert.doesNotMatch(preview(), /linux x64, Node v24\.0\.0/u);
+    assert.match(text(view), /envCtxUnsaved/u);
+    assert.equal(clearButtons().length, 1);
+
+    await act(async () => { clearButtons()[0].props.onClick(); });
+    assert.equal(input().props.value, '');
+    assert.match(preview(), /- 系统：linux x64, Node v24\.0\.0/u);
+    assert.doesNotMatch(preview(), /Draft OS/u);
+    assert.equal(clearButtons().length, 0);
+    assert.match(text(view), /envCtxUnsaved/u, 'clearing restored the baseline as an unsaved draft');
+  } finally { await act(async () => view.unmount()); }
+});
+
+test('renderClientPreview mirrors formatEnvContext for the same snapshot, switches and drafts', () => {
+  const snapshot = {
+    system: { summary: 'linux x64' },
+    hardware: { summary: '8 cores, tier: medium', displaySummary: '8 cores, tier: medium' },
+    github: { summary: 'token: no, account: (not logged in)' },
+    npm: { summary: 'token: no, account: (not logged in)' },
+  };
+  const t = key => key;
+  const draft = {
+    envContextSystemCustom: '  Draft OS  ',
+    envContextHardwareCustom: '',
+    envContextGithubCustom: '',
+    envContextNpmCustom: '',
+    envContextCustom: 'line 1\nline 2',
+  };
+  const state = { enabled: true, system: true, hardware: false, github: true, npm: false };
+  const config = {
+    enabled: true,
+    system: true,
+    systemCustom: '  Draft OS  ',
+    hardware: false,
+    hardwareCustom: '',
+    github: true,
+    githubCustom: '',
+    npm: false,
+    npmCustom: '',
+    custom: 'line 1\nline 2',
+  };
+  assert.equal(renderClientPreview(snapshot, state, draft, t), formatEnvContext(snapshot, config));
+  assert.equal(renderClientPreview(snapshot, { enabled: false, system: true, hardware: true, github: true, npm: true }, draft, t), 'envCtxPreviewDisabled');
+  assert.equal(renderClientPreview(snapshot, { enabled: true, system: false, hardware: false, github: false, npm: false }, { ...draft, envContextCustom: '   ' }, t), 'envCtxPreviewEmpty');
+  const customOnly = renderClientPreview(snapshot, { enabled: true, system: false, hardware: false, github: false, npm: false }, { ...draft, envContextCustom: 'note' }, t);
+  assert.equal(customOnly, '## 运行环境基准（对话前注入）\n- 自定义：note');
 });
 
 test('effects loop on paint-only properties and never take keys or window dragging', () => {

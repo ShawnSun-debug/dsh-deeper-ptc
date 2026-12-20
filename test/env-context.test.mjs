@@ -8,6 +8,7 @@ import {
   ENV_CONTEXT_PREFIX,
   ENV_CONTEXT_SECTION,
   createEnvContextProbe,
+  defaultExec,
   detectGithubAuth,
   detectHardwareInfo,
   detectNpmAuth,
@@ -90,7 +91,10 @@ test('detectHardwareInfo computes CPU, RAM GB, and baseline tier', () => {
   assert.equal(high.speedMhz, 3400);
   assert.equal(high.totalMemGb, 32);
   assert.equal(high.freeMemGb, 18.4);
-  assert.equal(high.summary, 'Intel Core i7-13700K, 24 cores @ 3400 MHz, 32.0 GB RAM (18.4 GB free), tier: high');
+  assert.equal(high.summary, 'Intel Core i7-13700K, 24 cores @ 3400 MHz, 32.0 GB RAM, tier: high');
+  assert.doesNotMatch(high.summary, /free/u);
+  assert.equal(high.displaySummary, 'Intel Core i7-13700K, 24 cores @ 3400 MHz, 32.0 GB RAM (18.4 GB free), tier: high');
+  assert.match(high.displaySummary, /GB free/u);
 
   const medium = detectHardwareInfo({
     os: fakeOs({
@@ -266,6 +270,73 @@ test('detectNpmAuth handles whoami, malformed stdout, unauthenticated, and never
   assert.equal(JSON.stringify(unauth).includes(secret), false);
 });
 
+test('detectNpmAuth skips the npm subprocess when no token is configured', async () => {
+  let calls = 0;
+  const result = await detectNpmAuth({
+    env: {},
+    homedir: '/home/u',
+    readFile: () => { throw new Error('ENOENT'); },
+    exec: async () => { calls += 1; return { stdout: 'should-not-run\n', stderr: '' }; },
+  });
+  assert.equal(calls, 0, 'no token means no npm whoami subprocess');
+  assert.deepEqual(result, {
+    hasToken: false,
+    loggedIn: false,
+    account: '',
+    summary: 'token: no, account: (not logged in)',
+  });
+
+  let forcedCalls = 0;
+  const forced = await detectNpmAuth({
+    env: {},
+    homedir: '/home/u',
+    readFile: () => '',
+    probeUnauthenticated: true,
+    exec: async (cmd, args) => {
+      forcedCalls += 1;
+      assert.equal(cmd, 'npm');
+      assert.deepEqual(args, ['whoami']);
+      return { stdout: 'forced-user\n', stderr: '' };
+    },
+  });
+  assert.equal(calls, 0);
+  assert.equal(forcedCalls, 1, 'an explicit probe still runs whoami');
+  assert.equal(forced.hasToken, false);
+  assert.equal(forced.loggedIn, true);
+  assert.equal(forced.account, 'forced-user');
+});
+
+test('defaultExec routes Windows npm batches through a hidden cmd.exe and gh directly', async () => {
+  const calls = [];
+  const fakeExec = (file, args, options, callback) => {
+    calls.push({ file, args, options });
+    callback(null, 'ok\n', '');
+  };
+  const comspec = process.env.ComSpec || 'cmd.exe';
+
+  const npm = await defaultExec('npm', ['whoami'], { timeout: 123 }, { platform: 'win32', exec: fakeExec });
+  assert.deepEqual(npm, { stdout: 'ok\n', stderr: '' });
+  assert.equal(calls[0].file, comspec);
+  assert.deepEqual(calls[0].args, ['/d', '/s', '/c', 'npm', 'whoami']);
+  assert.equal(calls[0].options.windowsHide, true);
+  assert.equal(calls[0].options.timeout, 123);
+
+  await defaultExec('gh', ['api', 'user'], { timeout: 456 }, { platform: 'win32', exec: fakeExec });
+  assert.equal(calls[1].file, 'gh');
+  assert.deepEqual(calls[1].args, ['api', 'user']);
+  assert.equal(calls[1].options.windowsHide, true);
+  assert.equal(calls[1].options.timeout, 456);
+
+  await defaultExec('npm.cmd', ['view'], {}, { platform: 'win32', exec: fakeExec });
+  assert.equal(calls[2].file, comspec);
+  assert.deepEqual(calls[2].args, ['/d', '/s', '/c', 'npm.cmd', 'view']);
+  assert.equal(calls[2].options.windowsHide, true);
+
+  await defaultExec('npm', ['whoami'], {}, { platform: 'linux', exec: fakeExec });
+  assert.equal(calls[3].file, 'npm');
+  assert.deepEqual(calls[3].args, ['whoami']);
+  assert.equal(calls[3].options.windowsHide, true);
+});
 test('createEnvContextProbe provides sync baseline, caches within TTL, force refreshes, and dedups', async () => {
   let time = 1000;
   let calls = 0;
@@ -326,7 +397,7 @@ test('createEnvContextProbe provides sync baseline, caches within TTL, force ref
 test('readEnvContextConfig and formatEnvContext handle toggles, overrides, custom text, and limits', () => {
   const snapshot = {
     system: { summary: 'linux x64 (6.8.0), Node v22.0.0' },
-    hardware: { summary: 'CPU, 8 cores @ 3200 MHz, 16.0 GB RAM (9.5 GB free), tier: medium' },
+    hardware: { summary: 'CPU, 8 cores @ 3200 MHz, 16.0 GB RAM, tier: medium' },
     github: { summary: 'token: yes, account: octocat' },
     npm: { summary: 'token: no, account: (not logged in)' },
   };
@@ -334,7 +405,8 @@ test('readEnvContextConfig and formatEnvContext handle toggles, overrides, custo
   const allOn = formatEnvContext(snapshot, DEFAULT_ENV_CONTEXT_CONFIG);
   assert.match(allOn, /^## 运行环境基准（对话前注入）/u);
   assert.match(allOn, /- 系统：linux x64 \(6\.8\.0\), Node v22\.0\.0/u);
-  assert.match(allOn, /- 硬件：CPU, 8 cores @ 3200 MHz, 16\.0 GB RAM \(9\.5 GB free\), tier: medium/u);
+  assert.match(allOn, /- 硬件：CPU, 8 cores @ 3200 MHz, 16\.0 GB RAM, tier: medium/u);
+  assert.doesNotMatch(allOn, /GB free/u, 'the injected baseline never carries live free memory');
   assert.match(allOn, /- GitHub：token: yes, account: octocat/u);
   assert.match(allOn, /- npm：token: no, account: \(not logged in\)/u);
 
@@ -374,23 +446,33 @@ test('readEnvContextConfig and formatEnvContext handle toggles, overrides, custo
   assert.equal(capped.enabled, true, 'throwing getter falls back to default');
 });
 
-test('installEnvContext registers section at order 10189, stays non-blocking, and updates live', async () => {
-  let registered;
-  let refreshCount = 0;
-  let enabled = true;
+function contextRig() {
+  let section;
+  const listeners = new Map();
   const ctx = {
-    get: () => ({ presetForSession: (s) => s?.preset }),
+    get: () => ({ presetForSession: session => session?.preset }),
     systemPrompt: {
-      section(def) {
-        registered = def;
-        return () => { registered = undefined; };
+      section(definition) {
+        section = definition;
+        return () => { section = undefined; };
       },
     },
+    on(name, handler) {
+      listeners.set(name, handler);
+      return () => { if (listeners.get(name) === handler) listeners.delete(name); };
+    },
   };
+  return { ctx, listeners, section: () => section };
+}
+
+test('installEnvContext registers at order 10189, does not block, and freezes per session id', async () => {
+  const { ctx, listeners, section } = contextRig();
+  let refreshCount = 0;
+  let hardware = 'Initial hardware';
   const probe = {
     get: () => ({
       system: { summary: 'linux x64, Node v22' },
-      hardware: { summary: '4 cores, tier: standard' },
+      hardware: { summary: hardware },
       github: { summary: 'token: no, account: (not logged in)' },
       npm: { summary: 'token: no, account: (not logged in)' },
     }),
@@ -399,23 +481,66 @@ test('installEnvContext registers section at order 10189, stays non-blocking, an
       return new Promise(() => {}); // never resolves — must not block install
     },
   };
+  let enabled = true;
   const config = { envContextEnabled: { get: () => enabled } };
-
   const dispose = installEnvContext(ctx, { config, probe });
   assert.equal(refreshCount, 1);
+  const registered = section();
   assert.equal(registered.name, ENV_CONTEXT_SECTION);
   assert.equal(registered.order, ENV_CONTEXT_ORDER);
   assert.equal(ENV_CONTEXT_ORDER, 10189);
   assert.equal(registered.interpolate, false);
 
-  assert.equal(registered.text({ agent: { session: { preset: 'other' } } }), '');
-  assert.match(registered.text({ agent: { session: { preset: 'deeper-ptc' } } }), /linux x64, Node v22/u);
+  const sessionA = { id: 'session-a', preset: 'deeper-ptc' };
+  const sessionB = { id: 'session-b', preset: 'deeper-ptc' };
+  const unnamed = { preset: 'deeper-ptc' };
+  assert.equal(registered.text({ agent: { session: { id: 'other', preset: 'other' } } }), '');
 
+  assert.match(registered.text({ agent: { session: sessionA } }), /Initial hardware/u);
+  hardware = 'Refreshed hardware';
+  assert.match(registered.text({ agent: { session: sessionA } }), /Initial hardware/u, 'probe changes keep the frozen text');
+  assert.match(registered.text({ agent: { session: sessionB } }), /Refreshed hardware/u);
   enabled = false;
-  assert.equal(registered.text({ agent: { session: { preset: 'deeper-ptc' } } }), '');
+  assert.match(registered.text({ agent: { session: sessionA } }), /Initial hardware/u, 'config changes keep the frozen text');
+  assert.equal(registered.text({ agent: { session: unnamed } }), '', 'a session without an id renders live');
+
+  const listener = listeners.get('session/event');
+  assert.equal(typeof listener, 'function', 'compaction is observed through the host event');
+  enabled = true;
+  listener(sessionA, { type: 'compaction/end', data: { error: new Error('failed') } });
+  assert.match(registered.text({ agent: { session: sessionA } }), /Initial hardware/u, 'a failed compaction does not invalidate');
+  listener(sessionA, { type: 'turn/end', data: {} });
+  assert.match(registered.text({ agent: { session: sessionA } }), /Initial hardware/u, 'other events do not invalidate');
+  listener(sessionA, { type: 'compaction/end', data: {} });
+  assert.match(registered.text({ agent: { session: sessionA } }), /Refreshed hardware/u, 'a successful compaction refreshes the session');
+  assert.match(registered.text({ agent: { session: sessionB } }), /Refreshed hardware/u);
+  hardware = 'Third hardware';
+  listener(sessionA, { type: 'compaction/end' });
+  assert.match(registered.text({ agent: { session: sessionA } }), /Third hardware/u, 'compaction without an error refreshes');
 
   dispose();
-  assert.equal(registered, undefined);
+  assert.equal(section(), undefined);
+  assert.equal(listeners.has('session/event'), false, 'the compaction listener is removed');
+});
+
+test('installEnvContext evicts the oldest frozen session beyond maxFrozenSessions', () => {
+  const { ctx, section } = contextRig();
+  let hardware = 'v1';
+  const probe = { get: () => ({ hardware: { summary: hardware } }), refresh: () => Promise.resolve() };
+  const dispose = installEnvContext(ctx, { probe, maxFrozenSessions: 2 });
+  const registered = section();
+  const textOf = id => registered.text({ agent: { session: { id, preset: 'deeper-ptc' } } });
+
+  assert.match(textOf('s1'), /v1/u);
+  assert.match(textOf('s2'), /v1/u);
+  hardware = 'v2';
+  assert.match(textOf('s3'), /v2/u);
+  assert.match(textOf('s1'), /v2/u, 's1 was evicted and re-renders the latest text');
+  assert.match(textOf('s3'), /v2/u, 's3 stays frozen while it is retained');
+  hardware = 'v3';
+  assert.match(textOf('s2'), /v3/u, 's2 was evicted next');
+  assert.match(textOf('s1'), /v2/u, 's1 is still retained with its frozen text');
+  dispose();
 });
 
 test('installEnvContextRoutes serves sanitized GET preview and forces re-probe on POST refresh', async () => {
