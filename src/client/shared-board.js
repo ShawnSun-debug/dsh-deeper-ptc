@@ -115,7 +115,7 @@ export function createSharedBoard({ React, h, tf }) {
               h('ol', { className: 'dpt-board-timeline' }, ...events.map((event, index) => h('li', { key: index },
                 h('span', { className: 'dpt-board-event' }, t(EVENT_KEYS[event.type] ?? 'boardEventUpdated')),
                 ' · ', actorName(event.by, sessionId, t), ' · ', when(event.at, t),
-                event.text ? [' ', h('span', { className: 'dpt-board-event-text' }, event.text)] : null))))) : null);
+                event.text ? h(React.Fragment, null, ' ', h('span', { className: 'dpt-board-event-text' }, event.text)) : null))))) : null);
       })) : null,
       !data && !snapshot.loading && !snapshot.error ? h('p', { className: 'dpt-side-note' }, t('boardEmpty')) : null);
   }

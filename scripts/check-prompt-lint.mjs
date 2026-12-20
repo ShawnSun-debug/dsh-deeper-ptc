@@ -12,6 +12,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { CARD_ASK, READ_ONLY, REFUSED } from '../lib/interaction/unconfirmed-policy.mjs';
+import { isMutating } from '../lib/interaction/mutating.mjs';
 
 export const BUDGETS = Object.freeze({
   phaseRules: 2000,
@@ -20,8 +21,18 @@ export const BUDGETS = Object.freeze({
   planApproved: 200,
   taskGuidance: 3800,
   pendingRefusal: 600,
+  envContext: 1200,
   totalSections: 18000,
 });
+
+export const EXECUTION_ENVIRONMENT_ORDER = 10190;
+
+// Refused before the task card is confirmed, yet intentionally open while a card waits: a subagent
+// still reports to its parent by send_message, and timeline_tasks is planning, not authorization.
+// Both are refused only while execution is held (lib/tasks/execution-control.mjs).
+export const CARD_WAITS_EXEMPT = new Set(['send_message', 'timeline_tasks']);
+
+const GATE_POLICY_COMPOSITES = Object.freeze(['task', 'project_cards', 'board']);
 
 export const MANAGED_SHELLS = Object.freeze(['pwsh', 'bash', 'zsh', 'fl_bash']);
 
@@ -104,6 +115,16 @@ function checkBudget(input, violations) {
       });
     }
   }
+  if (input.envContext !== undefined) {
+    if (typeof input.envContext !== 'string') {
+      violations.push({ rule: 'budget', message: `envContext is missing or not a string` });
+    } else if (input.envContext.length > BUDGETS.envContext) {
+      violations.push({
+        rule: 'budget',
+        message: `envContext length ${input.envContext.length} exceeds budget ${BUDGETS.envContext} (+${input.envContext.length - BUDGETS.envContext})`,
+      });
+    }
+  }
   if (input.totalSections !== undefined) {
     if (typeof input.totalSections !== 'number' || !Number.isFinite(input.totalSections)) {
       violations.push({ rule: 'budget', message: `totalSections is not a finite number` });
@@ -116,25 +137,48 @@ function checkBudget(input, violations) {
   }
 }
 
-function checkOrderInvariant(input, violations) {
-  const phaseOrder = input.phaseRulesOrder;
-  if (typeof phaseOrder !== 'number' || !Number.isFinite(phaseOrder)) {
-    violations.push({ rule: 'order-invariant', message: `phaseRulesOrder is missing or not a finite number` });
+function checkEnvContextOrder(input, violations, phaseOrder) {
+  if (input.envContextOrder === undefined) return;
+  const envOrder = input.envContextOrder;
+  if (typeof envOrder !== 'number' || !Number.isFinite(envOrder)) {
+    violations.push({ rule: 'order-invariant', message: `envContextOrder is missing or not a finite number` });
     return;
   }
-  for (const key of PEER_ORDER_KEYS) {
-    const peerOrder = input[key];
-    if (typeof peerOrder !== 'number' || !Number.isFinite(peerOrder)) {
-      violations.push({ rule: 'order-invariant', message: `${key} is missing or not a finite number` });
-      continue;
-    }
-    if (!(phaseOrder > peerOrder)) {
-      violations.push({
-        rule: 'order-invariant',
-        message: `phaseRulesOrder (${phaseOrder}) must be strictly greater than ${key} (${peerOrder})`,
-      });
+  if (!(envOrder < EXECUTION_ENVIRONMENT_ORDER)) {
+    violations.push({
+      rule: 'order-invariant',
+      message: `envContextOrder (${envOrder}) must be strictly less than execution-environment order (${EXECUTION_ENVIRONMENT_ORDER})`,
+    });
+  }
+  if (phaseOrder !== undefined && !(envOrder < phaseOrder)) {
+    violations.push({
+      rule: 'order-invariant',
+      message: `envContextOrder (${envOrder}) must be strictly less than phaseRulesOrder (${phaseOrder})`,
+    });
+  }
+}
+
+function checkOrderInvariant(input, violations) {
+  const phaseOrder = input.phaseRulesOrder;
+  const phaseValid = typeof phaseOrder === 'number' && Number.isFinite(phaseOrder);
+  if (!phaseValid) {
+    violations.push({ rule: 'order-invariant', message: `phaseRulesOrder is missing or not a finite number` });
+  } else {
+    for (const key of PEER_ORDER_KEYS) {
+      const peerOrder = input[key];
+      if (typeof peerOrder !== 'number' || !Number.isFinite(peerOrder)) {
+        violations.push({ rule: 'order-invariant', message: `${key} is missing or not a finite number` });
+        continue;
+      }
+      if (!(phaseOrder > peerOrder)) {
+        violations.push({
+          rule: 'order-invariant',
+          message: `phaseRulesOrder (${phaseOrder}) must be strictly greater than ${key} (${peerOrder})`,
+        });
+      }
     }
   }
+  checkEnvContextOrder(input, violations, phaseValid ? phaseOrder : undefined);
 }
 
 function isCommentLine(line) {
@@ -219,6 +263,28 @@ function checkPolicyCoverage(input, violations) {
   }
 }
 
+function checkGatePolicyAlignment(input, violations) {
+  const policy = input.policy;
+  if (!policy || typeof policy !== 'object') return;
+  const report = message => violations.push({ rule: 'gate-policy-alignment', message });
+  const hint = 'is refused before confirmation but isMutating() is false, so CARD_WAITS would let it run while a card waits';
+  for (const [name, entry] of Object.entries(policy)) {
+    if (entry !== REFUSED || CARD_WAITS_EXEMPT.has(name)) continue;
+    if (isMutating(name, name === 'cua' ? { method: 'click' } : {}) !== true) report(`tool \`${name}\` ${hint}`);
+  }
+  for (const tool of GATE_POLICY_COMPOSITES) {
+    const entry = policy[tool];
+    if (!entry || typeof entry !== 'object') continue;
+    for (const [action, cls] of Object.entries(entry)) {
+      if (action === 'default' || cls !== REFUSED) continue;
+      if (isMutating(tool, { action }) !== true) report(`action \`${tool}.${action}\` ${hint}`);
+    }
+  }
+  if (isMutating('task', { action: 'complete', verdicts: [{ id: 'G1', pass: true }] }) !== true) {
+    report(`task action \`task.complete\` with verdicts ${hint}`);
+  }
+}
+
 function checkNoConflictPatch(input, violations) {
   for (const key of ['phaseRules', 'planGate']) {
     const text = asText(input[key]);
@@ -277,6 +343,8 @@ function checkStructuredDenial(input, violations) {
   const extra = [
     ['cardWaitsRefusal', input.cardWaitsRefusal, ['DENIED[CARD_WAITS]', 'blocked_tool:', 'phase:', 'next_allowed_calls:']],
     ['heldRefusal', input.heldRefusal, ['DENIED[EXECUTION_HELD]', 'blocked_tool:', 'phase:', 'next_allowed_calls:']],
+    ['deepSleepRefusal', input.deepSleepRefusal, ['DENIED[DEEP_SLEEP_NO_ASK]', 'blocked_tool:', 'phase:', 'next_allowed_calls:']],
+    ['subagentRefusal', input.subagentRefusal, ['DENIED[SUBAGENT_REPORT_TO_PARENT]', 'blocked_tool:', 'phase:', 'next_allowed_calls:']],
   ];
   for (const [key, value, fields] of extra) {
     if (value === undefined) continue;
@@ -303,6 +371,7 @@ export function lintPrompts(input = {}) {
   checkOrderInvariant(input, violations);
   checkSingleShellSource(input, violations);
   checkPolicyCoverage(input, violations);
+  checkGatePolicyAlignment(input, violations);
   checkNoConflictPatch(input, violations);
   checkStructuredDenial(input, violations);
   return violations;
@@ -325,7 +394,7 @@ export async function collectPromptInputs(rootDir = defaultRepoRoot()) {
   const load = rel => import(pathToFileURL(join(root, rel)).href);
   const read = rel => readFileSync(join(root, rel), 'utf8');
 
-  const [phaseMod, planMod, planTextMod, planRuntimeMod, taskTextMod, taskGateMod, policyMod, gateMod, controlMod] = await Promise.all([
+  const [phaseMod, planMod, planTextMod, planRuntimeMod, taskTextMod, taskGateMod, policyMod, gateMod, controlMod, envMod, denialsMod] = await Promise.all([
     load('lib/plan/phase-rules.mjs'),
     load('lib/plan/plan-gate.mjs'),
     load('lib/plan/plan-text.mjs'),
@@ -335,6 +404,8 @@ export async function collectPromptInputs(rootDir = defaultRepoRoot()) {
     load('lib/interaction/unconfirmed-policy.mjs'),
     load('lib/interaction/gate.mjs'),
     load('lib/tasks/execution-control.mjs'),
+    load('lib/environment/env-context.mjs'),
+    load('lib/tasks/task-denials.mjs'),
   ]);
 
   const projectContextSrc = read('lib/project/project-context.mjs');
@@ -355,6 +426,10 @@ export async function collectPromptInputs(rootDir = defaultRepoRoot()) {
   const unavailableRefusal = taskGateMod.UNAVAILABLE;
   const cardWaitsRefusal = gateMod.CARD_WAITS;
   const heldRefusal = controlMod.HELD;
+  const envProbe = envMod.createEnvContextProbe({ env: {}, readFile: () => '', homedir: '' });
+  const envContext = envMod.formatEnvContext(envProbe.get(), envMod.DEFAULT_ENV_CONTEXT_CONFIG);
+  const deepSleepRefusal = denialsMod.deepSleepNoAskDenial({ name: 'ui_card' });
+  const subagentRefusal = denialsMod.subagentReportDenial({ name: 'ui_card' }, 'report to the parent');
 
   return {
     phaseRules,
@@ -367,7 +442,11 @@ export async function collectPromptInputs(rootDir = defaultRepoRoot()) {
     unavailableRefusal,
     cardWaitsRefusal,
     heldRefusal,
-    totalSections: phaseRules.length + planGate.length + taskGuidance.length + pendingRefusal.length,
+    deepSleepRefusal,
+    subagentRefusal,
+    envContext,
+    envContextOrder: envMod.ENV_CONTEXT_ORDER,
+    totalSections: phaseRules.length + planGate.length + taskGuidance.length + pendingRefusal.length + envContext.length,
     phaseRulesOrder: phaseMod.PHASE_SECTION_ORDER,
     planGateOrder: planMod.SECTION_ORDER,
     projectCardsOrder: extractNumericConst(projectContextSrc, 'SECTION_ORDER'),
@@ -430,6 +509,13 @@ function formatTable(input) {
       '-',
       '-',
       '-',
+    ],
+    [
+      'envContext',
+      String(asText(input.envContext).length),
+      `<= ${BUDGETS.envContext}`,
+      String(input.envContextOrder ?? '-'),
+      input.envContext === undefined ? '-' : (asText(input.envContext).length <= BUDGETS.envContext ? 'OK' : 'OVER'),
     ],
     [
       'totalSections',

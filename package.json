@@ -128,7 +128,8 @@
     "prepack": "npm run check && npm test",
     "sync:snapshot": "node scripts/sync-snapshot.mjs",
     "test:tui": "node --import ./scripts/tui-local.mjs --test tui/test/*.test.mjs",
-    "check:tui": "node tui/scripts/check-manifest.mjs"
+    "check:tui": "node tui/scripts/check-manifest.mjs",
+    "bump:version": "node scripts/bump-version.mjs"
   },
   "peerDependencies": {
     "@deepseek-ai/dsh-base": ">=0.2.2-rc.1",

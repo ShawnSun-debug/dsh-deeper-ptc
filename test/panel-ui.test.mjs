@@ -1293,6 +1293,10 @@ test('the shared board section shows stats, filters tickets and expands their de
   const calls = [];
   const fetch = async (url, options) => { calls.push({ url, options }); return { ok: true, status: 200, json: async () => board }; };
   const f = fixture({ snapshot: windows(), localeId: 'en', browser: { fetch } });
+  const errors = [];
+  const originalError = console.error;
+  console.error = (...args) => { errors.push(args.map(String).join(' ')); };
+  try {
   await withPanel(f, {}, async view => {
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
     const boardView = () => view.root.findByProps({ 'aria-label': 'Shared board' });
@@ -1327,4 +1331,8 @@ test('the shared board section shows stats, filters tickets and expands their de
     assert.match(visibleText(boardView()), /Open/u);
     assert.match(visibleText(boardView()), /Claimed/u);
   });
+  } finally {
+    console.error = originalError;
+  }
+  assert.deepEqual(errors.filter(message => message.includes('unique "key" prop')), [], 'React must not warn about missing list keys');
 });
