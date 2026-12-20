@@ -1,5 +1,19 @@
 # Changelog
 
+## 4.0.6 — 2026-12-20
+
+- **模块拆分与跨平台 CI（#58）。** 完成 v4 基线上的 #38–#50 遗留优化与回归测试：客户端 i18n、styles、panel-sections、apply 拆分（`lib/client.js` 506 KB → 475 KB），四个服务端大模块拆分并保留兼容再导出，跨平台契约快照比较、Windows 路径规范化、DSH 0.3.0 parity 适配与热更新兼容；新增 Ubuntu + Windows（Node 24）GitHub Actions CI。
+
+- **Module split and cross-platform CI (#58).** Completes the remaining #38–#50 optimizations and regression tests on the v4 baseline: client i18n/styles/panel-sections/apply splits (`lib/client.js` 506 KB → 475 KB), four server module splits with compatibility re-exports, cross-platform contract comparison, Windows path normalization, DSH 0.3.0 parity adapters and hot-update compatibility; adds GitHub Actions CI on Ubuntu + Windows (Node 24).
+
+- **`env-context` 的 Windows 探测、KV Cache 稳定与设置页实时预览（PR #59）。** `defaultExec` 始终 `windowsHide: true`，win32 下 npm 批处理经 `cmd.exe /d /s /c` 白名单包装、`gh` 直接执行；`detectNpmAuth` 无 token 时短路跳过 `npm whoami`。`hardware.summary` 移除实时空闲内存并新增 `hardware.displaySummary`；`installEnvContext` 按 `session.id` 冻结注入前缀（FIFO 上限 512），成功 `compaction/end` 后失效，无 id 时实时渲染并返回 disposer。设置页用 `renderClientPreview` 随开关与草稿实时更新预览，补未保存提示、单行清空、4 个中英文 i18n 键与样式；重建客户端与契约快照。
+
+- **Windows-safe `env-context` probes, frozen prompt prefix and live settings preview (#59).** `defaultExec` always sets `windowsHide: true`; on win32 npm batch probes run through a whitelisted `cmd.exe /d /s /c` wrapper while `gh` stays direct; `detectNpmAuth` short-circuits `npm whoami` when no token is configured. `hardware.summary` drops live free memory and gains `hardware.displaySummary`; `installEnvContext` freezes the injected prefix per `session.id` (FIFO cap 512), invalidates after a successful `compaction/end`, renders live without an id and returns a disposer. The settings page renders `renderClientPreview` from current switches and drafts, adds an unsaved hint, per-row Clear, four zh/en keys and styles, and rebuilds the client bundle and contract snapshot.
+
+- **门禁对齐、Prompt Lint 补全、看板 key 警告修复与发版脚本（PR #65）。** `CARD_WAITS` 的 `mutating` 集合补齐 `plugin_manager`、`job_kill`、`present`、`timeline_tree`、`timeline_reply`，并将 `board` 的写操作（含未知 action）纳入拒绝；结构化拒绝辅助函数抽取到 `task-denials.mjs` 并接入 deep sleep 与 subagent 交互；`check-prompt-lint` 新增 `envContextOrder` 顺序与长度预算、两个新拒绝字段校验与 `gate-policy-alignment` 一致性规则；修复 SharedBoard 时间线的 React key 警告并新增回归测试；新增 `scripts/bump-version.mjs`（7 文件版本同步、`--dry-run`、`--check`、原子写与回滚）及测试。
+
+- **CARD_WAITS gate alignment, prompt lint coverage, board key fix and version bump script (#65).** The `mutating` set now covers `plugin_manager`, `job_kill`, `present`, `timeline_tree` and `timeline_reply`, and `board` writes (plus unknown actions) are refused while a card waits; structured denial helpers move into `task-denials.mjs` and feed deep sleep and subagent interaction; `check-prompt-lint` gains the `envContextOrder` order and length budget checks, the two new denial-field checks and the `gate-policy-alignment` rule; the SharedBoard timeline no longer warns about missing React keys (with a regression test); and a new `scripts/bump-version.mjs` syncs the seven version files with `--dry-run`, `--check`, atomic writes and rollback.
+
 ## 4.0.5 — 2026-12-19
 
 - **可配置的对话前环境信息注入与移除 SSH 支持（#54）。** 新增 `lib/environment/env-context.mjs` 与 `lib/environment/env-context-routes.mjs`，在每次对话开始前非阻塞注入运行环境基准（系统与 Node 版本、CPU/内存性能与 tier、GitHub 登录态与账号、npm 登录态与账号），绝不读取、回传或注入真实 token 值（仅检测存在性与公开账号名）。新增设置页控制区（`src/client/env-context-settings.js`），支持总开关、重新检测、逐项独立开关与覆盖文本、额外备注及预览，补全中英文 i18n 与样式。同时彻底移除 SSH 连接模块 `lib/environment/ssh.mjs` 及相关配置、提示词段、活动追踪（兼容忽略历史持久化 `ssh` 字段）、侧边栏 UI、文档与测试。
