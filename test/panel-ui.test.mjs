@@ -692,6 +692,10 @@ test('env-context settings preview follows switches and drafts, shows the unsave
     await act(async () => { systemSwitch().props.onClick(); await new Promise(resolve => setTimeout(resolve, 0)); });
     assert.match(preview(), /- 系统：linux x64, Node v24\.0\.0/u);
 
+    const toggleSystem = () => view.root.findAllByType('button').filter(node => node.props.className === 'dpt-link dpt-envctx-toggle')[0];
+    assert.equal(view.root.findAllByProps({ 'aria-label': 'envCtxSystem envCtxOverrideLabel' }).length, 0, 'override input starts collapsed when empty');
+    await act(async () => { toggleSystem().props.onClick(); });
+
     const input = () => view.root.findByProps({ 'aria-label': 'envCtxSystem envCtxOverrideLabel' });
     assert.equal(clearButtons().length, 0, 'no clear button before an override is drafted');
     assert.doesNotMatch(text(view), /envCtxUnsaved/u);
@@ -1306,7 +1310,7 @@ test('the shared board section shows stats, filters tickets and expands their de
     assert.deepEqual(stats, ['2', '1', '1', '0']);
     const filters = boardView().findAll(node => node.props.role === 'tab');
     assert.deepEqual(filters.map(node => node.props['aria-selected']), [true, false, false, false]);
-    assert.deepEqual(filters.map(node => node.props.children[0]), ['All', 'Open', 'Claimed', 'Done']);
+    assert.deepEqual(filters.map(node => node.findByProps({ className: 'dpt-board-stat-label' }).props.children), ['All', 'Open', 'Claimed', 'Done']);
     assert.match(visibleText(boardView()), /接续实现 X/u);
     assert.match(visibleText(boardView()), /by 前一个对话/u);
     assert.match(visibleText(boardView()), /by this conversation/u, 'a ticket from this conversation says so');
@@ -1335,4 +1339,32 @@ test('the shared board section shows stats, filters tickets and expands their de
     console.error = originalError;
   }
   assert.deepEqual(errors.filter(message => message.includes('unique "key" prop')), [], 'React must not warn about missing list keys');
+});
+
+test('panel sections collapse individually, remember state, and reset layout restores defaults', async () => {
+  const storage = new Map();
+  const f = fixture({ snapshot: windows(), storage });
+  await withPanel(f, {}, async view => {
+    const foldOf = key => view.root.find(node => node.props?.className === 'dpt-sortable' && node.props['data-key'] === key)
+      .find(node => node.props?.className === 'dpt-fold-btn');
+    const wrapperOf = key => view.root.find(node => node.props?.className === 'dpt-sortable' && node.props['data-key'] === key);
+    const resetButtons = () => view.root.findAll(node => node.props?.className === 'dpt-panel-foot');
+    assert.equal(resetButtons().length, 0, 'no reset link while order and fold state are default');
+    assert.equal(foldOf('environment').props['aria-expanded'], true);
+    await act(async () => { foldOf('environment').props.onClick(); });
+    assert.equal(foldOf('environment').props['aria-expanded'], false);
+    assert.equal(wrapperOf('environment').props['data-collapsed'], '');
+    assert.deepEqual(JSON.parse(storage.get('dsh-deeper-ptc:panel-collapsed-sections')), ['environment']);
+    assert.equal(resetButtons().length, 1, 'reset link appears once a section is collapsed');
+    // Reorder a section as well, then reset layout to restore both order and expansion.
+    const grip = wrapperOf('tools').find(node => node.props?.className === 'dpt-grip');
+    await act(async () => { grip.props.onKeyDown({ key: 'ArrowUp', preventDefault() {} }); });
+    assert.equal(sections(view)[7], 'toolsSection');
+    await act(async () => { resetButtons()[0].findByType('button').props.onClick(); });
+    assert.equal(foldOf('environment').props['aria-expanded'], true);
+    assert.equal(wrapperOf('environment').props['data-collapsed'], undefined);
+    assert.deepEqual(JSON.parse(storage.get('dsh-deeper-ptc:panel-collapsed-sections')), []);
+    assert.equal(sections(view)[8], 'toolsSection', 'default order restored');
+    assert.equal(resetButtons().length, 0, 'reset link hides again when back at default');
+  });
 });

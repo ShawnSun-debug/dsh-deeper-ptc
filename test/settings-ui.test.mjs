@@ -253,12 +253,17 @@ test('the skill manager lists skills and switches model visibility', async () =>
     const saved = calls.find(call => call.url === '/deeper-ptc/skills/set');
     assert.ok(saved, 'the switch saves through the plugin route');
     assert.deepEqual(JSON.parse(saved.init.body), { name: 'dsh-doc', hidden: false });
+    assert.match(JSON.stringify(view.toJSON()), /已启用 3\/3/u, 'enabled count updates after toggling a skill on');
+    const sourcePills = () => view.root.findAllByType('button').filter(node => node.props.className === 'dpt-filter-pill');
+    assert.deepEqual(sourcePills().map(node => node.props.children), ['全部', '插件内置', 'DSH 内置', '其他']);
+    await act(async () => { sourcePills()[1].props.onClick(); });
+    assert.equal(view.root.findAllByProps({ className: 'dpt-skill-row' }).length, 1, 'filtering by plugin shows only plugin skills');
   } finally {
     await act(async () => { view.unmount(); });
   }
 });
 
-test('the settings page switches between the basic, skill and card modules', async () => {
+test('the settings page switches between the five focused modules and links sounds master switch', async () => {
   const entries = new Map([['settings.section', []]]);
   const fixture = setup('win32', 'zh', entries, {
     fetch: async () => ({ ok: true, json: async () => ({ skills: [], origin: 'builtin' }) }),
@@ -269,18 +274,27 @@ test('the settings page switches between the basic, skill and card modules', asy
   try {
     const tabs = () => view.root.findAll(node => node.props.role === 'tab');
     const panels = () => view.root.findAll(node => node.props.role === 'tabpanel');
-    assert.deepEqual(tabs().map(tab => tab.props.children), ['基础设置', 'Skill 管理', '卡片功能管理']);
-    assert.deepEqual(tabs().map(tab => tab.props['aria-selected']), [true, false, false]);
-    assert.deepEqual(panels().map(panel => panel.props.hidden), [false, true, true]);
-    assert.ok(panels()[0].findAllByType('select').length > 0, 'the basic module holds the environment form');
+    assert.deepEqual(tabs().map(tab => tab.props.children), ['环境', '功能与卡片', '声音与通知', 'Skill 管理', '外观与诊断']);
+    assert.deepEqual(tabs().map(tab => tab.props['aria-selected']), [true, false, false, false, false]);
+    assert.deepEqual(panels().map(panel => panel.props.hidden), [false, true, true, true, true]);
+    assert.ok(panels()[0].findAllByType('select').length > 0, 'the environment tab holds the environment form');
     await act(async () => tabs()[1].props.onClick());
-    assert.deepEqual(tabs().map(tab => tab.props['aria-selected']), [false, true, false]);
-    assert.deepEqual(panels().map(panel => panel.props.hidden), [true, false, true]);
-    assert.ok(panels()[1].findAllByType('p').length > 0, 'the skill module keeps its own content mounted');
+    assert.deepEqual(panels().map(panel => panel.props.hidden), [true, false, true, true, true]);
+    assert.equal(panels()[1].findAllByProps({ role: 'switch' }).length, 11, 'the features tab holds modes (2) and card feature trees (9)');
     await act(async () => tabs()[2].props.onClick());
-    assert.deepEqual(panels().map(panel => panel.props.hidden), [true, true, false]);
-    assert.equal(panels()[2].findAllByProps({ role: 'switch' }).length, 9, 'the card module holds the feature tree: cards, questions, tasks, deep sleep, proposals, mobile, notice answers, project cards, shared board');
+    assert.deepEqual(panels().map(panel => panel.props.hidden), [true, true, false, true, true]);
+    const soundsMaster = () => panels()[2].findAllByProps({ role: 'switch' })[0];
+    const volumeRange = () => panels()[2].findAll(node => node.type === 'input' && node.props.type === 'range')[0];
+    assert.equal(volumeRange().props.disabled, false);
+    await act(async () => { soundsMaster().props.onClick(); });
+    assert.equal(volumeRange().props.disabled, true, 'turning sounds off disables sound controls');
+    assert.match(JSON.stringify(view.toJSON()), /提示音总开关已关闭/u);
+    await act(async () => tabs()[3].props.onClick());
+    assert.deepEqual(panels().map(panel => panel.props.hidden), [true, true, true, false, true]);
+    assert.ok(panels()[3].findAllByType('p').length > 0, 'the skill module keeps its own content mounted');
+    await act(async () => tabs()[4].props.onClick());
+    assert.deepEqual(panels().map(panel => panel.props.hidden), [true, true, true, true, false]);
     await act(async () => tabs()[0].props.onKeyDown({ key: 'ArrowRight', preventDefault() {} }));
-    assert.deepEqual(tabs().map(tab => tab.props['aria-selected']), [false, true, false]);
+    assert.deepEqual(tabs().map(tab => tab.props['aria-selected']), [false, true, false, false, false]);
   } finally { await act(async () => view.unmount()); }
 });

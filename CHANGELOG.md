@@ -1,5 +1,19 @@
 # Changelog
 
+## 4.1.0 — 2026-12-20
+
+- **侧边栏 IDE 紧凑视觉底座与设置页卡片化/对齐修复（PR #66）。** 新增明/暗私有语义 token（`--dpt-surface-subtle`、`--dpt-surface-active`、`--dpt-hover-bg`、`--dpt-border-strong`，不改动宿主 `--dsw-*`）；侧边栏启用 `container-type: inline-size`，共享看板断点改为 `@container`，统一子代理/后台任务/输出文件行高（`28px`）并补齐 `[data-on]` 激活态左描边；增强暗色悬浮侧栏边框与阴影。设置页新增 `.dpt-settings-card` 与 `.dpt-form-*` 公共样式，移除内联样式并修复 `.dpt-sound-source` 14px 左缩进错位。
+
+- **IDE sidebar visual base, settings cards and alignment fixes (#66).** Adds light/dark private semantic tokens (`--dpt-surface-subtle`, `--dpt-surface-active`, `--dpt-hover-bg`, `--dpt-border-strong`) without touching host `--dsw-*` tokens; enables `container-type: inline-size` on the sidebar, switches board stats to `@container`, unifies subagent/job/output row heights (`28px`), adds `[data-on]` active accent stripes, and strengthens floating sidecar dark-mode shadows. Adds `.dpt-settings-card` and shared `.dpt-form-*` classes, replaces inline styles, and fixes the 14px `.dpt-sound-source` misalignment in Settings.
+
+- **设置页 5 Tab 结构重组与子模块交互升级（PR #68）。** 设置页拆分为 5 个聚焦 Tab：`环境` / `功能与卡片` / `声音与通知` / `Skill 管理` / `外观与诊断`（切换保持草稿与筛选）。`EnvContextSettings` 覆盖项改为按需展开（已有值自动展开）并折叠额外备注；功能依赖树分组卡片化，增加竖线连接与紧凑受限胶囊；`SoundSettings` 与 `sounds` 总开关联动并改为双列音源布局；`SkillsSettingsSection` 新增来源筛选胶囊、启用计数徽章与关闭态弱化（保持描述完整换行无截断）。
+
+- **Five-tab Settings layout and sub-module UX upgrades (#68).** Splits Settings into five focused tabs (`Environment`, `Features`, `Sounds`, `Skills`, `Appearance`) while keeping drafts and filters mounted across switches. Collapses `EnvContextSettings` overrides behind a Customize toggle (auto-opened when overridden) and folds extra notes; groups feature trees into cards with connector lines and compact blocked pills; links `SoundSettings` to the `sounds` master switch with a two-column source grid; adds source filter pills, an enabled count badge, and dimmed hidden rows to `SkillsSettingsSection` (keeping descriptions unwrapped).
+
+- **极简紧凑 IDE 侧边栏折叠、看板合一与窄宽自适应（PR #69）。** 每个侧边栏区块新增独立折叠/展开按钮（持久化至 `dsh-deeper-ptc:panel-collapsed-sections`），纯 CSS 折叠保留单行标题与状态；左侧拖拽手柄常态柔和、悬停/聚焦显现，仅在排序或折叠偏离默认时在底部显示「恢复默认布局」。共享看板合并统计卡与筛选 pill 为 4 个可点击统计筛选卡，简介收入标题 tooltip 并统一刷新链接；执行环境在窄容器下 4+ 选项自动折为 2 行网格。
+
+- **Compact IDE sidebar collapse, unified board tabs and responsive env grid (#69).** Adds per-section fold/expand toggles persisted in `dsh-deeper-ptc:panel-collapsed-sections`, keeping single-line headers when collapsed; integrates subtle drag grips on the left rail and shows a conditional `Reset layout` footer link only when customized. Merges shared board stats and filter pills into four clickable stat-filter tabs, moves the intro to a header tooltip, unifies the refresh link, and wraps 4+ environment options into a 2-row grid in narrow sidebars.
+
 ## 4.0.6 — 2026-12-20
 
 - **模块拆分与跨平台 CI（#58）。** 完成 v4 基线上的 #38–#50 遗留优化与回归测试：客户端 i18n、styles、panel-sections、apply 拆分（`lib/client.js` 506 KB → 475 KB），四个服务端大模块拆分并保留兼容再导出，跨平台契约快照比较、Windows 路径规范化、DSH 0.3.0 parity 适配与热更新兼容；新增 Ubuntu + Windows（Node 24）GitHub Actions CI。
