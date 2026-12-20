@@ -222,12 +222,14 @@ test('resolvePhase and renderPhaseRules dynamically prune rules with fail-closed
   let waiting = false;
   installPhaseRules(h.ctx, { enabled: () => true, tasks: { api: { read: () => state } }, awaiting: () => waiting });
   const textFn = h.sections.get(PHASE_SECTION_NAME).text;
-  assert.equal(textFn({ agent: deepPtc }), PHASE_CONFIRMED_RULES);
+  // Dynamic phase transitions now emit through deeper-ptc:phase-state (registerPart),
+  // so the systemPrompt section stays static at PHASE_RULES for KV caching.
+  assert.equal(textFn({ agent: deepPtc }), PHASE_RULES);
   waiting = true;
-  assert.equal(textFn({ agent: deepPtc }), PHASE_WAITING_RULES);
+  assert.equal(textFn({ agent: deepPtc }), PHASE_RULES);
   waiting = false;
   state = heldConfirmedState;
-  assert.equal(textFn({ agent: deepPtc }), PHASE_HOLD_RULES);
+  assert.equal(textFn({ agent: deepPtc }), PHASE_RULES);
   state = pendingState;
   assert.equal(textFn({ agent: deepPtc }), PHASE_RULES);
 });

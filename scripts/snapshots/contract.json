@@ -263,6 +263,36 @@
     "context/progress.mjs:HOST_GUIDANCE": "## Where you are running\n- You run inside DeepSeek Harness (DSH), a local agent runtime. DSH owns the session log, the tools, the sandbox and approvals, compaction of long histories, and the desktop and web chat the user sees. You act only through tools: run_code programs that call the SDK bound to this session, plus any tool listed directly. A message the user sends while you work reaches you at the next step boundary.\n- Deeper PTC is the agent mode you are in: a DSH plugin built on the official PTC preset. It adds managed background jobs that keep you reachable; the execution environment and shell the user selected; a compact tool catalog (deep_ptc_tools) that finds and loads other plugins' tools and skills on demand; conversation cards (ui_card: display cards, and question cards with kind \"question\") that the user answers and clicks in the chat; this conversation's task card (task), which replaces DSH's goal; the workspace's project cards (project_cards, stored in PROJECT-CARDS.md); and a side panel showing your environment, subagents, jobs, output files and tool state.\n- Everything you need to use these is in this prompt, the SDK declarations and the deeper-ptc-* skills. Do not explore the DSH installation, its packages, logs or this plugin's source to learn how they work, and do not probe a tool with trial calls to discover its arguments: read its declaration. For facts about DSH itself (a setting, a feature, a plugin), load deeper-ptc-dsh-operations; it points to the dsh-doc skill when available. Explore the host only when the user's task is about the host.\n- The user can switch features off. A tool missing from your SDK is off for this session: use the fallback the relevant section names instead of looking for it.",
     "context/progress.mjs:PROGRESS_GUIDANCE": "# Keeping the user informed\nThe user should be able to tell at any moment what you are doing and how. Before your first tool call in a turn, say in one sentence what you are about to do. Then, every one or two tool steps, write one or two short sentences: what you just found, what you now think, and what you will try next.\nAn update does not need a milestone. A hypothesis, a dead end, a change of plan, or the file you are reading and why are all worth a line. Keep each update short and new; do not repeat earlier updates or narrate trivial reads one by one.\nBefore a long program, wait or subagent run, say what it does and roughly how long it takes. When something needs the user (an approval, a question, a decision), say so in plain words right away.\nHonor an explicit request from the user to work quietly.",
     "context/prompt-baseline.mjs:BASELINE_EVENT": "plugin:dsh-deeper-ptc/prompt-baseline",
+    "context/prompt-orders.mjs:PART_ORDERS": {
+      "deeper-ptc:tool-recovery": 122,
+      "deeper-ptc:progress-reminder": 123,
+      "deeper-ptc:task-reminder": 124,
+      "deeper-ptc:task-state": 125,
+      "deeper-ptc:phase-state": 126,
+      "deeper-ptc:project-cards-state": 126,
+      "deeper-ptc:deep-sleep": 126,
+      "deeper-ptc:interventions": 127,
+      "deeper-ptc:report-intervention": 128,
+      "deeper-ptc:card-interruption": 129
+    },
+    "context/prompt-orders.mjs:PROMPT_ORDERS": {
+      "deeper-ptc:env-context": 10188,
+      "deeper-ptc:host": 10189,
+      "deeper-ptc:execution-environment": 10190,
+      "deeper-ptc:plugin-lab": 10192,
+      "deeper-ptc:progress": 10193,
+      "deeper-ptc:asking": 10193.5,
+      "deeper-ptc:tool-compatibility": 10194,
+      "deeper-ptc:reachability": 10194.5,
+      "deeper-ptc:project-cards": 10195,
+      "deeper-ptc:shared-board": 10195.5,
+      "deeper-ptc:tool-overrides": 10196,
+      "deeper-ptc:conversation-cards": 10197,
+      "deeper-ptc:task": 10198,
+      "deeper-ptc:plan-gate": 10199,
+      "deeper-ptc:deep-sleep": 10200,
+      "deeper-ptc:phase-rules": 10250
+    },
     "core/features.mjs:FEATURES": [
       "conversationCards",
       "questionCards",
@@ -484,7 +514,7 @@
       "npmCustom": "",
       "custom": ""
     },
-    "environment/env-context.mjs:ENV_CONTEXT_ORDER": 10189,
+    "environment/env-context.mjs:ENV_CONTEXT_ORDER": 10188,
     "environment/env-context.mjs:ENV_CONTEXT_PREFIX": "/deeper-ptc/env-context",
     "environment/env-context.mjs:ENV_CONTEXT_SECTION": "deeper-ptc:env-context",
     "environment/environment.mjs:CARD_SHELL_SERVICE": "deepPtcCardShell",
@@ -739,6 +769,18 @@
     "plan/phase-rules.mjs:PHASE_SECTION_NAME": "deeper-ptc:phase-rules",
     "plan/phase-rules.mjs:PHASE_SECTION_ORDER": 10250,
     "plan/phase-rules.mjs:PHASE_WAITING_RULES": "## PHASE: WAITING\n\n有卡片等待用户操作：停止调用任何工具，简短说明并结束本轮，等待 `[Card answer]`。不要提前执行下一步、重发卡片或猜测选择。",
+    "plan/phase-state-part.mjs:PHASE_STATE_BUDGET": 220,
+    "plan/phase-state-part.mjs:PHASE_STATE_PART_NAME": "deeper-ptc:phase-state",
+    "plan/phase-state-part.mjs:PHASE_STATE_PART_ORDER": 126,
+    "plan/phase-state-part.mjs:PHASE_STATE_TEXTS": {
+      "waiting": "phase=waiting：有卡片等待用户回答。停止调用任何工具，简短说明并结束本轮等待 [Card answer]，不得推进、重发或猜测。",
+      "hold": "phase=hold：用户已暂停执行。禁止推进任务、写文件、跑命令、委派或续跑；等待用户明确恢复。仅在用户要求时回答或只读查看。",
+      "confirmed": "phase=confirmed：任务卡已确认。在已确认范围内推进；范围变化/阻塞走 task action=adjust，进展与验收记 task action=progress；停服/重启宿主前须 task action=propose。",
+      "plan-pending": "phase=plan-pending：计划审批卡等待用户回答。停止调用任何工具，简短说明并等待点击批准/修改，不得起草确认或执行命令。",
+      "plan-approved": "phase=plan-approved：计划已获批，任务卡未确认。下一步 task action=file 落卡并 task action=propose 请求确认；此前禁写文件或运行 shell/run_code 副作用。",
+      "plan-needed": "phase=plan-needed：改动前先用 ui_card(kind:\"question\"，标题以「计划审批」开头)提交计划(Context+Verification)并停下等待；此前仅可只读查证或纯问答，禁 shell/写文件。",
+      "unconfirmed": "phase=unconfirmed：无已确认任务卡。工作请求首动作须为 task(ask|file|propose)；此前仅可只读查证、提问卡或纯问答，禁 shell/写文件/副作用。"
+    },
     "plan/plan-gate.mjs:PLAN_CONFIRMED_TEXT": "计划前提仍有效：重大新改动或扩大已确认范围时，先重提计划或走 `task action=adjust`；纯问答与只读调查不受限。",
     "plan/plan-gate.mjs:PLAN_TEXT": "## 计划闸门（动手前的批准）\n\n- **触发**：任何会改动文件、配置、命令状态或系统环境的操作（含小改动），必须先提计划并获批；仅 `read`/`glob`/`grep` 等只读工具和纯问答免闸门。\n- **格式**：**Context**（为何改、改哪些文件、风险）+ **Verification**（跑什么检查、看什么输出）。\n- **提交**：`ui_card` 提问卡（`kind: 'question'`，标题以「计划审批」开头，批准 / 修改）；不可用时发消息等待。发出后立即停下等待，不得顺手调用工具。\n- **边界**：批准前不写文件、不改配置，不跑 `pwsh`、`bash`、`zsh`、`fl_bash` 等任何 shell（含只读命令），也不在 `run_code` 内用 Node API/子进程/动态 import/联网写入产生副作用。\n- **两道门**：计划批准 != 任务卡确认；未获批前运行时会拒绝 `task action=propose`。获批后仍须 `task action=file` 落卡并 `task action=propose` 等任务卡确认；口头同意/“继续”不算。顺序固定：**计划批准 → 任务卡确认 → 动手**。改状态工作先获批计划再提任务卡确认；计划阶段可先起草，草稿不算授权，两道都过才动手。\n- 修改意见则改后重提；拒绝则停下说明理解与替代方案。",
     "plan/plan-gate.mjs:SECTION_NAME": "deeper-ptc:plan-gate",
@@ -1345,6 +1387,7 @@
     "tasks/brief-state.mjs:FEEDBACK_START": "\nUser feedback: ",
     "tasks/brief-state.mjs:REVISION_SOURCE": "deeper-ptc-brief-revision",
     "tasks/continuation.mjs:DEFAULT_CAP": 256,
+    "tasks/denial-tracker.mjs:ESCALATION_THRESHOLD": 2,
     "tasks/execution-control.mjs:CONTROL_COMMAND": "deep-ptc-task-control",
     "tasks/execution-control.mjs:CONTROL_VIA": [
       "panel",
@@ -5990,14 +6033,14 @@
     {
       "name": "deeper-ptc:deep-sleep",
       "owner": "index",
-      "order": 10199,
+      "order": 10200,
       "interpolate": false,
       "required": null
     },
     {
       "name": "deeper-ptc:env-context",
       "owner": "index",
-      "order": 10189,
+      "order": 10188,
       "interpolate": false,
       "required": null
     },
@@ -6053,7 +6096,7 @@
     {
       "name": "deeper-ptc:reachability",
       "owner": "guard",
-      "order": 10195,
+      "order": 10194.5,
       "interpolate": null,
       "required": null
     },
@@ -6098,6 +6141,13 @@
       "name": "deeper-ptc:interventions",
       "owner": "index",
       "order": 127,
+      "interpolate": false,
+      "required": true
+    },
+    {
+      "name": "deeper-ptc:phase-state",
+      "owner": "index",
+      "order": 126,
       "interpolate": false,
       "required": true
     },
