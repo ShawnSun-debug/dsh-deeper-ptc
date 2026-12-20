@@ -4,8 +4,13 @@ export function themeSounds() {
 @media (prefers-reduced-motion:reduce){
 }
 .dpt-range{width:100%;accent-color:var(--dpt-accent,#3370ff)}
+.dpt-sound-settings{display:flex;flex-direction:column;gap:12px}
+.dpt-sound-settings[data-disabled]>.dpt-side-section,.dpt-sound-settings[data-disabled]>.dpt-sound-sources{opacity:.48}
+.dpt-sound-off-note{margin:0;padding:6px 10px;border-radius:7px;background:color-mix(in srgb,var(--dsw-alias-state-warn-primary,#b45309) 9%,transparent);color:var(--dsw-alias-state-warn-primary,#b45309)}
+.dpt-sound-sources{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media (max-width:520px){.dpt-sound-sources{grid-template-columns:minmax(0,1fr)}}
 .dpt-sound-source{padding:0;display:flex;flex-direction:column;gap:5px}
-.dpt-sound-source-row{display:flex;gap:8px;align-items:center}
+.dpt-sound-source-row{display:flex;gap:6px;align-items:center}
 .dpt-sound-select{flex:1;min-width:0;height:28px;border-radius:7px;border:1px solid var(--dpt-line,#e3e7ee);background:var(--dsw-alias-bg-base,#fff);color:inherit;font:inherit;font-size:12px;padding:0 8px}
 .dpt-sound-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
 .dpt-sound-item{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 8px;border-radius:7px;border:.5px solid var(--dpt-line,#e3e7ee);background:var(--dsw-alias-bg-base,#fff)}

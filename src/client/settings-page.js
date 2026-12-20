@@ -167,13 +167,21 @@ export function createSettingsPage({ React, h, tf, appearancePlugin, getEffects,
     const blocked = features.blockedBy(name);
     return h('div', { className: 'dpt-feature', 'data-depth': depth || undefined, 'data-blocked': blocked ? '' : undefined },
       h(ToggleRow, { form, t, setting: name, labelKey, hintKey, on: features.own(name), locked: blocked !== undefined }),
-      blocked ? h('p', { className: 'dpt-side-note dpt-feature-blocked' }, tf(t, 'featureBlocked', { parent: t(FEATURE_LABELS[blocked][0]) })) : null);
+      blocked ? h('span', { className: 'dpt-feature-blocked' }, tf(t, 'featureBlocked', { parent: t(FEATURE_LABELS[blocked][0]) })) : null);
   }
   const rows = (form, t, list) => list.map(([name, depth]) => h(FeatureRow, { key: name, form, t, name, depth }));
 
   function CardsSettingsSection({ form, t }) {
-    return h(React.Fragment, null, ...rows(form, t, [['conversationCards', 0], ['questionCards', 1], ['taskSystem', 2], ['deepSleep', 3],
-      ['projectProposals', 1], ['mobileCards', 1], ['noticeAnswers', 1], ['projectCards', 0], ['sharedBoard', 1]]));
+    return h(React.Fragment, null,
+      h('section', { className: 'dpt-settings-card', 'aria-label': t('featureGroupConversation') },
+        h('h3', null, t('featureGroupConversation')),
+        h('div', { className: 'dpt-feature-tree' },
+          ...rows(form, t, [['conversationCards', 0], ['questionCards', 1], ['taskSystem', 2], ['deepSleep', 3],
+            ['projectProposals', 1], ['mobileCards', 1], ['noticeAnswers', 1]]))),
+      h('section', { className: 'dpt-settings-card', 'aria-label': t('featureGroupProject') },
+        h('h3', null, t('featureGroupProject')),
+        h('div', { className: 'dpt-feature-tree' },
+          ...rows(form, t, [['projectCards', 0], ['sharedBoard', 1]]))));
   }
 
   const PLACEMENT_LABELS = { auto: 'placementAuto', dock: 'placementDock', toolbar: 'placementToolbar', hidden: 'placementHidden' };
@@ -235,12 +243,21 @@ export function createSettingsPage({ React, h, tf, appearancePlugin, getEffects,
     return t('skillSourceOther');
   }
 
+  function skillSourceGroup(source) {
+    const value = String(source ?? '');
+    if (value === 'plugin' || value === 'bundled') return value;
+    if (value.startsWith('project')) return 'project';
+    if (value.startsWith('user')) return 'user';
+    return 'other';
+  }
+
   function SkillsSettingsSection({ t }) {
     const [rows, setRows] = React.useState(null);
     const [origin, setOrigin] = React.useState('builtin');
     const [failed, setFailed] = React.useState(false);
     const [busy, setBusy] = React.useState('');
     const [query, setQuery] = React.useState('');
+    const [sourceFilter, setSourceFilter] = React.useState('all');
     React.useEffect(() => {
       let live = true;
       if (typeof fetch !== 'function') { setFailed(true); setRows([]); return undefined; }
@@ -265,31 +282,50 @@ export function createSettingsPage({ React, h, tf, appearancePlugin, getEffects,
       } catch { setFailed(true); }
       finally { setBusy(''); }
     }
-    if (rows === null) return h('p', { className: 'dpt-side-note' }, failed ? t('skillsFailed') : t('skillsLoading'));
+    if (rows === null) return h('section', { className: 'dpt-settings-card', 'aria-label': t('skillsSection') },
+      h('p', { className: 'dpt-side-note' }, failed ? t('skillsFailed') : t('skillsLoading')));
     const needle = query.trim().toLowerCase();
-    const shown = rows.filter(row => needle === '' || row.name.toLowerCase().includes(needle)
-      || String(row.description ?? '').toLowerCase().includes(needle));
-    return h(React.Fragment, null,
+    const sources = ['plugin', 'bundled', 'project', 'user', 'other'].filter(group => rows.some(row => skillSourceGroup(row.source) === group));
+    const enabledCount = rows.filter(row => row.hidden !== true).length;
+    const shown = rows.filter(row => (sourceFilter === 'all' || skillSourceGroup(row.source) === sourceFilter)
+      && (needle === '' || row.name.toLowerCase().includes(needle)
+        || String(row.description ?? '').toLowerCase().includes(needle)));
+    return h('section', { className: 'dpt-settings-card', 'aria-label': t('skillsSection') },
+      h('div', { className: 'dpt-settings-card-head' },
+        h('h3', null, t('skillsSection')),
+        rows.length > 0 ? h('span', { className: 'dpt-badge-mini' }, tf(t, 'skillsEnabledCount', { on: enabledCount, total: rows.length })) : null),
       h('p', { className: 'dpt-side-note' }, t('skillsHint'), origin === 'builtin' ? ' ' + t('skillsOriginBuiltin') : ''),
-      rows.length > 6 ? h('input', { className: 'dpt-skill-filter', type: 'search', value: query, placeholder: t('skillsFilter'),
-        onChange: event => setQuery(event.target.value) }) : null,
+      rows.length > 0 ? h('div', { className: 'dpt-skill-toolbar' },
+        rows.length > 6 ? h('input', { className: 'dpt-skill-filter', type: 'search', value: query, placeholder: t('skillsFilter'),
+          onChange: event => setQuery(event.target.value) }) : null,
+        sources.length > 1 ? h('div', { className: 'dpt-skill-sources', role: 'group', 'aria-label': t('skillsSection') },
+          ...['all', ...sources].map(group => h('button', {
+            key: group, type: 'button', className: 'dpt-filter-pill', 'aria-pressed': sourceFilter === group,
+            onClick: () => setSourceFilter(group),
+          }, group === 'all' ? t('skillsFilterAll') : skillSourceLabel(group, t)))) : null) : null,
       shown.length === 0 ? h('p', { className: 'dpt-side-note' }, rows.length === 0 ? t('skillsEmpty') : t('skillsNoMatch')) : null,
-      shown.length === 0 ? null : h('ul', { className: 'dpt-skill-list' }, ...shown.map(row => h('li', { key: row.name, className: 'dpt-skill-row' },
+      shown.length === 0 ? null : h('ul', { className: 'dpt-skill-list' }, ...shown.map(row => h('li', { key: row.name, className: 'dpt-skill-row', 'data-off': row.hidden === true ? '' : undefined },
         h('div', { className: 'dpt-skill-main' },
           h('div', { className: 'dpt-skill-name' }, h('code', null, row.name),
             h('span', { className: 'dpt-skill-source' }, skillSourceLabel(row.source, t)),
             row.modelInvocable === false ? h('span', { className: 'dpt-skill-source' }, t('skillsUserOnly')) : null),
           row.description ? h('p', { className: 'dpt-skill-desc' }, row.description) : null),
         h(SkillSwitch, { on: row.hidden !== true, label: row.name, disabled: busy === row.name, onChange: () => { void toggle(row); } })))),
-      failed ? h('p', { className: 'dpt-side-note', role: 'alert' }, t('skillsFailed')) : null,
+      failed ? h('p', { className: 'dpt-side-note', role: 'alert', 'data-tone': 'error' }, t('skillsFailed')) : null,
       h('p', { className: 'dpt-side-note' }, t('skillsHiddenNote')));
   }
 
-  // The settings page in three modules. Only the active panel is visible; the others stay mounted so
-  // an unsaved environment draft and the skill filter survive a switch.
-  const SETTINGS_TABS = ['basic', 'skills', 'cards'];
+  // Five focused settings modules. Only the active panel is visible; the others stay mounted so
+  // unsaved drafts and filters survive a tab switch.
+  const SETTINGS_TABS = ['env', 'features', 'sounds', 'skills', 'appearance'];
 
-  const SETTINGS_TAB_LABEL = { basic: 'settingsTabBasic', skills: 'settingsTabSkills', cards: 'settingsTabCards' };
+  const SETTINGS_TAB_LABEL = {
+    env: 'settingsTabEnv',
+    features: 'settingsTabFeatures',
+    sounds: 'settingsTabSounds',
+    skills: 'settingsTabSkills',
+    appearance: 'settingsTabAppearance',
+  };
 
   function SettingsTabs({ tab, onChange, t }) {
     const refs = React.useRef([]);
@@ -318,31 +354,54 @@ export function createSettingsPage({ React, h, tf, appearancePlugin, getEffects,
       hidden: tab !== id }, children);
   }
 
-
-  function BasicSettings({ form, t }) {
+  function EnvSettings({ form, t }) {
     return h(React.Fragment, null,
       h('section', { className: 'dpt-settings-card', 'aria-label': t('environment') },
+        h('h3', null, t('environment')),
         form ? h(Card, { form, t }) : h('p', { className: 'dpt-side-note' }, t('readOnly'))),
-      h('section', { className: 'dpt-settings-card', 'aria-label': t('envCtxSection') }, h('h3', null, t('envCtxSection')),
-        form ? h(EnvContextSettings, { form, t }) : h('p', { className: 'dpt-side-note' }, t('readOnly'))),
-      h('section', { className: 'dpt-settings-card', 'aria-label': t('modesSection') }, h('h3', null, t('modesSection')),
-        ...rows(form, t, [['creativeMode', 0], ['virtualDsh', 1]])),
-      h('section', { className: 'dpt-settings-card', 'aria-label': t('soundSection') }, h('h3', null, t('soundSection')),
-        ...rows(form, t, [['sounds', 0], ['notifySound', 1], ['notifyDone', 1]]),
-        h(NotifyPopupRow, { form, t }),
-        h(SoundSettings, { form, t })),
-      h('section', { className: 'dpt-settings-card', 'aria-label': t('appearance') }, h('h3', null, t('appearance')),
-        h(VisualEffectsSection, { t }), h(PanelLocationSection, { t }), h(CapsulePlacementSection, { t })),
+      h('section', { className: 'dpt-settings-card', 'aria-label': t('envCtxSection') },
+        h('h3', null, t('envCtxSection')),
+        form ? h(EnvContextSettings, { form, t }) : h('p', { className: 'dpt-side-note' }, t('readOnly'))));
+  }
+
+  function FeaturesSettings({ form, t }) {
+    return h(React.Fragment, null,
+      h('section', { className: 'dpt-settings-card', 'aria-label': t('modesSection') },
+        h('h3', null, t('modesSection')),
+        h('div', { className: 'dpt-feature-tree' },
+          ...rows(form, t, [['creativeMode', 0], ['virtualDsh', 1]]))),
+      h(CardsSettingsSection, { form, t }));
+  }
+
+  function SoundsSettingsTab({ form, t }) {
+    const soundsOn = useFeatures(form).own('sounds');
+    return h('section', { className: 'dpt-settings-card', 'aria-label': t('soundSection') },
+      h('h3', null, t('soundSection')),
+      h('div', { className: 'dpt-feature-tree' },
+        ...rows(form, t, [['sounds', 0], ['notifySound', 1], ['notifyDone', 1]])),
+      h(NotifyPopupRow, { form, t }),
+      h(SoundSettings, { form, enabled: soundsOn, t }));
+  }
+
+  function AppearanceSettings({ t }) {
+    return h(React.Fragment, null,
+      h('section', { className: 'dpt-settings-card', 'aria-label': t('appearance') },
+        h('h3', null, t('appearance')),
+        h(VisualEffectsSection, { t }),
+        h(PanelLocationSection, { t }),
+        h(CapsulePlacementSection, { t })),
       h(DiagnosticsSection, { t }));
   }
 
   function SettingsPage({ form, t }) {
-    const [tab, setTab] = React.useState('basic');
+    const [tab, setTab] = React.useState('env');
     return h('div', { className: 'dpt-settings' },
       h(SettingsTabs, { tab, onChange: setTab, t }),
-      h(SettingsPanel, { id: 'basic', tab }, h(BasicSettings, { form, t })),
+      h(SettingsPanel, { id: 'env', tab }, h(EnvSettings, { form, t })),
+      h(SettingsPanel, { id: 'features', tab }, h(FeaturesSettings, { form, t })),
+      h(SettingsPanel, { id: 'sounds', tab }, h(SoundsSettingsTab, { form, t })),
       h(SettingsPanel, { id: 'skills', tab }, h(SkillsSettingsSection, { t })),
-      h(SettingsPanel, { id: 'cards', tab }, h(CardsSettingsSection, { form, t })));
+      h(SettingsPanel, { id: 'appearance', tab }, h(AppearanceSettings, { t })));
   }
 
   const SettingsIcon = ({ size = 16 }) => h('svg', { width: size, height: size, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },

@@ -30,7 +30,7 @@ export function createSoundSettings({ React, h, tf, useFormValue, audio }) {
     return peaks;
   };
 
-  function SoundSettings({ form, t }) {
+  function SoundSettings({ form, enabled = true, t }) {
     const storedVolume = useFormValue(form, 'notifyVolume');
     const storedCard = useFormValue(form, 'notifyCardSound');
     const storedDone = useFormValue(form, 'notifyDoneSound');
@@ -43,7 +43,7 @@ export function createSoundSettings({ React, h, tf, useFormValue, audio }) {
     const throttle = React.useRef(0);
     const persist = React.useRef();
 
-    const writable = form?.getSnapshot?.()?.writable !== false && form !== undefined;
+    const writable = enabled && form?.getSnapshot?.()?.writable !== false && form !== undefined;
     const limits = library.limits ?? FALLBACK;
     const cardSound = typeof storedCard === 'string' && storedCard !== '' ? storedCard : 'default';
     const doneSound = typeof storedDone === 'string' && storedDone !== '' ? storedDone : 'default';
@@ -199,14 +199,16 @@ export function createSoundSettings({ React, h, tf, useFormValue, audio }) {
         h('button', { type: 'button', className: 'dpt-btn dpt-btn-primary', disabled: !writable, onClick: () => { void saveDraft(); } }, t('soundSave')),
         h('button', { type: 'button', className: 'dpt-btn', onClick: () => { void discard(); } }, t('soundCancel'))));
 
-    return h('div', { className: 'dpt-sound-settings' },
+    return h('div', { className: 'dpt-sound-settings', 'data-disabled': !enabled ? '' : undefined },
+      !enabled ? h('p', { className: 'dpt-side-note dpt-sound-off-note', role: 'status' }, t('soundMasterOff')) : null,
       h('div', { className: 'dpt-side-section' },
         h('div', { className: 'dpt-side-label' }, h('span', null, t('soundVolume')), h('span', { className: 'dpt-side-note' }, volume + '%')),
         h('input', { type: 'range', className: 'dpt-range', min: 0, max: 100, step: 1, value: volume, disabled: !writable,
           'aria-label': t('soundVolume'), onChange: event => moved(Number(event.target.value)) }),
         h('p', { className: 'dpt-side-note' }, t('soundVolumeHint'))),
-      sourceRow(t('soundCardSource'), 'notifyCardSound', cardSound),
-      sourceRow(t('soundDoneSource'), 'notifyDoneSound', doneSound),
+      h('div', { className: 'dpt-sound-sources' },
+        sourceRow(t('soundCardSource'), 'notifyCardSound', cardSound),
+        sourceRow(t('soundDoneSource'), 'notifyDoneSound', doneSound)),
       library.unavailable ? h('p', { className: 'dpt-side-note' }, t('soundUnavailable')) : null,
       h('div', { className: 'dpt-side-section' },
         h('div', { className: 'dpt-side-label' }, h('span', null, t('soundLibrary'))),
@@ -214,12 +216,12 @@ export function createSoundSettings({ React, h, tf, useFormValue, audio }) {
           : h('ul', { className: 'dpt-sound-list' }, ...library.sounds.map(row => h('li', { key: row.id, className: 'dpt-sound-item' },
             h('span', { className: 'dpt-sound-name' }, row.name),
             h('span', { className: 'dpt-side-note' }, seconds(row.end - row.start) + ' s · ' + bytes(row.size)),
-            h('button', { type: 'button', className: 'dpt-btn', onClick: () => playRow(row, volume) }, t('soundPreview')),
+            h('button', { type: 'button', className: 'dpt-btn', disabled: !enabled, onClick: () => playRow(row, volume) }, t('soundPreview')),
             confirming === row.id
-              ? h('button', { type: 'button', className: 'dpt-btn dpt-btn-danger', onClick: () => { void remove(row.id); } }, t('soundConfirmDelete'))
-              : h('button', { type: 'button', className: 'dpt-btn', onClick: () => setConfirming(row.id) }, t('soundDelete'))))),
+              ? h('button', { type: 'button', className: 'dpt-btn dpt-btn-danger', disabled: !enabled, onClick: () => { void remove(row.id); } }, t('soundConfirmDelete'))
+              : h('button', { type: 'button', className: 'dpt-btn', disabled: !enabled, onClick: () => setConfirming(row.id) }, t('soundDelete'))))),
         h('div', { className: 'dpt-sound-upload' },
-          h('label', { className: 'dpt-btn' }, t('soundUpload'),
+          h('label', { className: 'dpt-btn', 'aria-disabled': !writable || undefined }, t('soundUpload'),
             h('input', { type: 'file', accept: limits.extensions.join(','), style: { display: 'none' }, disabled: !writable, onChange: choose })),
           h('p', { className: 'dpt-side-note' }, tf(t, 'soundUploadHint', { max: Math.round(limits.maxBytes / 1024 / 1024) }))),
         upload === undefined ? null : h('div', { className: 'dpt-sound-progress' },
