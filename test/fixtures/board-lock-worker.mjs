@@ -19,7 +19,10 @@ function reply(value) {
 try {
   const store = createBoardStore({ file: payload.file, ...(payload.lock ? { lock: payload.lock } : {}) });
   waitUntil(payload.startAt ?? 0);
-  if (payload.mode === 'post') {
+  if (payload.mode === 'hold') {
+    reply({ ok: true, pid: process.pid });
+    setInterval(() => {}, 1000);
+  } else if (payload.mode === 'post') {
     const ids = [];
     for (let index = 0; index < payload.count; index++) {
       const ticket = store.post(payload.root, { title: `${payload.prefix} ${index}`, ask: 'hold the lock' }, payload.actor);
