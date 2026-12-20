@@ -643,7 +643,7 @@ Shared board tickets: work a conversation publishes for other conversations in t
     },
     "rev": {
       "type": "integer",
-      "description": "Current ticket rev from get or list; a stale rev is rejected."
+      "description": "Required for claim, update, release, complete and reopen: the current ticket rev from get or list. A missing rev is rejected (TICKET_INVALID); a stale rev is rejected (TICKET_CHANGED) with the current rev."
     }
   }
 }

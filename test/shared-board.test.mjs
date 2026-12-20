@@ -82,8 +82,8 @@ test('invalid tickets and unsupported filters fail with named errors', () => {
   assert.throws(() => store.get(root, 'T404'), error => error.code === 'TICKET_NOT_FOUND');
   const posted = store.post(root, { title: 'x', ask: 'y' }, alice);
   assert.throws(() => store.claim(root, posted.id, bob, { rev: 99 }), error => error.code === 'TICKET_CHANGED' && /current rev 1/u.test(error.message));
-  assert.throws(() => store.complete(root, posted.id, bob, {}), error => error.code === 'TICKET_FORBIDDEN');
-  assert.throws(() => store.reopen(root, posted.id, alice, {}), error => error.code === 'TICKET_STATE');
+  assert.throws(() => store.complete(root, posted.id, bob, { rev: posted.rev }), error => error.code === 'TICKET_FORBIDDEN');
+  assert.throws(() => store.reopen(root, posted.id, alice, { rev: posted.rev }), error => error.code === 'TICKET_STATE');
   assert.throws(() => store.update(root, posted.id, alice, { rev: posted.rev }), /at least one of/u);
 });
 
