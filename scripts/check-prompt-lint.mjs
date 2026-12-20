@@ -22,6 +22,14 @@ export const BUDGETS = Object.freeze({
   taskGuidance: 3800,
   pendingRefusal: 600,
   envContext: 1200,
+  reachability: 600,
+  host: 600,
+  progress: 320,
+  askingWithCards: 450,
+  askingWithoutCards: 450,
+  toolCompatibility: 680,
+  projectCards: 960,
+  fusionPersonaSuffix: 6500,
   totalSections: 18000,
 });
 
@@ -388,20 +396,66 @@ function checkStructuredDenial(input, violations) {
   }
 }
 
+const UNDEFINED_INTERPOLATION_RE = /\b(?:undefined|NaN|Infinity)\b/u;
+const SLIM_BUDGET_KEYS = Object.freeze([
+  'reachability',
+  'host',
+  'progress',
+  'askingWithCards',
+  'askingWithoutCards',
+  'toolCompatibility',
+  'projectCards',
+  'fusionPersonaSuffix',
+]);
+
+function checkNoUndefinedInterpolation(input, violations) {
+  const fields = [
+    'phaseRules', 'planGate', 'planPending', 'planApproved', 'taskGuidance', 'envContext',
+    ...SLIM_BUDGET_KEYS,
+  ];
+  for (const key of fields) {
+    if (input[key] === undefined) continue;
+    const text = asText(input[key]);
+    const match = UNDEFINED_INTERPOLATION_RE.exec(text);
+    if (match) {
+      violations.push({
+        rule: 'no-undefined-interpolation',
+        message: `${key} contains literal "${match[0]}" (check default config/interpolation)`,
+      });
+    }
+  }
+}
+
+function checkSlimBudgets(input, violations) {
+  for (const key of SLIM_BUDGET_KEYS) {
+    if (input[key] === undefined) continue;
+    const len = asText(input[key]).length;
+    if (len > BUDGETS[key]) {
+      violations.push({
+        rule: 'budget',
+        message: `${key} length ${len} exceeds budget ${BUDGETS[key]} (+${len - BUDGETS[key]})`,
+      });
+    }
+  }
+}
+
 /**
  * Pure static lint for Deeper PTC prompt sections, ordering, shell references,
- * policy coverage, banned override phrases, and structured denial contracts.
+ * policy coverage, banned override phrases, structured denial contracts,
+ * and undefined/NaN/Infinity interpolation leaks.
  * @returns {Array<{ rule: string, message: string }>}
  */
 export function lintPrompts(input = {}) {
   const violations = [];
   checkBudget(input, violations);
+  checkSlimBudgets(input, violations);
   checkOrderInvariant(input, violations);
   checkSingleShellSource(input, violations);
   checkPolicyCoverage(input, violations);
   checkGatePolicyAlignment(input, violations);
   checkNoConflictPatch(input, violations);
   checkStructuredDenial(input, violations);
+  checkNoUndefinedInterpolation(input, violations);
   return violations;
 }
 
@@ -422,7 +476,7 @@ export async function collectPromptInputs(rootDir = defaultRepoRoot()) {
   const load = rel => import(pathToFileURL(join(root, rel)).href);
   const read = rel => readFileSync(join(root, rel), 'utf8');
 
-  const [phaseMod, planMod, planTextMod, planRuntimeMod, taskTextMod, taskGateMod, policyMod, gateMod, controlMod, envMod, denialsMod, ordersMod, phaseStateMod] = await Promise.all([
+  const [phaseMod, planMod, planTextMod, planRuntimeMod, taskTextMod, taskGateMod, policyMod, gateMod, controlMod, envMod, denialsMod, ordersMod, phaseStateMod, rulesMod, progressMod, toolRulesMod, projectCardsMod] = await Promise.all([
     load('lib/plan/phase-rules.mjs'),
     load('lib/plan/plan-gate.mjs'),
     load('lib/plan/plan-text.mjs'),
@@ -436,9 +490,14 @@ export async function collectPromptInputs(rootDir = defaultRepoRoot()) {
     load('lib/tasks/task-denials.mjs'),
     load('lib/context/prompt-orders.mjs'),
     load('lib/plan/phase-state-part.mjs'),
+    load('lib/environment/rules.mjs'),
+    load('lib/context/progress.mjs'),
+    load('lib/tools/tool-rules.mjs'),
+    load('lib/project/project-cards.mjs'),
   ]);
 
   const boardContextSrc = read('lib/board/board-context.mjs');
+  const fusionPersona = JSON.parse(read('lib/preset/persona-fusion.json'));
 
   const sources = Object.fromEntries(SHELL_SCAN_FILES.map(rel => [rel, read(rel)]));
 
@@ -458,6 +517,14 @@ export async function collectPromptInputs(rootDir = defaultRepoRoot()) {
   const envContext = envMod.formatEnvContext(envProbe.get(), envMod.DEFAULT_ENV_CONTEXT_CONFIG);
   const deepSleepRefusal = denialsMod.deepSleepNoAskDenial({ name: 'ui_card' });
   const subagentRefusal = denialsMod.subagentReportDenial({ name: 'ui_card' }, 'report to the parent');
+  const reachability = rulesMod.reachabilityText({ questionCards: true });
+  const host = progressMod.HOST_GUIDANCE;
+  const progress = progressMod.PROGRESS_GUIDANCE;
+  const askingWithCards = progressMod.ASKING_WITH_CARDS;
+  const askingWithoutCards = progressMod.ASKING_WITHOUT_CARDS;
+  const toolCompatibility = toolRulesMod.compatibilityPolicy;
+  const projectCards = projectCardsMod.promptRules(projectCardsMod.blankDoc(), { deep: true, sharedBoard: true });
+  const fusionPersonaSuffix = String(fusionPersona?.suffix ?? '');
 
   return {
     phaseRules,
@@ -473,6 +540,14 @@ export async function collectPromptInputs(rootDir = defaultRepoRoot()) {
     deepSleepRefusal,
     subagentRefusal,
     envContext,
+    reachability,
+    host,
+    progress,
+    askingWithCards,
+    askingWithoutCards,
+    toolCompatibility,
+    projectCards,
+    fusionPersonaSuffix,
     envContextOrder: envMod.ENV_CONTEXT_ORDER,
     totalSections: phaseRules.length + planGate.length + taskGuidance.length + pendingRefusal.length + envContext.length,
     phaseRulesOrder: phaseMod.PHASE_SECTION_ORDER,

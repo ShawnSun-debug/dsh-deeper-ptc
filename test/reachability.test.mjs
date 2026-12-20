@@ -311,3 +311,12 @@ test('fl_bash reachability does not promise background mode', () => {
   assert.doesNotMatch(fl, /moves to a background job by itself/u);
   assert.match(reachabilityText({ ...config, questionCards: true }), /moves to a background job by itself/u);
 });
+
+test('reachabilityText defaults missing or invalid numeric limits without leaking undefined/NaN/Infinity', () => {
+  for (const cfg of [{}, undefined, { foregroundSeconds: NaN, maxPollsPerProgram: Infinity, maxQuestionSeconds: undefined }]) {
+    const text = reachabilityText(cfg);
+    assert.doesNotMatch(text, /\b(?:undefined|NaN|Infinity)\b/u);
+    assert.match(text, /30 s/u);
+    assert.match(text, />\s*3\b|more than 3|poll[^.\n]*3/iu);
+  }
+});
