@@ -26,3 +26,20 @@ jobs:
       - run: npm test
       - run: npm run test:tui
       - run: npm run check:tui
+
+  timers:
+    name: timers (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - name: Timer regression tests
+        run: node --test test/freshness.test.mjs test/interaction-core.test.mjs test/skill-context.test.mjs
