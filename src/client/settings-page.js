@@ -58,11 +58,9 @@ export function createSettingsPage({ React, h, tf, appearancePlugin, getEffects,
     const choices = (Array.isArray(state.value.shellChoices) ? state.value.shellChoices : [])
       .filter(item => item && item.family === effective && typeof item.id === 'string');
     const showShell = effective !== 'wsl' && choices.length > 0;
-    const control = { width: '100%', padding: '8px 10px', borderRadius: '6px',
-      color: 'inherit', background: 'var(--dsw-alias-bg-base)', border: '1px solid var(--dsw-alias-border-l1)' };
-    return h('form', { onSubmit: save, style: { display: 'grid', gap: '12px', maxWidth: '600px' } },
-      h('label', { htmlFor: 'deeper-ptc-environment' }, t('environment')),
-      h('select', { id: 'deeper-ptc-environment', value: environment, disabled, style: control,
+    return h('form', { onSubmit: save, className: 'dpt-form-grid' },
+      h('label', { htmlFor: 'deeper-ptc-environment', className: 'dpt-form-label' }, t('environment')),
+      h('select', { id: 'deeper-ptc-environment', value: environment, disabled, className: 'dpt-form-control',
         onChange: event => {
           changed();
           const next = event.target.value;
@@ -72,26 +70,26 @@ export function createSettingsPage({ React, h, tf, appearancePlugin, getEffects,
       ...['auto', 'fl-bash', 'wsl', 'powershell', 'zsh', 'bash'].map(value =>
         h('option', { key: value, value, disabled: !allowed.includes(value) }, t(platform === 'win32' && value === 'bash' ? 'windowsBash' : value)))),
       environment === 'wsl' ? h(React.Fragment, null,
-        h('label', { htmlFor: 'deeper-ptc-distribution' }, t('distribution')),
-        h('input', { id: 'deeper-ptc-distribution', value: distribution, disabled, style: control,
+        h('label', { htmlFor: 'deeper-ptc-distribution', className: 'dpt-form-label' }, t('distribution')),
+        h('input', { id: 'deeper-ptc-distribution', value: distribution, disabled, className: 'dpt-form-control',
           onChange: event => { changed(); setDistribution(event.target.value); } }),
-        h('p', null, t('distributionHint')), h('p', null, t('wslHint'))) : null,
+        h('p', { className: 'dpt-side-note' }, t('distributionHint')), h('p', { className: 'dpt-side-note' }, t('wslHint'))) : null,
       windowsBash ? h(React.Fragment, null,
-        h('label', { htmlFor: 'deeper-ptc-shell' }, t('bashPath')),
-        h('input', { id: 'deeper-ptc-shell', value: shellExecutable, disabled, style: control, required: true,
+        h('label', { htmlFor: 'deeper-ptc-shell', className: 'dpt-form-label' }, t('bashPath')),
+        h('input', { id: 'deeper-ptc-shell', value: shellExecutable, disabled, className: 'dpt-form-control', required: true,
           onChange: event => { changed(); setShellExecutable(event.target.value); } }),
-        h('p', null, t('bashPathHint'))) : showShell ? h(React.Fragment, null,
-        h('label', { htmlFor: 'deeper-ptc-shell' }, t('shell')),
-        h('select', { id: 'deeper-ptc-shell', value: shellExecutable, disabled, style: control,
+        h('p', { className: 'dpt-side-note' }, t('bashPathHint'))) : showShell ? h(React.Fragment, null,
+        h('label', { htmlFor: 'deeper-ptc-shell', className: 'dpt-form-label' }, t('shell')),
+        h('select', { id: 'deeper-ptc-shell', value: shellExecutable, disabled, className: 'dpt-form-control',
           onChange: event => { changed(); setShellExecutable(event.target.value); } },
         h('option', { value: '' }, t('shellAuto')),
         ...choices.map(item => h('option', { key: item.id, value: item.id }, shellLabel(item.label, t)))),
-        h('p', null, t('shellHint'))) : null,
-      h('p', null, t('sessions')),
-      !state.writable ? h('p', { role: 'status' }, t('readOnly')) : null,
-      message ? h('p', { role: failed ? 'alert' : 'status' }, t(message)) : null,
-      h('button', { type: 'submit', disabled: disabled || (windowsBash && !shellExecutable.trim()),
-        style: { justifySelf: 'start', padding: '7px 16px' } }, t(saving ? 'saving' : 'save')),
+        h('p', { className: 'dpt-side-note' }, t('shellHint'))) : null,
+      h('p', { className: 'dpt-side-note' }, t('sessions')),
+      !state.writable ? h('p', { className: 'dpt-side-note', role: 'status' }, t('readOnly')) : null,
+      message ? h('p', { className: 'dpt-side-note', role: failed ? 'alert' : 'status', 'data-tone': failed ? 'error' : 'ok' }, t(message)) : null,
+      h('div', { className: 'dpt-form-actions' },
+        h('button', { type: 'submit', className: 'dpt-btn dpt-btn-primary', disabled: disabled || (windowsBash && !shellExecutable.trim()) }, t(saving ? 'saving' : 'save'))),
     );
   }
 
@@ -216,7 +214,7 @@ export function createSettingsPage({ React, h, tf, appearancePlugin, getEffects,
       setText(value);
       try { await navigator.clipboard?.writeText(value); setCopied(true); } catch { setCopied(false); }
     }
-    return h('section', { 'aria-label': t('diagTitle') },
+    return h('section', { className: 'dpt-settings-card', 'aria-label': t('diagTitle') },
       h('h3', null, t('diagTitle')),
       h('div', { className: 'dpt-settings-row' }, h('p', { className: 'dpt-side-note' }, t('diagHint')),
         h('button', { type: 'button', className: 'dpt-btn', onClick: () => { void copy(); } }, copied ? t('diagCopied') : t('diagCopy'))),
@@ -323,17 +321,17 @@ export function createSettingsPage({ React, h, tf, appearancePlugin, getEffects,
 
   function BasicSettings({ form, t }) {
     return h(React.Fragment, null,
-      h('section', { 'aria-label': t('environment') },
+      h('section', { className: 'dpt-settings-card', 'aria-label': t('environment') },
         form ? h(Card, { form, t }) : h('p', { className: 'dpt-side-note' }, t('readOnly'))),
-      h('section', { 'aria-label': t('envCtxSection') }, h('h3', null, t('envCtxSection')),
+      h('section', { className: 'dpt-settings-card', 'aria-label': t('envCtxSection') }, h('h3', null, t('envCtxSection')),
         form ? h(EnvContextSettings, { form, t }) : h('p', { className: 'dpt-side-note' }, t('readOnly'))),
-      h('section', { 'aria-label': t('modesSection') }, h('h3', null, t('modesSection')),
+      h('section', { className: 'dpt-settings-card', 'aria-label': t('modesSection') }, h('h3', null, t('modesSection')),
         ...rows(form, t, [['creativeMode', 0], ['virtualDsh', 1]])),
-      h('section', { 'aria-label': t('soundSection') }, h('h3', null, t('soundSection')),
+      h('section', { className: 'dpt-settings-card', 'aria-label': t('soundSection') }, h('h3', null, t('soundSection')),
         ...rows(form, t, [['sounds', 0], ['notifySound', 1], ['notifyDone', 1]]),
         h(NotifyPopupRow, { form, t }),
         h(SoundSettings, { form, t })),
-      h('section', { 'aria-label': t('appearance') }, h('h3', null, t('appearance')),
+      h('section', { className: 'dpt-settings-card', 'aria-label': t('appearance') }, h('h3', null, t('appearance')),
         h(VisualEffectsSection, { t }), h(PanelLocationSection, { t }), h(CapsulePlacementSection, { t })),
       h(DiagnosticsSection, { t }));
   }

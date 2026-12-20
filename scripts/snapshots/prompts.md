@@ -136,19 +136,19 @@ Proactively use ui_card during the conversation, and write progress messages as 
 <!-- piece: Section deeper-ptc:env-context (index) — deeper-ptc -->
 ````text
 ## 运行环境基准（对话前注入）
-- 系统：linux arm64 (6.12.69-android16-6-gb1d12d482d76-ab16966461-4k), Node v24.22.3
-- 硬件：14.7 GB RAM (2.5 GB free), tier: standard
+- 系统：linux x64 (6.18.65), Node v22.23.5
+- 硬件：INTEL(R) XEON(R) PLATINUM 8581C CPU @ 2.10GHz, 4 cores, 15.6 GB RAM, tier: standard
 - GitHub：token: no, account: (not logged in)
-- npm：token: no, account: (not logged in)
+- npm：token: yes, account: (unknown)
 ````
 
 <!-- piece: Section deeper-ptc:env-context (index) — subagent -->
 ````text
 ## 运行环境基准（对话前注入）
-- 系统：linux arm64 (6.12.69-android16-6-gb1d12d482d76-ab16966461-4k), Node v24.22.3
-- 硬件：14.7 GB RAM (2.5 GB free), tier: standard
+- 系统：linux x64 (6.18.65), Node v22.23.5
+- 硬件：INTEL(R) XEON(R) PLATINUM 8581C CPU @ 2.10GHz, 4 cores, 15.6 GB RAM, tier: standard
 - GitHub：token: no, account: (not logged in)
-- npm：token: no, account: (not logged in)
+- npm：token: yes, account: (unknown)
 ````
 
 <!-- piece: Section deeper-ptc:env-context (index) — ptc -->
