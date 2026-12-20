@@ -46,6 +46,7 @@ export function createEnvContextSettings({ React, h, tf, SkillSwitch, useFormVal
     const [saving, setSaving] = React.useState(false);
     const [saveState, setSaveState] = React.useState('');
     const [dirty, setDirty] = React.useState(false);
+    const [openOverrides, setOpenOverrides] = React.useState(() => new Set());
     const [draft, setDraft] = React.useState({
       envContextSystemCustom: '',
       envContextHardwareCustom: '',
@@ -58,6 +59,11 @@ export function createEnvContextSettings({ React, h, tf, SkillSwitch, useFormVal
       dirtyRef.current = value;
       setDirty(value);
     };
+    const toggleOverride = key => setOpenOverrides(prev => {
+      const next = new Set(prev);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
     const formSnapshot = form?.getSnapshot?.()?.value;
 
     React.useEffect(() => {
@@ -152,26 +158,34 @@ export function createEnvContextSettings({ React, h, tf, SkillSwitch, useFormVal
       npm: useFormValue(form, 'envContextNpm') !== false,
     };
     const preview = renderClientPreview(snapshot, { enabled, ...itemStates }, draft, t);
+    const hasCustomNotes = draft.envContextCustom.trim() !== '';
 
     return h('form', { className: 'dpt-envctx', onSubmit: saveText },
       h('div', { className: 'dpt-side-section' },
         h('div', { className: 'dpt-side-label' },
           h('span', null, t('envCtxEnabled')),
-          h(SkillSwitch, { on: enabled, label: t('envCtxEnabled'), disabled: !writable, onChange: value => { void setSwitch('envContextEnabled', value); } })),
-        h('p', { className: 'dpt-side-note' }, t('envCtxHint'))),
-      h('div', { className: 'dpt-envctx-bar' },
-        h('button', { type: 'button', className: 'dpt-link', disabled: probing, onClick: () => { void refresh(); } }, t(probing ? 'envCtxRefreshing' : 'envCtxRefresh')),
-        probeError ? h('span', { className: 'dpt-side-note', role: 'alert' }, t('envCtxProbeFailed')) : null),
+          h('span', { className: 'dpt-envctx-head-tools' },
+            h('button', { type: 'button', className: 'dpt-link', disabled: probing, onClick: () => { void refresh(); } }, t(probing ? 'envCtxRefreshing' : 'envCtxRefresh')),
+            h(SkillSwitch, { on: enabled, label: t('envCtxEnabled'), disabled: !writable, onChange: value => { void setSwitch('envContextEnabled', value); } }))),
+        h('p', { className: 'dpt-side-note' }, t('envCtxHint')),
+        probeError ? h('p', { className: 'dpt-side-note', role: 'alert', 'data-tone': 'error' }, t('envCtxProbeFailed')) : null),
       h('div', { className: 'dpt-envctx-items', 'data-disabled': !enabled ? '' : undefined },
         ...ENV_CONTEXT_ITEMS.map(item => {
           const on = itemStates[item.key];
-          const clearable = writable && draft[item.custom] !== '';
-          return h('div', { key: item.key, className: 'dpt-envctx-item' },
+          const hasOverride = draft[item.custom] !== '';
+          const clearable = writable && hasOverride;
+          const expanded = openOverrides.has(item.key) || hasOverride;
+          return h('div', { key: item.key, className: 'dpt-envctx-item', 'data-overridden': hasOverride ? '' : undefined },
             h('div', { className: 'dpt-side-label' },
-              h('span', null, t(item.label)),
-              h(SkillSwitch, { on, label: t(item.label), disabled: !writable || !enabled, onChange: value => { void setSwitch(item.toggle, value); } })),
+              h('span', { className: 'dpt-envctx-title' }, t(item.label),
+                hasOverride ? h('span', { className: 'dpt-badge-mini' }, t('envCtxOverridden')) : null),
+              h('span', { className: 'dpt-envctx-head-tools' },
+                h('button', { type: 'button', className: 'dpt-link dpt-envctx-toggle', 'aria-expanded': expanded,
+                  disabled: !enabled || !on, onClick: () => toggleOverride(item.key) },
+                t(expanded ? 'envCtxHideCustom' : 'envCtxCustomize')),
+                h(SkillSwitch, { on, label: t(item.label), disabled: !writable || !enabled, onChange: value => { void setSwitch(item.toggle, value); } }))),
             h('p', { className: 'dpt-side-note dpt-envctx-baseline' }, tf(t, 'envCtxBaseline', { value: baselineOf(item.key) })),
-            h('div', { className: 'dpt-envctx-row' },
+            expanded ? h('div', { className: 'dpt-envctx-row' },
               h('input', {
                 type: 'text',
                 className: 'dpt-envctx-input',
@@ -185,10 +199,10 @@ export function createEnvContextSettings({ React, h, tf, SkillSwitch, useFormVal
                 type: 'button',
                 className: 'dpt-envctx-clear',
                 onClick: () => updateField(item.custom, ''),
-              }, t('envCtxClear')) : null));
+              }, t('envCtxClear')) : null) : null);
         }),
-        h('div', { className: 'dpt-envctx-item' },
-          h('label', { className: 'dpt-side-label', htmlFor: 'dpt-envctx-custom' }, t('envCtxCustom')),
+        h('details', { className: 'dpt-envctx-custom-box', open: hasCustomNotes || undefined },
+          h('summary', null, t('envCtxCustom'), hasCustomNotes ? h('span', { className: 'dpt-badge-mini' }, t('envCtxOverridden')) : null),
           h('textarea', {
             id: 'dpt-envctx-custom',
             className: 'dpt-envctx-textarea',

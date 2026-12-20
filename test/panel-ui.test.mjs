@@ -692,6 +692,10 @@ test('env-context settings preview follows switches and drafts, shows the unsave
     await act(async () => { systemSwitch().props.onClick(); await new Promise(resolve => setTimeout(resolve, 0)); });
     assert.match(preview(), /- 系统：linux x64, Node v24\.0\.0/u);
 
+    const toggleSystem = () => view.root.findAllByType('button').filter(node => node.props.className === 'dpt-link dpt-envctx-toggle')[0];
+    assert.equal(view.root.findAllByProps({ 'aria-label': 'envCtxSystem envCtxOverrideLabel' }).length, 0, 'override input starts collapsed when empty');
+    await act(async () => { toggleSystem().props.onClick(); });
+
     const input = () => view.root.findByProps({ 'aria-label': 'envCtxSystem envCtxOverrideLabel' });
     assert.equal(clearButtons().length, 0, 'no clear button before an override is drafted');
     assert.doesNotMatch(text(view), /envCtxUnsaved/u);
