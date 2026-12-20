@@ -6,6 +6,7 @@
 // The Markdown is the source of truth: prose is reviewed and diffed there, and this step only splits
 // it at the two markers. A test runs the same comparison, so the shipped document cannot drift.
 import { readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const SOURCE = new URL('../docs/fusion-persona.zh.md', import.meta.url);
@@ -32,7 +33,7 @@ export function renderPersona(persona) {
   return `${JSON.stringify({ prefix: persona.prefix, suffix: persona.suffix }, null, 2)}\n`;
 }
 
-const entry = process.argv[1] ? fileURLToPath(import.meta.url) === fileURLToPath(new URL(`file:///${process.argv[1].replace(/\\/gu, '/')}`)) : false;
+const entry = process.argv[1] ? fileURLToPath(import.meta.url) === resolve(process.argv[1]) : false;
 if (entry) {
   const wanted = renderPersona(buildPersona());
   const check = process.argv.includes('--check');
