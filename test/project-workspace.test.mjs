@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mkdirSync, mkdtempSync, realpathSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { within, workspaceRootOf } from '../lib/project/project-workspace.mjs';
@@ -12,6 +12,8 @@ const child = join(project, 'child');
 const src = join(project, 'src');
 mkdirSync(join(child, 'sub'), { recursive: true });
 mkdirSync(src, { recursive: true });
+const alias = join(root, 'repo-alias');
+symlinkSync(project, alias, process.platform === 'win32' ? 'junction' : 'dir');
 
 const host = workspaces => ({ get: name => name === 'workspaceRegistry' ? { list: () => workspaces } : undefined });
 const session = (id, cwd) => ({ id, header: { cwd } });
@@ -53,4 +55,16 @@ test('workspace path comparison folds case only on Windows', () => {
 
 test('a conversation without a folder has no workspace', () => {
   assert.equal(workspaceRootOf(host([{ path: project, sessionIds: ['six'] }]), { id: 'six' }), undefined);
+});
+
+test('containment compares canonical paths but returns the registered spelling', () => {
+  const throughAlias = host([{ path: alias, sessionIds: [] }]);
+  assert.equal(workspaceRootOf(throughAlias, session('seven', join(child, 'sub'))), alias,
+    'a workspace registered under a linked spelling owns the real folder and comes back as registered');
+  const throughReal = host([{ path: project, sessionIds: [] }]);
+  assert.equal(workspaceRootOf(throughReal, session('eight', join(alias, 'child', 'sub'))), project,
+    'a conversation opened through a linked spelling finds the real workspace');
+  const nested = host([{ path: alias, sessionIds: [] }, { path: child, sessionIds: [] }]);
+  assert.equal(workspaceRootOf(nested, session('nine', join(alias, 'child', 'sub'))), child,
+    'the deepest canonical workspace wins and keeps its own spelling');
 });

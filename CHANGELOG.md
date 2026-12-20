@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **补测两处有意的 0.3.0 / Windows 适配（#79）。** `virtual_dsh` 经 `tools.include` 按会话条件进入工具目录，是对宿主 0.3.0 条件注册工具的适配；`project-workspace` 用规范化路径判断工作区包含关系、但返回注册时的原始 `row.path`，是对 Windows 8.3 短名/长名差异的适配。两处现在都有回归测试锁定，删除对应分支即会失败。
+
+- **Tests for the two intentional 0.3.0 / Windows adaptations (#79).** Including `virtual_dsh` through `tools.include` only for conversations that meet the conditions adapts to host 0.3.0 conditional tool registration; `project-workspace` compares canonical paths while returning the registered `row.path` to handle Windows 8.3 short/long name differences. Both are now pinned by regression tests that fail if the branch is removed.
+
 ## 4.2.1 — 2026-12-20
 
 - **修复新建 Deeper PTC 对话时的 `cannot get property "agent" without inject` 崩溃。** 宿主 0.3 的 `tools.include` 路径里，`virtual_dsh` 的可见性判断把 Agent viewer 的 `ctx.agent` 当作回退读取；它是未注入 `agent` 的 Cordis 上下文，首轮列工具即抛错。现在直接使用 viewer 本身（或 `{ agent }` 包装），并新增使用注入守卫对象的回归测试；完整宿主首轮对话通过。
