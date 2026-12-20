@@ -7,6 +7,7 @@ import { dirname, resolve } from 'node:path';
 import {
   BANNED_PATCH_PHRASES,
   BUDGETS,
+  CARD_WAITS_EXEMPT,
   lintPrompts,
 } from '../scripts/check-prompt-lint.mjs';
 import {
@@ -254,6 +255,84 @@ test('structured-denial rule enforces required tags and fields on pending and un
   }
 });
 
+function makeExtendedFixture() {
+  const fixture = makeValidFixture();
+  fixture.envContextOrder = 10189;
+  fixture.envContext = '## 运行环境基准（对话前注入）\n- 系统：linux x64, Node v24.21.0';
+  const refusal = (tag, tool) => [tag, `blocked_tool: ${tool}`, 'phase: test', 'next_allowed_calls: read'].join('\n');
+  fixture.deepSleepRefusal = refusal('DENIED[DEEP_SLEEP_NO_ASK]', 'ui_card');
+  fixture.subagentRefusal = refusal('DENIED[SUBAGENT_REPORT_TO_PARENT]', 'ui_card');
+  return fixture;
+}
+
+test('gate-policy-alignment accepts the real policy and reports REFUSED tools or actions that CARD_WAITS would let through', () => {
+  assert.deepEqual(lintPrompts(makeValidFixture()), [], 'legacy synthetic fixture without the optional fields still passes');
+  assert.deepEqual(lintPrompts(makeExtendedFixture()), []);
+  assert.deepEqual([...CARD_WAITS_EXEMPT].sort(), ['send_message', 'timeline_tasks']);
+
+  const tool = makeValidFixture();
+  tool.policy = { ...tool.policy, sleep_unreviewed: REFUSED };
+  assert.ok(lintPrompts(tool).some(v => v.rule === 'gate-policy-alignment' && v.message.includes('sleep_unreviewed')),
+    'a REFUSED top-level tool missing from the mutating set is reported');
+
+  const action = makeValidFixture();
+  action.policy = { ...action.policy, task: { ...action.policy.task, cancel: REFUSED } };
+  assert.ok(lintPrompts(action).some(v => v.rule === 'gate-policy-alignment' && v.message.includes('task.cancel')),
+    'a REFUSED composite action missing from the mutating set is reported');
+
+  const exempt = makeValidFixture();
+  assert.ok(!lintPrompts(exempt).some(v => v.rule === 'gate-policy-alignment' && /send_message|timeline_tasks/u.test(v.message)),
+    'send_message and timeline_tasks are the explicit CARD_WAITS exemptions');
+  assert.ok(!lintPrompts(exempt).some(v => v.rule === 'gate-policy-alignment' && v.message.includes('cua')),
+    'cua is checked with a mutating method');
+});
+
+test('order-invariant checks envContextOrder against execution-environment and phaseRulesOrder, and envContext has a budget', () => {
+  assert.deepEqual(lintPrompts(makeExtendedFixture()), []);
+
+  const atExecution = makeExtendedFixture();
+  atExecution.envContextOrder = 10190;
+  assert.ok(lintPrompts(atExecution).some(v => v.rule === 'order-invariant' && v.message.includes('envContextOrder') && v.message.includes('10190')),
+    'envContextOrder must be strictly below the execution-environment section');
+
+  const atPhase = makeExtendedFixture();
+  atPhase.envContextOrder = atPhase.phaseRulesOrder;
+  assert.ok(lintPrompts(atPhase).some(v => v.rule === 'order-invariant' && v.message.includes('envContextOrder') && v.message.includes('phaseRulesOrder')),
+    'envContextOrder must be strictly below phaseRulesOrder');
+
+  for (const value of ['10189', Number.NaN, null]) {
+    const fixture = makeExtendedFixture();
+    fixture.envContextOrder = value;
+    assert.ok(lintPrompts(fixture).some(v => v.rule === 'order-invariant' && v.message.includes('envContextOrder') && v.message.includes('finite')),
+      `envContextOrder ${String(value)} is not a finite number`);
+  }
+
+  const over = makeExtendedFixture();
+  over.envContext = 'x'.repeat(BUDGETS.envContext + 1);
+  assert.ok(lintPrompts(over).some(v => v.rule === 'budget' && v.message.includes('envContext') && v.message.includes('exceeds')),
+    'the default env-context section has a length budget');
+  assert.equal(lintPrompts(makeExtendedFixture()).length, 0, 'a default-sized env-context section fits the budget');
+});
+
+test('structured-denial checks deepSleepRefusal and subagentRefusal tags and fields', () => {
+  const cases = [
+    ['deepSleepRefusal', ['DENIED[DEEP_SLEEP_NO_ASK]', 'blocked_tool:', 'phase:', 'next_allowed_calls:']],
+    ['subagentRefusal', ['DENIED[SUBAGENT_REPORT_TO_PARENT]', 'blocked_tool:', 'phase:', 'next_allowed_calls:']],
+  ];
+  for (const [key, fields] of cases) {
+    for (const field of fields) {
+      const fixture = makeExtendedFixture();
+      fixture[key] = fixture[key].replace(field, '');
+      assert.ok(lintPrompts(fixture).some(v => v.rule === 'structured-denial' && v.message.includes(key) && v.message.includes(field)),
+        `expected structured-denial for ${key} missing ${field}`);
+    }
+    const missing = makeExtendedFixture();
+    delete missing[key];
+    assert.ok(!lintPrompts(missing).some(v => v.rule === 'structured-denial' && v.message.includes(key)),
+      `${key} stays optional for legacy synthetic fixtures`);
+  }
+});
+
 test('CLI --report-only exits 0 and prints the budget table', async () => {
   const { stdout } = await execFileAsync(process.execPath, [lintScript, '--report-only'], { cwd: repoRoot });
   assert.match(stdout, /\|\s*Section\s*\|/);
@@ -263,6 +342,7 @@ test('CLI --report-only exits 0 and prints the budget table', async () => {
   assert.match(stdout, /\|\s*planApproved\s*\|/);
   assert.match(stdout, /\|\s*taskGuidance\s*\|/);
   assert.match(stdout, /\|\s*pendingRefusal\s*\|/);
+  assert.match(stdout, /\|\s*envContext\s*\|/);
   assert.match(stdout, /PASS:\s*0 violation\(s\)/);
 });
 

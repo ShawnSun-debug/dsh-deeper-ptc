@@ -8,6 +8,7 @@ import { PENDING, UNAVAILABLE, WAS_CONFIRMED, installConfirmGate, refusalFor, re
 import { HELD, advancesWork, installExecutionGate } from '../lib/tasks/execution-control.mjs'
 import { CARD_ASK, PRE_CARD, READ_ONLY, REFUSED, UNCONFIRMED_TOOL_POLICY, isAllowedUnconfirmed, toolNamesOf, unconfirmedAccess } from '../lib/interaction/unconfirmed-policy.mjs'
 import { CARD_WAITS, installGate } from '../lib/interaction/gate.mjs'
+import { isMutating } from '../lib/interaction/mutating.mjs'
 import { createOutbox } from '../lib/interaction/outbox.mjs'
 
 const session = { id: 's1', header: { agentPreset: 'deeper-ptc' } }
@@ -264,6 +265,39 @@ test('the card wait gate still refuses only what its own isMutating list calls w
   assert.equal(at('project_cards', { action: 'write' }).kind, 'deny')
   assert.equal(at('project_cards', { action: 'read' }).kind, 'allow')
   assert.equal(at('read').kind, 'allow')
+})
+
+test('CARD_WAITS refuses board writes, plugin_manager, job_kill, present and timeline writes while board reads stay open', () => {
+  const listeners = new Map()
+  const ctx = { on: (name, fn) => { listeners.set(name, fn) }, effect() {}, logger: { debug() {} } }
+  const outbox = createOutbox({ awaiting: () => true })
+  installGate(ctx, { awaiting: () => true, busy: () => false, applies: () => true, outbox, pollMs: 100000 })
+  const pre = listeners.get('tools/pre-execute')
+  const allow = () => ({ kind: 'allow' })
+  const at = (name, args = {}) => pre({ name, arguments: args, agent: { id: 'a1', session } }, allow)
+  const refused = [
+    ['board', { action: 'post' }], ['board', { action: 'update' }], ['board', { action: 'release' }],
+    ['board', { action: 'complete' }], ['board', { action: 'reopen' }], ['board', { action: 'made-up' }], ['board', {}],
+    ['plugin_manager', { action: 'list_plugins' }], ['job_kill', { job_id: 'j1' }], ['present', { files: [] }],
+    ['timeline_tree', { action: 'start', title: 'x' }], ['timeline_reply', { id: 'a1', text: 'x' }],
+    ['cua', { method: 'click' }], ['change_host', {}],
+  ]
+  for (const [name, args] of refused) {
+    const decision = at(name, args)
+    assert.equal(decision.kind, 'deny', `${name} ${JSON.stringify(args)} is refused while a card waits`)
+    assert.equal(decision.reason, CARD_WAITS, `${name} ${JSON.stringify(args)} uses the CARD_WAITS denial`)
+    assert.equal(isMutating(name, args), true, `${name} ${JSON.stringify(args)} is mutating`)
+  }
+  const open = [
+    ['board', { action: 'list' }], ['board', { action: 'get', id: 'T1' }], ['board', { action: 'claim', id: 'T1' }],
+    ['cua', { method: 'getCapabilities' }], ['cua', { method: 'screenshot' }],
+    ['send_message', { agent: 'lead', message: 'x' }], ['timeline_tasks', { tasks: [] }],
+    ['timeline_read', {}], ['timeline_pull', {}], ['read', {}],
+  ]
+  for (const [name, args] of open) {
+    assert.equal(at(name, args).kind, 'allow', `${name} ${JSON.stringify(args)} stays open while a card waits`)
+    assert.equal(isMutating(name, args), false, `${name} ${JSON.stringify(args)} is not mutating`)
+  }
 })
 
 test('the user pause gate still refuses its own work set and keeps send_message and timeline_tasks hold-only', () => {
