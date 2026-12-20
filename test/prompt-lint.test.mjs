@@ -346,6 +346,19 @@ test('CLI --report-only exits 0 and prints the budget table', async () => {
   assert.match(stdout, /PASS:\s*0 violation\(s\)/);
 });
 
+test('no-undefined-interpolation rule catches literal undefined, NaN and Infinity leaks', () => {
+  for (const token of ['undefined', 'NaN', 'Infinity']) {
+    const bad = makeExtendedFixture();
+    bad.reachability = `Polling more than ${token} times is refused.`;
+    const violations = lintPrompts(bad);
+    assert.ok(violations.some(v => v.rule === 'no-undefined-interpolation' && v.message.includes('reachability') && v.message.includes(token)),
+      `should catch ${token}`);
+  }
+  const over = makeExtendedFixture();
+  over.fusionPersonaSuffix = 'x'.repeat(6501);
+  assert.ok(lintPrompts(over).some(v => v.rule === 'budget' && v.message.includes('fusionPersonaSuffix')));
+});
+
 test('CLI without --report-only exits 0 with zero violations on refactored repo', async () => {
   const { stdout } = await execFileAsync(process.execPath, [lintScript], { cwd: repoRoot });
   assert.match(stdout, /PASS:\s*0 violation\(s\)/);
