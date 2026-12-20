@@ -28,7 +28,10 @@ test('the exported run_code boundary names the entry, the Node API ban and what 
   assert.match(boundary, /node:fs/u);
   assert.match(boundary, /node:child_process/u);
   assert.match(boundary, /still forbidden/u, 'the Node APIs stay forbidden inside a program');
-  assert.match(boundary, /only checks tool calls/u, 'the gate sees tool calls only');
+  assert.match(boundary, /statically rejects/u, 'obvious direct Node access is statically rejected while unconfirmed');
+  assert.match(boundary, /static lint of the program text/u, 'that check is a static lint of the program text');
+  assert.match(boundary, /not a security boundary/u, 'the lint is not called a security boundary');
+  assert.match(boundary, /can still get past it/u, 'the lint can be bypassed');
   assert.match(boundary, /cannot intercept Node calls/u, 'the gate cannot stop Node calls made by a program');
   assert.match(boundary, /rule the model/u, 'that part is kept by the model, not enforced by the plugin');
   assert.match(boundary, /Real enforcement needs the host/u, 'real enforcement needs the host');
@@ -67,7 +70,9 @@ test('both READMEs state the run_code boundary and the host-side enforcement it 
   const readme = name => readFileSync(new URL('../' + name, import.meta.url), 'utf8');
   const en = readme('README.md');
   assert.match(en, /`run_code`[^\n]*entry that calls tools/u, 'English README: run_code is allowed only as the tool-calling entry');
-  assert.match(en, /checks tool calls only/u, 'English README: the gate checks tool calls only');
+  assert.match(en, /statically rejects a `run_code` program whose text obviously reaches for Node directly/u, 'English README: obvious direct Node access is statically rejected');
+  assert.match(en, /static lint, not a security boundary/u, 'English README: the lint is not a security boundary');
+  assert.match(en, /can still get past it/u, 'English README: bypasses are still possible');
   assert.match(en, /Node file and process APIs[^\n]*still forbidden/u, 'English README: Node APIs stay forbidden');
   assert.match(en, /cannot intercept them/u, 'English README: the plugin cannot stop Node calls from a program');
   assert.match(en, /rule for the model, not a lock/u, 'English README: this part rests on the model, not enforcement');
@@ -76,7 +81,9 @@ test('both READMEs state the run_code boundary and the host-side enforcement it 
   assert.match(en, /not allow `run_code`/u, 'English README: or the host does not allow run_code');
   const zh = readme('README.zh.md');
   assert.match(zh, /`run_code`[^\n]*调用工具的入口/u, '中文 README：run_code 只是调用工具的入口');
-  assert.match(zh, /只检查工具调用/u, '中文 README：闸门只检查工具调用');
+  assert.match(zh, /对 `run_code` 的程序文本做静态检查/u, '中文 README：对 run_code 程序文本做静态检查');
+  assert.match(zh, /这只是静态 lint，不是安全边界/u, '中文 README：静态检查不是安全边界');
+  assert.match(zh, /仍可能绕过/u, '中文 README：绕过仍然可能');
   assert.match(zh, /Node 文件与进程 API[^\n]*仍然禁止/u, '中文 README：Node 文件与进程 API 仍然禁止');
   assert.match(zh, /拦不住它们/u, '中文 README：插件拦不住程序里的 Node 调用');
   assert.match(zh, /靠模型守规则，不是一把锁/u, '中文 README：这一条靠模型守规则');
