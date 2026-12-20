@@ -60,6 +60,58 @@ test('trimming or renaming one sound leaves the other sounds as they were', () =
   for (const id of ids) assert.notEqual(store.fileOf(id), undefined);
 });
 
+function savedClip() {
+  const directory = temp();
+  const store = createSoundStore({ directory });
+  const id = 'dddddddd-0000-0000-0000-000000000024';
+  writeFileSync(store.tempPath(id, '.wav'), Buffer.alloc(64, 4));
+  store.save({ id, extension: '.wav', name: 'clip', start: 1, end: 4, duration: 12 });
+  return { directory, store, id };
+}
+
+test('an explicit zero end is refused by trim and leaves the index untouched', () => {
+  const { directory, store, id } = savedClip();
+  const before = readFileSync(store.index, 'utf8');
+  const files = readdirSync(directory).sort();
+  assert.throws(() => store.trim(id, 0, 0), /the clip is too short/u);
+  assert.equal(readFileSync(store.index, 'utf8'), before, 'the refused trim leaves the index file as it was');
+  assert.deepEqual(store.list(), JSON.parse(before).sounds, 'the stored entry keeps its previous range');
+  assert.deepEqual(readdirSync(directory).sort(), files, 'no file is added or removed');
+});
+
+test('an omitted or null end still trims to the end of the saved audio', () => {
+  for (const [label, end] of [['undefined', undefined], ['null', null]]) {
+    const { store, id } = savedClip();
+    const trimmed = store.trim(id, 0, end);
+    assert.equal(trimmed.start, 0, 'end=' + label);
+    assert.equal(trimmed.end, 12, 'end=' + label + ' falls back to the audio duration, not the previous clip end');
+    assert.equal(trimmed.duration, 12);
+    assert.deepEqual(store.list().map(row => [row.start, row.end]), [[0, 12]]);
+  }
+});
+
+test('the save paths keep their behaviour for zero, null and missing ends', async () => {
+  const { store } = savedClip();
+  const before = readFileSync(store.index, 'utf8');
+  const nextId = 'eeeeeeee-0000-0000-0000-000000000024';
+  writeFileSync(store.tempPath(nextId, '.wav'), Buffer.alloc(64, 5));
+  for (const end of [0, null, undefined]) {
+    assert.throws(() => store.save({ id: nextId, extension: '.wav', name: 'next', start: 0, end, duration: 12 }),
+      /the clip is too short/u, 'save end=' + String(end));
+    await assert.rejects(store.saveAsync({ id: nextId, extension: '.wav', name: 'next', start: 0, end, duration: 12 }),
+      /the clip is too short/u, 'saveAsync end=' + String(end));
+    assert.equal(readFileSync(store.index, 'utf8'), before, 'a refused save leaves the index as it was, end=' + String(end));
+  }
+  const okId = 'ffffffff-0000-0000-0000-000000000024';
+  writeFileSync(store.tempPath(okId, '.wav'), Buffer.alloc(64, 6));
+  const kept = store.save({ id: okId, extension: '.wav', name: 'kept', start: 1, end: 5, duration: 12 });
+  assert.deepEqual([kept.start, kept.end, kept.duration], [1, 5, 12]);
+  const openId = 'abababab-0000-0000-0000-000000000024';
+  writeFileSync(store.tempPath(openId, '.wav'), Buffer.alloc(64, 7));
+  const measured = store.save({ id: openId, extension: '.wav', name: 'measured', start: 0, end: 6 });
+  assert.deepEqual([measured.start, measured.end, measured.duration], [0, 6, 6], 'without a duration the saved end still bounds the clip');
+});
+
 test('the route uploads, saves, streams with ranges and deletes', async () => {
   const directory = temp();
   const store = createSoundStore({ directory });
