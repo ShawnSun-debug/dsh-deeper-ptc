@@ -11,7 +11,6 @@ export function createProjectSection(deps) {
   };
 
   /** The family from the project view as a tree, plus the reading rule. Undefined when unusable. */
-
   function accessTree(family, access) {
     if (!family || !Array.isArray(family.nodes)) return undefined;
     const byKey = new Map(family.nodes.map(node => [pathKey(node.path), node]));
