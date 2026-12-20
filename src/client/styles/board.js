@@ -33,7 +33,7 @@ export const boardCss = `
 .dpt-board-empty{padding:12px;text-align:center;color:var(--dsw-alias-label-tertiary,#667085);font-size:12px}
 .dpt-board-error{color:var(--dsw-alias-state-error-primary,#c4321f)}
 .dpt-board button:focus-visible{outline:2px solid var(--dpt-accent,#3370ff);outline-offset:2px}
-@media (max-width:360px){.dpt-board-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (max-width:320px){.dpt-board-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @keyframes dpt-rise{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.dpt-card,.dpt-panel,.dpt-capsule,.dpt-agent-dot,.dpt-switch,.dpt-switch-thumb,.dpt-job,.dpt-agent{animation:none!important;transition:none!important}}
 `;
