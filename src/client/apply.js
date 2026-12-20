@@ -1,5 +1,5 @@
 // Host side effects and view registrations of the plugin, split from the wiring in index.js.
-export function createApply({ AssignmentCard, BETTER, BETTER_TAB, BRIEF_COMMAND_NAME, Boundary, CARD_COMMAND_NAME, Card, CardCommandRow, ConversationCards, DirectNote, DockHost, HOST, LegacyBriefInline, NS, PANEL, PLUGIN, PROJECT_COMMAND_NAME, ProjectInline, ProjectSync, ProjectView, REMOTE_SESSION, React, SESSIONS, SKILL_COMMAND_NAME, SessionBridge, SessionPanelSection, SettingsIcon, SettingsPage, SidebarPanel, SkillCommandRow, SkillDock, TAB_KIND, TabHost, TabTitle, TaskDock, ToolbarHost, WaitingDock, commandText, dictionaries, formValue, h, inject, injectCss, installNotices, installOpenBridge, installPresetLabels, installWaiting, noSubscribe, refreshPresetStatus, runCardCommand, runProjectCommand, runSkillCommand, sendReply, sessionTools, watchActiveSession }) {
+export function createApply({ AssignmentCard, BETTER, BETTER_TAB, BRIEF_COMMAND_NAME, Boundary, CARD_COMMAND_NAME, Card, CardCommandRow, ConversationCards, DirectNote, DockHost, HOST, LegacyBriefInline, NS, PANEL, PLUGIN, PROJECT_COMMAND_NAME, ProjectInline, ProjectSync, ProjectView, REMOTE_SESSION, React, SESSIONS, SKILL_COMMAND_NAME, SessionBridge, SessionPanelSection, SettingsIcon, SettingsPage, SidebarPanel, SkillCommandRow, SkillDock, TAB_KIND, TabHost, TabTitle, TaskDock, ToolbarHost, WaitingDock, commandText, dictionaries, formValue, h, injectCss, installNotices, installOpenBridge, installPresetLabels, installWaiting, noSubscribe, refreshPresetStatus, runCardCommand, runProjectCommand, runSkillCommand, sendReply, sessionTools, watchActiveSession }) {
   return function apply(ctx) {
     HOST.ctx = ctx;
     const t = ctx.locale.bind('deeper-ptc');
@@ -82,7 +82,7 @@ export function createApply({ AssignmentCard, BETTER, BETTER_TAB, BRIEF_COMMAND_
     try {
       ctx.inject?.(['uiConversation', 'remote', 'remote.commands'], child => {
         const prefix = 'plugin:dsh-deeper-ptc/';
-        function inline(kind, match, component, inject, dataOf = () => ({})) {
+        function inline(kind, match, component, slotInject, dataOf = () => ({})) {
           // One kind registers on its own: a failure here used to take every later card kind with it,
           // silently, because the whole batch shared one try/catch.
           try {
@@ -97,7 +97,7 @@ export function createApply({ AssignmentCard, BETTER, BETTER_TAB, BRIEF_COMMAND_
               },
             });
             child.slots.inject('conversation.chat.node', () => child.slots.register({
-              name: 'conversation.chat.node', key: kind, locale: 'deeper-ptc', inject,
+              name: 'conversation.chat.node', key: kind, locale: 'deeper-ptc', inject: slotInject,
             }, props => h(LocalizedSlot, { ...props, anchor: props.node.data.anchor, component, form })));
           } catch (error) {
             console.warn('[deeper-ptc] the ' + kind + ' card did not register', error);
