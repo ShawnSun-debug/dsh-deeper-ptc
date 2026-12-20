@@ -465,7 +465,7 @@ function contextRig() {
   return { ctx, listeners, section: () => section };
 }
 
-test('installEnvContext registers at order 10189, does not block, and freezes per session id', async () => {
+test('installEnvContext registers at order 10188, does not block, and freezes per session id', async () => {
   const { ctx, listeners, section } = contextRig();
   let refreshCount = 0;
   let hardware = 'Initial hardware';
@@ -488,7 +488,7 @@ test('installEnvContext registers at order 10189, does not block, and freezes pe
   const registered = section();
   assert.equal(registered.name, ENV_CONTEXT_SECTION);
   assert.equal(registered.order, ENV_CONTEXT_ORDER);
-  assert.equal(ENV_CONTEXT_ORDER, 10189);
+  assert.equal(ENV_CONTEXT_ORDER, 10188);
   assert.equal(registered.interpolate, false);
 
   const sessionA = { id: 'session-a', preset: 'deeper-ptc' };

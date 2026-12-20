@@ -135,6 +135,20 @@ function checkBudget(input, violations) {
       });
     }
   }
+  if (input.phaseStateTexts && typeof input.phaseStateTexts === 'object') {
+    const budget = typeof input.phaseStateBudget === 'number' && Number.isFinite(input.phaseStateBudget)
+      ? input.phaseStateBudget
+      : 220;
+    for (const [state, text] of Object.entries(input.phaseStateTexts)) {
+      const value = asText(text);
+      if (value.length > budget) {
+        violations.push({
+          rule: 'budget',
+          message: `phaseState.${state} length ${value.length} exceeds budget ${budget} (+${value.length - budget})`,
+        });
+      }
+    }
+  }
 }
 
 function checkEnvContextOrder(input, violations, phaseOrder) {
@@ -176,6 +190,20 @@ function checkOrderInvariant(input, violations) {
           message: `phaseRulesOrder (${phaseOrder}) must be strictly greater than ${key} (${peerOrder})`,
         });
       }
+    }
+  }
+  if (input.promptOrders && typeof input.promptOrders === 'object') {
+    if (typeof input.validatePromptOrders === 'function') {
+      for (const message of input.validatePromptOrders(input.promptOrders)) {
+        violations.push({ rule: 'order-invariant', message });
+      }
+    }
+    const expectedBoard = input.promptOrders['deeper-ptc:shared-board'];
+    if (expectedBoard !== undefined && input.sharedBoardOrder !== undefined && input.sharedBoardOrder !== expectedBoard) {
+      violations.push({
+        rule: 'order-invariant',
+        message: `sharedBoardOrder (${input.sharedBoardOrder}) does not match PROMPT_ORDERS['deeper-ptc:shared-board'] (${expectedBoard})`,
+      });
     }
   }
   checkEnvContextOrder(input, violations, phaseValid ? phaseOrder : undefined);
@@ -394,7 +422,7 @@ export async function collectPromptInputs(rootDir = defaultRepoRoot()) {
   const load = rel => import(pathToFileURL(join(root, rel)).href);
   const read = rel => readFileSync(join(root, rel), 'utf8');
 
-  const [phaseMod, planMod, planTextMod, planRuntimeMod, taskTextMod, taskGateMod, policyMod, gateMod, controlMod, envMod, denialsMod] = await Promise.all([
+  const [phaseMod, planMod, planTextMod, planRuntimeMod, taskTextMod, taskGateMod, policyMod, gateMod, controlMod, envMod, denialsMod, ordersMod, phaseStateMod] = await Promise.all([
     load('lib/plan/phase-rules.mjs'),
     load('lib/plan/plan-gate.mjs'),
     load('lib/plan/plan-text.mjs'),
@@ -406,11 +434,11 @@ export async function collectPromptInputs(rootDir = defaultRepoRoot()) {
     load('lib/tasks/execution-control.mjs'),
     load('lib/environment/env-context.mjs'),
     load('lib/tasks/task-denials.mjs'),
+    load('lib/context/prompt-orders.mjs'),
+    load('lib/plan/phase-state-part.mjs'),
   ]);
 
-  const projectContextSrc = read('lib/project/project-context.mjs');
   const boardContextSrc = read('lib/board/board-context.mjs');
-  const taskContextSrc = read('lib/tasks/task-context.mjs');
 
   const sources = Object.fromEntries(SHELL_SCAN_FILES.map(rel => [rel, read(rel)]));
 
@@ -449,9 +477,13 @@ export async function collectPromptInputs(rootDir = defaultRepoRoot()) {
     totalSections: phaseRules.length + planGate.length + taskGuidance.length + pendingRefusal.length + envContext.length,
     phaseRulesOrder: phaseMod.PHASE_SECTION_ORDER,
     planGateOrder: planMod.SECTION_ORDER,
-    projectCardsOrder: extractNumericConst(projectContextSrc, 'SECTION_ORDER'),
+    projectCardsOrder: ordersMod.promptOrder('deeper-ptc:project-cards'),
     sharedBoardOrder: extractNumericConst(boardContextSrc, 'BOARD_SECTION_ORDER'),
-    taskOrder: extractNumericConst(taskContextSrc, 'SECTION_ORDER'),
+    taskOrder: ordersMod.promptOrder('deeper-ptc:task'),
+    promptOrders: ordersMod.PROMPT_ORDERS,
+    validatePromptOrders: ordersMod.validatePromptOrders,
+    phaseStateTexts: phaseStateMod.PHASE_STATE_TEXTS,
+    phaseStateBudget: phaseStateMod.PHASE_STATE_BUDGET,
     policy: policyMod.UNCONFIRMED_TOOL_POLICY,
     sources,
   };
@@ -539,6 +571,29 @@ function formatTable(input) {
       '-',
     ],
   ];
+
+  if (input.phaseStateTexts && typeof input.phaseStateTexts === 'object') {
+    const budget = typeof input.phaseStateBudget === 'number' ? input.phaseStateBudget : 220;
+    const maxLen = Math.max(0, ...Object.values(input.phaseStateTexts).map(v => asText(v).length));
+    rows.push(['phaseState (max)', String(maxLen), `<= ${budget}`, '126 (part)', maxLen <= budget ? 'OK' : 'OVER']);
+  }
+
+  if (input.promptOrders && typeof input.promptOrders === 'object') {
+    const shown = new Set([
+      'deeper-ptc:phase-rules',
+      'deeper-ptc:plan-gate',
+      'deeper-ptc:task',
+      'deeper-ptc:env-context',
+      'deeper-ptc:project-cards',
+      'deeper-ptc:shared-board',
+    ]);
+    const extra = Object.entries(input.promptOrders)
+      .filter(([name]) => !shown.has(name))
+      .sort((a, b) => a[1] - b[1]);
+    for (const [name, order] of extra) {
+      rows.push([`${name.replace(/^deeper-ptc:/u, '')} (order)`, '-', '-', String(order), '-']);
+    }
+  }
 
   const widths = rows[0].map((_, col) => Math.max(...rows.map(row => row[col].length)));
   return rows.map((row, idx) => {

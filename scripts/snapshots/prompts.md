@@ -136,19 +136,19 @@ Proactively use ui_card during the conversation, and write progress messages as 
 <!-- piece: Section deeper-ptc:env-context (index) — deeper-ptc -->
 ````text
 ## 运行环境基准（对话前注入）
-- 系统：linux arm64 (6.12.69-android16-6-gb1d12d482d76-ab16966461-4k), Node v24.22.3
-- 硬件：14.7 GB RAM (2.5 GB free), tier: standard
+- 系统：linux x64 (6.18.65), Node v22.23.5
+- 硬件：Intel(R) Xeon(R) CPU @ 2.30GHz, 4 cores, 15.6 GB RAM, tier: standard
 - GitHub：token: no, account: (not logged in)
-- npm：token: no, account: (not logged in)
+- npm：token: yes, account: (unknown)
 ````
 
 <!-- piece: Section deeper-ptc:env-context (index) — subagent -->
 ````text
 ## 运行环境基准（对话前注入）
-- 系统：linux arm64 (6.12.69-android16-6-gb1d12d482d76-ab16966461-4k), Node v24.22.3
-- 硬件：14.7 GB RAM (2.5 GB free), tier: standard
+- 系统：linux x64 (6.18.65), Node v22.23.5
+- 硬件：Intel(R) Xeon(R) CPU @ 2.30GHz, 4 cores, 15.6 GB RAM, tier: standard
 - GitHub：token: no, account: (not logged in)
-- npm：token: no, account: (not logged in)
+- npm：token: yes, account: (unknown)
 ````
 
 <!-- piece: Section deeper-ptc:env-context (index) — ptc -->
@@ -488,6 +488,21 @@ Work the user asks for runs on a task card (goals, constraints, acceptance check
 ````
 
 <!-- piece: Context deeper-ptc:interventions (index) — ptc -->
+````text
+(empty)
+````
+
+<!-- piece: Context deeper-ptc:phase-state (index) — deeper-ptc -->
+````text
+phase=plan-needed：改动前先用 ui_card(kind:"question"，标题以「计划审批」开头)提交计划(Context+Verification)并停下等待；此前仅可只读查证或纯问答，禁 shell/写文件。
+````
+
+<!-- piece: Context deeper-ptc:phase-state (index) — subagent -->
+````text
+(empty)
+````
+
+<!-- piece: Context deeper-ptc:phase-state (index) — ptc -->
 ````text
 (empty)
 ````

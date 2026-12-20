@@ -73,7 +73,7 @@ test('PLAN_TEXT, phase texts, and PLAN_CONFIRMED_TEXT fit budgets and retain cor
   assert.match(PLAN_CONFIRMED_TEXT, /task action=adjust/u);
 });
 
-test('installPlanGate switches text per task confirmation and plan phase', () => {
+test('installPlanGate keeps systemPrompt section cache-stable at PLAN_TEXT across task and plan phases', () => {
   const h = harness();
   let state;
   let api = { read: () => state };
@@ -86,46 +86,17 @@ test('installPlanGate switches text per task confirmation and plan phase', () =>
   });
   const textFn = h.sections.get(SECTION_NAME).text;
 
-  // Confirmed unheld task wins even when plan status is pending or none.
-  state = confirmedState;
-  plan = { status: 'pending' };
-  assert.equal(textFn({ agent: deepPtc }), PLAN_CONFIRMED_TEXT);
-
-  // Held or unconfirmed tasks fall through to plan status.
-  state = heldConfirmedState;
-  plan = { status: 'approved' };
-  assert.equal(textFn({ agent: deepPtc }), PLAN_APPROVED_TEXT);
-
-  state = pendingState;
-  plan = { status: 'approved' };
-  assert.equal(textFn({ agent: deepPtc }), PLAN_APPROVED_TEXT);
-
-  plan = { status: 'pending' };
-  assert.equal(textFn({ agent: deepPtc }), PLAN_PENDING_TEXT);
-
-  for (const status of ['none', 'rejected', 'unknown', 'off']) {
-    plan = { status };
-    assert.equal(textFn({ agent: deepPtc }), PLAN_TEXT, `status=${status}`);
+  // Dynamic phase transitions live in lib/plan/phase-state-part.mjs (registerPart),
+  // so the systemPrompt section itself stays identical across states for KV caching.
+  for (const nextState of [confirmedState, heldConfirmedState, pendingState, { ...confirmedState, closed: { status: 'done', seq: 2 } }]) {
+    state = nextState;
+    for (const status of ['none', 'pending', 'approved', 'rejected', 'unknown', 'off']) {
+      plan = { status };
+      assert.equal(textFn({ agent: deepPtc }), PLAN_TEXT, `status=${status}`);
+    }
   }
-
-  // Closed task uses plan phase.
-  state = { ...confirmedState, closed: { status: 'done', seq: 2 } };
-  plan = { status: 'approved' };
-  assert.equal(textFn({ agent: deepPtc }), PLAN_APPROVED_TEXT);
-
-  // Errors fail closed to PLAN_TEXT.
-  plans = () => { throw new Error('plan unreadable'); };
-  assert.equal(textFn({ agent: deepPtc }), PLAN_TEXT);
-
-  plans = () => plan;
-  plan = { status: 'approved' };
-  api = { read: () => { throw new Error('unreadable'); } };
-  assert.equal(textFn({ agent: deepPtc }), PLAN_TEXT);
-
-  api = undefined;
-  assert.equal(textFn({ agent: deepPtc }), PLAN_APPROVED_TEXT);
-  plan = { status: 'none' };
-  assert.equal(textFn({ agent: deepPtc }), PLAN_TEXT);
+  assert.equal(textFn({ agent: { session: { header: { agentPreset: 'ptc' } } } }), '');
+  assert.equal(PLAN_PENDING_TEXT.length > 0 && PLAN_APPROVED_TEXT.length > 0, true);
 });
 
 test('the switch adds and removes the section, which stays empty outside Deeper PTC', () => {
