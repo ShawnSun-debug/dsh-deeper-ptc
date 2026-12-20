@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.2.1 — 2026-12-20
+
+- **修复新建 Deeper PTC 对话时的 `cannot get property "agent" without inject` 崩溃。** 宿主 0.3 的 `tools.include` 路径里，`virtual_dsh` 的可见性判断把 Agent viewer 的 `ctx.agent` 当作回退读取；它是未注入 `agent` 的 Cordis 上下文，首轮列工具即抛错。现在直接使用 viewer 本身（或 `{ agent }` 包装），并新增使用注入守卫对象的回归测试；完整宿主首轮对话通过。
+
+- **Fix the `cannot get property "agent" without inject` crash when a new Deeper PTC conversation starts.** On the host 0.3 `tools.include` path, virtual_dsh's visibility check read `ctx.agent` from the Agent viewer; that is a Cordis context without an injected `agent` and threw during the first tool listing. Use the viewer itself (or its `{ agent }` wrapper) and add a regression test with an injection-guarded object; a full-host first turn passes.
+
 ## 4.2.0 — 2026-12-20
 
 - **Prompt v2 架构升级：单一顺序注册表、动态阶段迁至 `registerPart` 与连续拒绝升级（#67）。** 新增 `lib/context/prompt-orders.mjs` 统一管理全部 16 个 `systemPrompt.section` 顺序与 `PART_ORDERS`，消除 `10189` / `10195` / `10199` 三处历史撞号（`env-context: 10188`、`reachability: 10194.5`、`deep-sleep: 10200`）。新增 `lib/plan/phase-state-part.mjs`（`deeper-ptc:phase-state`，order `126`，max `119/220` chars），将动态阶段切换迁入增量状态通道，使 `installPhaseRules` 与 `installPlanGate` 保持 100% 静态以保护 KV Cache 并消除 `GUIDANCE_CHANGES` 刷屏。新增 `lib/tasks/denial-tracker.mjs` 并接入 `task-gate`、`plan-runtime`、`gate`、`execution-control`，同一拒绝码单回合连续触发 ≥2 次时追加 `REPEATED_DENIAL #N` 强停指令。扩展 `scripts/check-prompt-lint.mjs` 校验全部 16 段顺序与 `phaseState` 预算。

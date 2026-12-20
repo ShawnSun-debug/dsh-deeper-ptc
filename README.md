@@ -1,6 +1,6 @@
 # Deeper PTC
 
-[中文](README.zh.md) · MIT · **4.2.0**
+[中文](README.zh.md) · MIT · **4.2.1**
 
 [Changelog](CHANGELOG.md) · [Compatibility](COMPATIBILITY.md) · [Test report](TEST_REPORT.md)
 
@@ -14,7 +14,7 @@ Upstream is **[`dsh-deep-ptc-mode`](https://github.com/lishize20040802-rgb/dsh-d
 
 | | Upstream `dsh-deep-ptc-mode` | This repository `dsh-deeper-ptc` |
 | --- | --- | --- |
-| Package | `dsh-deep-ptc-mode`, latest 2.9.9 | `dsh-deeper-ptc`, its own version line (4.2.0) |
+| Package | `dsh-deep-ptc-mode`, latest 2.9.9 | `dsh-deeper-ptc`, its own version line (4.2.1) |
 | Kernel | Deep PTC mode | the same kernel from the 2.8.8 line, synced through 2.9.9 |
 | Persona | the official PTC persona | plus a **fusion persona**, switch `personaFusion`, default on |
 | Plan gate | none | **file-changing work waits for an approved plan**, switch `planGate`, default on |
@@ -47,7 +47,7 @@ What stays out, because this branch removed Deep Group (3.1.0): 2.8.9's Codex st
 ## Install or upgrade
 
 ```js
-plugin_manager({ action: "install_bundle", target: "dsh-deeper-ptc@4.2.0" })
+plugin_manager({ action: "install_bundle", target: "dsh-deeper-ptc@4.2.1" })
 // or from a checkout or an archive:
 plugin_manager({ action: "install_bundle", target: "C:\\path\\to\\dsh-deeper-ptc" })
 ```
@@ -104,7 +104,7 @@ Plugins that reorder, replace or trim the context (billion-context and similar c
 
 ## The terminal package
 
-`dsh-deeper-ptc-tui` is built from the same kernel for dsh-TUI and released alongside the main package (4.2.0-tui with 4.2.0). It skips desktop- and web-only layers (notices, sounds, DSH Go, web routes) and by long-term policy never implements deep creative mode or the virtual DSH. See [tui/README.md](tui/README.md).
+`dsh-deeper-ptc-tui` is built from the same kernel for dsh-TUI and released alongside the main package (4.2.1-tui with 4.2.1). It skips desktop- and web-only layers (notices, sounds, DSH Go, web routes) and by long-term policy never implements deep creative mode or the virtual DSH. See [tui/README.md](tui/README.md).
 
 ## Development
 

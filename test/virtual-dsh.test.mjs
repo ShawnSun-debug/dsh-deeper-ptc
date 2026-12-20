@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, utimesSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PREFIX, cliCommand, mirrorHome, mirrorProfile, parseArgs, removeTree, sourceProfile, sweep } from '../lib/creative/preview.mjs';
-import { VIRTUAL_COMMAND, VIRTUAL_TOOL, command, createApi, createOperations, hostPath, readStatus, stagePackage, virtualToolDefinition } from '../lib/creative/virtual-dsh.mjs';
+import { VIRTUAL_COMMAND, VIRTUAL_TOOL, apply as applyVirtualDsh, command, createApi, createOperations, hostPath, readStatus, stagePackage, virtualToolDefinition } from '../lib/creative/virtual-dsh.mjs';
 import { describePending, outcomeFor } from '../lib/creative/virtual-client.mjs';
 import { findBrowser } from '../lib/creative/virtual-ui.mjs';
 import { ledgerRuntime as cardsRuntime } from '../lib/interaction/ledger.mjs';
@@ -469,5 +469,58 @@ test('a virtual launcher error becomes a recoverable failure', () => {
   } finally {
     api.close();
     removeTree(dir);
+  }
+});
+
+test('the virtual_dsh inclusion reads an Agent viewer without touching its guarded Cordis ctx', async () => {
+  const env = ['USERPROFILE', 'HOME', 'TEMP', 'TMP'];
+  const savedEnv = Object.fromEntries(env.map(key => [key, process.env[key]]));
+  const creativeKey = Symbol.for('dsh-deeper-ptc/creative');
+  const savedCreative = globalThis[creativeKey];
+  const root = mkdtempSync(join(tmpdir(), 'dpt-include-'));
+  const warnings = [];
+  const disposers = [];
+  let included;
+  const commands = { register: () => () => {} };
+  const sessionProjections = { register: async () => ({ stateOf: () => undefined, dispose() {} }) };
+  const tools = {
+    include(registry) { included = registry; return () => {}; },
+    visible: () => true,
+    register() { throw new Error('this host must include the virtual_dsh tool'); },
+  };
+  const services = {
+    commands, sessionProjections, tools,
+    agentPresets: { presetForSession: session => session?.header?.agentPreset },
+  };
+  const ctx = {
+    logger: { debug() {}, warn: (...args) => warnings.push(args) },
+    effect(register) { const dispose = register(); if (typeof dispose === 'function') disposers.push(dispose); return dispose; },
+    inject(_names, callback) { callback(ctx); return { await: async () => {} }; },
+    plugin(plugin) { return { await: async () => { await plugin.apply(ctx); } }; },
+    get: name => services[name],
+    commands, sessionProjections, tools,
+    on: () => () => {},
+  };
+  try {
+    for (const key of env) process.env[key] = root;
+    globalThis[creativeKey] = { read: () => ({ on: true }) };
+    await applyVirtualDsh(ctx, { enabled: () => true, watch: () => () => {}, records: async () => {} });
+    assert.ok(included, 'the host 0.3 tools.include path is registered');
+    const session = { id: 'agent-session', header: { agentPreset: 'deeper-ptc' } };
+    const guardedCtx = {};
+    Object.defineProperty(guardedCtx, 'agent', { get() { throw new Error('cannot get property "agent" without inject'); } });
+    const agent = { session, ctx: guardedCtx };
+    assert.doesNotThrow(() => included.getAll(agent));
+    assert.deepEqual(included.getAll(agent).map(tool => tool.name), [VIRTUAL_TOOL]);
+    assert.equal(included.get(VIRTUAL_TOOL, agent)?.name, VIRTUAL_TOOL);
+    assert.deepEqual(included.getAll({ agent }).map(tool => tool.name), [VIRTUAL_TOOL], 'a wrapped Agent still works');
+    assert.deepEqual(included.getAll({ session: { id: 'other', header: { agentPreset: 'ptc' } }, ctx: guardedCtx }), []);
+    assert.deepEqual(included.getAll(undefined), []);
+    assert.deepEqual(warnings, []);
+  } finally {
+    for (const dispose of disposers.reverse()) { try { dispose(); } catch {} }
+    for (const key of env) { if (savedEnv[key] === undefined) delete process.env[key]; else process.env[key] = savedEnv[key]; }
+    if (savedCreative === undefined) delete globalThis[creativeKey]; else globalThis[creativeKey] = savedCreative;
+    removeTree(root);
   }
 });
