@@ -117,10 +117,11 @@ export function createToolSections({ React, h, tf, commandText, commandFailure, 
       note = tf(t, 'envSaved', { env });
     } else if (!state.writable) note = t('readOnly');
     else if (environment === 'auto') note = tf(t, 'envAutoNow', { env: envLabel(effective, t) });
+    const envOptions = allowedEnvironments(platform, value.hostArch);
     return h('section', { className: 'dpt-side-section', 'aria-label': t('environment') },
       h('div', { className: 'dpt-side-label' }, h('span', null, t('environment')), h('span', { className: 'dpt-side-hint', title: t('envThisSession') }, t('envForNew'))),
-      h('div', { className: 'dpt-seg', role: 'radiogroup', 'aria-label': t('environment') },
-        ...allowedEnvironments(platform, value.hostArch).map(option => h('button', { key: option, type: 'button', role: 'radio', className: 'dpt-seg-btn',
+      h('div', { className: 'dpt-seg dpt-env-seg', 'data-count': envOptions.length, role: 'radiogroup', 'aria-label': t('environment') },
+        ...envOptions.map(option => h('button', { key: option, type: 'button', role: 'radio', className: 'dpt-seg-btn',
           'aria-checked': option === (editingBash ? 'bash' : environment), disabled,
           title: t(platform === 'win32' && option === 'bash' ? 'windowsBash' : option),
           onClick: () => choose(option) }, envLabel(option, t)))),
