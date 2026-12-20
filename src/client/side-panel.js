@@ -164,20 +164,64 @@ export function createSidePanel({ React, h, tf, HOST, PLUGIN, formValue, feature
     return [...rest.slice(0, at), key, ...rest.slice(at)];
   }
 
+  const COLLAPSED_SECTIONS_KEY = `${PLUGIN}:panel-collapsed-sections`;
+
+  function normalizeCollapsed(value) {
+    return Array.isArray(value) ? value.filter((key, index) => SECTION_KEYS.includes(key) && value.indexOf(key) === index) : [];
+  }
+
+  const COLLAPSED_SECTIONS = {
+    value: undefined, subs: new Set(),
+    get() {
+      if (this.value === undefined) {
+        try {
+          this.value = normalizeCollapsed(JSON.parse(readStored(COLLAPSED_SECTIONS_KEY) ?? '[]'));
+        } catch { this.value = []; }
+      }
+      return this.value;
+    },
+    toggle(key) {
+      const current = this.get();
+      this.value = current.includes(key) ? current.filter(item => item !== key) : [...current, key];
+      writeStored(COLLAPSED_SECTIONS_KEY, JSON.stringify(this.value));
+      for (const listener of this.subs) listener();
+    },
+    clear() {
+      if (this.get().length === 0) return;
+      this.value = [];
+      writeStored(COLLAPSED_SECTIONS_KEY, '[]');
+      for (const listener of this.subs) listener();
+    },
+    subscribe(listener) { this.subs.add(listener); return () => this.subs.delete(listener); },
+  };
+
   const GripIcon = () => h('svg', { width: 10, height: 14, viewBox: '0 0 10 14', 'aria-hidden': 'true' },
     ...[2, 7, 12].flatMap(y => [h('circle', { key: `a${y}`, cx: 3, cy: y, r: 1.1, fill: 'currentColor' }), h('circle', { key: `b${y}`, cx: 7, cy: y, r: 1.1, fill: 'currentColor' })]));
 
+  const ChevronIcon = () => h('svg', { width: 10, height: 10, viewBox: '0 0 10 10', fill: 'none', 'aria-hidden': 'true' },
+    h('path', { d: 'M2.5 3.75L5 6.25L7.5 3.75', stroke: 'currentColor', strokeWidth: 1.35, strokeLinecap: 'round', strokeLinejoin: 'round' }));
+
+  function isDefaultOrder(order) {
+    return order.length === SECTION_KEYS.length && order.every((key, index) => key === SECTION_KEYS[index]);
+  }
+
   function SortableSections({ sections, t }) {
     const order = React.useSyncExternalStore(listener => SECTION_ORDER.subscribe(listener), () => SECTION_ORDER.get(), () => SECTION_ORDER.get());
+    const collapsed = React.useSyncExternalStore(listener => COLLAPSED_SECTIONS.subscribe(listener), () => COLLAPSED_SECTIONS.get(), () => COLLAPSED_SECTIONS.get());
     const [dragging, setDragging] = React.useState();
     const [drop, setDrop] = React.useState();
     const visible = sections.filter(section => section.node).sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
+    const customized = !isDefaultOrder(order) || collapsed.length > 0;
     const after = key => visible[visible.findIndex(section => section.key === key) + 1]?.key;
     const shift = (key, step) => {
       const index = visible.findIndex(section => section.key === key);
       if (visible[index + step] === undefined) return;
       // Up: before the previous section. Down: before the section after the next one (or last).
       SECTION_ORDER.set(moveSection(order, key, step < 0 ? visible[index - 1].key : visible[index + 2]?.key));
+    };
+    const resetLayout = () => {
+      SECTION_ORDER.set([...SECTION_KEYS]);
+      COLLAPSED_SECTIONS.clear();
     };
     // Pointer dragging: the handle captures the pointer, the section under it becomes the drop
     // target, and its upper or lower half decides whether the dragged one lands before or after it.
@@ -190,35 +234,46 @@ export function createSidePanel({ React, h, tf, HOST, PLUGIN, formValue, feature
       return { key, side: lower ? 'after' : 'before' };
     };
     const finish = () => { setDragging(undefined); setDrop(undefined); };
-    return h(React.Fragment, null, ...visible.map((section, index) => h('div', { key: section.key, className: 'dpt-sortable', 'data-key': section.key,
-      'data-dragging': dragging === section.key ? '' : undefined,
-      'data-drop': drop?.key === section.key && dragging !== section.key ? drop.side : undefined },
-      h('button', { type: 'button', className: 'dpt-grip', 'aria-label': tf(t, 'panelMove', { name: section.label }), title: t('panelMoveHint'),
-        onPointerDown: event => {
-          if (event.button !== undefined && event.button !== 0) return;
-          event.preventDefault?.();
-          try { event.currentTarget?.setPointerCapture?.(event.pointerId); } catch { /* the drag still follows the pointer */ }
-          setDragging(section.key);
-        },
-        onPointerMove: event => {
-          if (dragging !== section.key) return;
-          const next = locate(event);
-          if (next?.key !== drop?.key || next?.side !== drop?.side) setDrop(next);
-        },
-        onPointerUp: event => {
-          if (dragging !== section.key) return;
-          const target = locate(event) ?? drop;
-          if (target && target.key !== section.key) {
-            SECTION_ORDER.set(moveSection(order, section.key, target.side === 'after' ? after(target.key) : target.key));
-          }
-          finish();
-        },
-        onPointerCancel: finish,
-        onKeyDown: event => {
-          if (event.key === 'ArrowUp' && index > 0) { event.preventDefault(); shift(section.key, -1); }
-          else if (event.key === 'ArrowDown' && index < visible.length - 1) { event.preventDefault(); shift(section.key, 1); }
-        } }, h(GripIcon)),
-      section.node)));
+    return h(React.Fragment, null,
+      ...visible.map((section, index) => {
+        const isCollapsed = collapsed.includes(section.key);
+        return h('div', { key: section.key, className: 'dpt-sortable', 'data-key': section.key,
+          'data-collapsed': isCollapsed ? '' : undefined,
+          'data-dragging': dragging === section.key ? '' : undefined,
+          'data-drop': drop?.key === section.key && dragging !== section.key ? drop.side : undefined },
+          h('button', { type: 'button', className: 'dpt-grip', 'aria-label': tf(t, 'panelMove', { name: section.label }), title: t('panelMoveHint'),
+            onPointerDown: event => {
+              if (event.button !== undefined && event.button !== 0) return;
+              event.preventDefault?.();
+              try { event.currentTarget?.setPointerCapture?.(event.pointerId); } catch { /* the drag still follows the pointer */ }
+              setDragging(section.key);
+            },
+            onPointerMove: event => {
+              if (dragging !== section.key) return;
+              const next = locate(event);
+              if (next?.key !== drop?.key || next?.side !== drop?.side) setDrop(next);
+            },
+            onPointerUp: event => {
+              if (dragging !== section.key) return;
+              const target = locate(event) ?? drop;
+              if (target && target.key !== section.key) {
+                SECTION_ORDER.set(moveSection(order, section.key, target.side === 'after' ? after(target.key) : target.key));
+              }
+              finish();
+            },
+            onPointerCancel: finish,
+            onKeyDown: event => {
+              if (event.key === 'ArrowUp' && index > 0) { event.preventDefault(); shift(section.key, -1); }
+              else if (event.key === 'ArrowDown' && index < visible.length - 1) { event.preventDefault(); shift(section.key, 1); }
+            } }, h(GripIcon)),
+          h('button', { type: 'button', className: 'dpt-fold-btn', 'aria-expanded': !isCollapsed,
+            'aria-label': tf(t, isCollapsed ? 'panelExpand' : 'panelCollapse', { name: section.label }),
+            title: tf(t, isCollapsed ? 'panelExpand' : 'panelCollapse', { name: section.label }),
+            onClick: () => COLLAPSED_SECTIONS.toggle(section.key) }, h(ChevronIcon)),
+          section.node);
+      }),
+      customized ? h('div', { className: 'dpt-panel-foot' },
+        h('button', { type: 'button', className: 'dpt-link', title: t('panelResetLayoutHint'), onClick: resetLayout }, t('panelResetLayout'))) : null);
   }
 
   return { subagentRows, useSubagentRows, DeepPtcPanel };

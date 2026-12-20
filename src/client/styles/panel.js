@@ -18,6 +18,7 @@ export function panelBase({ ON }) {
 .dpt-seg-btn[aria-checked="true"],.dpt-seg-btn[aria-selected="true"]{background:var(--dsw-alias-bg-base,#fff);color:var(--dsw-alias-label-primary,#101828);font-weight:600;box-shadow:0 1px 2px color-mix(in srgb,var(--dpt-accent) 18%,transparent),0 0 0 .5px color-mix(in srgb,var(--dpt-accent) 32%,var(--dpt-border-strong))}
 .dpt-seg-btn:disabled{cursor:default;opacity:.55}
 .dpt-seg-btn:focus-visible,.dpt-input:focus-visible,.dpt-select:focus-visible{outline:2px solid var(--dpt-accent,#3370ff);outline-offset:1px}
+@container (max-width:340px){.dpt-env-seg:is([data-count="4"],[data-count="5"],[data-count="6"]){display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr))}}
 .dpt-field{display:flex;gap:6px;margin-top:6px}
 .dpt-input,.dpt-select{flex:1;min-width:0;box-sizing:border-box;height:28px;padding:0 8px;border:1px solid var(--dpt-line);border-radius:6px;background:var(--dsw-alias-bg-base,#fff);color:inherit;font:inherit;font-size:12px;transition:border-color 120ms}
 .dpt-input:hover:not(:disabled),.dpt-select:hover:not(:disabled){border-color:var(--dpt-border-strong)}
