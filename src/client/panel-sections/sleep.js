@@ -1,5 +1,6 @@
 // Deep sleep mode of one session, arranged by panel-sections.js.
-export function createSleepSection({ React, h, SkillSwitch, commandFailure, commandResult, projectionValue }) {
+export function createSleepSection(deps) {
+  const { React, h, SkillSwitch, commandFailure, commandResult, projectionValue } = deps;
   // One conversation's environment, subagents, jobs, outputs, SSH and tool state.
   // Deep sleep mode: the same switch and label row as Deep creative mode. Turning it on only arms the
   // mode; the model asks the batch and the user's confirmation starts the run.

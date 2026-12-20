@@ -1,5 +1,6 @@
 // Project cards and the workspace access tree, arranged by panel-sections.js.
-export function createProjectSection({ React, h, tf, commandCode, commandResult, commandError, useFormValue, projectionValue, openConversationTab }) {
+export function createProjectSection(deps) {
+  const { React, h, tf, commandCode, commandResult, commandError, useFormValue, projectionValue, openConversationTab } = deps;
   // Which related workspaces' project cards this conversation reads (lib/project-access.mjs mirrors
   // the same rule on the server). The own workspace is always read; nested workspaces are read unless
   // excluded, or only when ticked once "parent does not read children" is on; any other workspace is

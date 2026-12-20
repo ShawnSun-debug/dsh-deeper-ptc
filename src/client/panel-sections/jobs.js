@@ -1,5 +1,6 @@
 // Background jobs of one session, arranged by panel-sections.js.
-export function createJobSections({ React, h, tf }) {
+export function createJobSections(deps) {
+  const { React, h, tf } = deps;
   // Most jobs are commands that settle in well under a second (half of them in a real session took
   // under 0.5 s). Listing each one made the panel jump on every command, so the list holds only jobs
   // that run long enough to matter, keeps a finished row briefly in place, and leaves the counts to

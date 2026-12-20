@@ -279,7 +279,8 @@ window.__ModuleLoader__.load({ id: 'dsh-deeper-ptc', factory: require => {
   // @client panel-sections/project
   // @client panel-sections/sleep
   // @client panel-sections
-  const { ToolStateControls, EnvironmentSection, BackgroundJobs, LiveBackgroundJobs, OutputsSection, CreativeSection, ProjectSection, DeepSleepSection } = createPanelSections({ React, h, tf, commandCode, stripCode, commandText, HOST, PLUGIN, SkillSwitch, commandError, commandResult, commandFailure, useFormValue, allowedEnvironments, effectiveEnvironment, envLabel, shellLabel, useSettingsForm, projectionValue, openConversationTab });
+  const PANEL_SECTION_DEPS = { React, h, tf, commandCode, stripCode, commandText, HOST, PLUGIN, SkillSwitch, commandError, commandResult, commandFailure, useFormValue, allowedEnvironments, effectiveEnvironment, envLabel, shellLabel, useSettingsForm, projectionValue, openConversationTab };
+  const { ToolStateControls, EnvironmentSection, BackgroundJobs, LiveBackgroundJobs, OutputsSection, CreativeSection, ProjectSection, DeepSleepSection } = createPanelSections(PANEL_SECTION_DEPS);
 
   function shellLabel(label, t) {
     if (label === 'PowerShell 7 Preview') return t('shellPreview');
@@ -390,6 +391,7 @@ window.__ModuleLoader__.load({ id: 'dsh-deeper-ptc', factory: require => {
   }
 
   // @client apply
-  const apply = createApply({ AssignmentCard, BETTER, BETTER_TAB, BRIEF_COMMAND_NAME, Boundary, CARD_COMMAND_NAME, Card, CardCommandRow, ConversationCards, DirectNote, DockHost, HOST, LegacyBriefInline, NS, PANEL, PLUGIN, PROJECT_COMMAND_NAME, ProjectInline, ProjectSync, ProjectView, REMOTE_SESSION, React, SESSIONS, SKILL_COMMAND_NAME, SessionBridge, SessionPanelSection, SettingsIcon, SettingsPage, SidebarPanel, SkillCommandRow, SkillDock, TAB_KIND, TabHost, TabTitle, TaskDock, ToolbarHost, WaitingDock, commandText, dictionaries, formValue, h, injectCss, installNotices, installOpenBridge, installPresetLabels, installWaiting, noSubscribe, refreshPresetStatus, runCardCommand, runProjectCommand, runSkillCommand, sendReply, sessionTools, watchActiveSession });
+  const APPLY_DEPS = { AssignmentCard, BETTER, BETTER_TAB, BRIEF_COMMAND_NAME, Boundary, CARD_COMMAND_NAME, Card, CardCommandRow, ConversationCards, DirectNote, DockHost, HOST, LegacyBriefInline, NS, PANEL, PLUGIN, PROJECT_COMMAND_NAME, ProjectInline, ProjectSync, ProjectView, REMOTE_SESSION, React, SESSIONS, SKILL_COMMAND_NAME, SessionBridge, SessionPanelSection, SettingsIcon, SettingsPage, SidebarPanel, SkillCommandRow, SkillDock, TAB_KIND, TabHost, TabTitle, TaskDock, ToolbarHost, WaitingDock, commandText, dictionaries, formValue, h, injectCss, installNotices, installOpenBridge, installPresetLabels, installWaiting, noSubscribe, refreshPresetStatus, runCardCommand, runProjectCommand, runSkillCommand, sendReply, sessionTools, watchActiveSession };
+  const apply = createApply(APPLY_DEPS);
   return { apply, inject };
 } });

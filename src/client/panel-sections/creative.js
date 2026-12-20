@@ -1,5 +1,6 @@
 // Deep creative mode and the virtual DSH card, arranged by panel-sections.js.
-export function createCreativeSection({ React, h, tf, commandCode, stripCode, commandText, commandError, commandResult, commandFailure, SkillSwitch, projectionValue, HOST, PLUGIN }) {
+export function createCreativeSection(deps) {
+  const { React, h, commandCode, stripCode, commandError, commandResult, commandFailure, SkillSwitch, projectionValue, HOST, PLUGIN } = deps;
   // Deep creative mode in one place: the switch, and the virtual DSH with a status card the panel
   // keeps current by itself (lib/virtual-dsh.mjs). Nothing here reaches the chat or the model.
   function CreativeSection({ runCreative, runVirtual, useProjection, t }) {
