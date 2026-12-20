@@ -44,6 +44,36 @@ const race = (payloads, leadMs = 500) => {
   return Promise.all(payloads.map(payload => runWorker({ ...payload, startAt })));
 };
 
+// A real child process that stays alive: it reports its pid and keeps running until the test stops it.
+function holdWorker() {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [worker, JSON.stringify({ mode: 'hold' })], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    let stdout = '';
+    let stderr = '';
+    const timer = setTimeout(() => { child.kill(); reject(new Error('hold worker did not start: ' + stderr)); }, 15000);
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', chunk => { stderr += chunk; });
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', chunk => {
+      stdout += chunk;
+      const line = stdout.trim().split('\n').filter(Boolean).at(-1);
+      if (!line) return;
+      clearTimeout(timer);
+      try { resolve({ child, pid: JSON.parse(line).pid }); }
+      catch (error) { child.kill(); reject(new Error(error.message + '; stdout=' + stdout + '; stderr=' + stderr)); }
+    });
+    child.on('error', error => { clearTimeout(timer); reject(error); });
+  });
+}
+
+function stopWorker(child) {
+  return new Promise(resolve => {
+    if (child.exitCode !== null) return resolve();
+    child.once('exit', () => resolve());
+    child.kill();
+  });
+}
+
 test('two real child processes posting at once keep every ticket in valid JSON', async () => {
   const { file, root, lock } = workspace();
   const count = 12;
@@ -225,4 +255,63 @@ test('releasing a held lock leaves a lock file that now belongs to another owner
   assert.equal(existsSync(lock), true, 'the lock that replaced ours survives our release');
   assert.equal(JSON.parse(readFileSync(lock, 'utf8')).token, 'usurper');
   unlinkSync(lock);
+});
+
+test('an expired lock whose holder process is still alive is not broken: BOARD_LOCKED names the pid, the lock and board stay untouched', async () => {
+  const { file, root, lock } = workspace();
+  const store = createBoardStore({ file });
+  store.post(root, { title: 'before the live holder', ask: 'keep me' }, alice);
+  const before = readFileSync(file, 'utf8');
+  const { child, pid } = await holdWorker();
+  assert.notEqual(pid, process.pid, 'the holding worker is a separate process');
+  try {
+    const old = new Date(Date.now() - 120000);
+    const held = JSON.stringify({ pid, at: old.toISOString(), token: 'live-slow-owner' });
+    writeFileSync(lock, held, 'utf8');
+    utimesSync(lock, old, old);
+    assert.ok(Date.now() - statSync(lock).mtimeMs > 300, 'the lock is past its stale time');
+    const contender = createBoardStore({ file, lock: { staleMs: 300, retryMs: 300, pollMs: 15 } });
+    const started = Date.now();
+    assert.throws(() => contender.post(root, { title: 'must not land', ask: 'blocked by a living holder' }, bob), error => {
+      assert.equal(error.code, 'BOARD_LOCKED');
+      assert.ok(error.message.includes('by process ' + pid), 'the error names the live holder pid: ' + error.message);
+      return true;
+    });
+    const elapsed = Date.now() - started;
+    assert.ok(elapsed >= 250, 'the writer waited for the living holder instead of breaking at once (waited ' + elapsed + 'ms)');
+    assert.ok(elapsed < 5000, 'the writer gave up at retryMs (waited ' + elapsed + 'ms)');
+    assert.equal(readFileSync(lock, 'utf8'), held, 'the live holder lock was not broken or rewritten');
+    assert.equal(readFileSync(file, 'utf8'), before, 'the board file is unchanged');
+    assert.equal(store.list(root).tickets.length, 1);
+  } finally {
+    await stopWorker(child);
+  }
+  const contendedAfterDeath = createBoardStore({ file, lock: { staleMs: 300, retryMs: 2000, pollMs: 15 } });
+  const next = contendedAfterDeath.post(root, { title: 'after the holder died', ask: 'now allowed' }, bob);
+  assert.equal(next.id, 'T2', 'once the holder is dead the expired lock is broken and the write succeeds');
+  assert.equal(existsSync(lock), false, 'no lock file is left after the dead holder lock was broken');
+  assert.deepEqual(store.list(root).tickets.map(ticket => ticket.id).sort(), ['T1', 'T2']);
+});
+
+test('an expired lock with no usable pid (missing, zero, non-integer or unparsable) is broken as before', () => {
+  const stale = [
+    JSON.stringify({ at: new Date().toISOString(), token: 'no-pid' }),
+    JSON.stringify({ pid: 0, token: 'zero-pid' }),
+    JSON.stringify({ pid: '12345', token: 'string-pid' }),
+    JSON.stringify({ pid: 1.5, token: 'fractional-pid' }),
+    'not json at all',
+    '',
+  ];
+  for (const leftover of stale) {
+    const { file, root, lock } = workspace();
+    const store = createBoardStore({ file });
+    store.post(root, { title: 'seed', ask: 'seed' }, alice);
+    const old = new Date(Date.now() - 120000);
+    writeFileSync(lock, leftover, 'utf8');
+    utimesSync(lock, old, old);
+    const next = createBoardStore({ file, lock: { staleMs: 300, retryMs: 1000, pollMs: 10 } })
+      .post(root, { title: 'after bad lock', ask: 'write' }, bob);
+    assert.equal(next.id, 'T2', 'the write succeeds after breaking: ' + leftover);
+    assert.equal(existsSync(lock), false, 'no leftover lock: ' + leftover);
+  }
 });

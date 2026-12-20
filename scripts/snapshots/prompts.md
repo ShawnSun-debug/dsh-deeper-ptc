@@ -586,7 +586,7 @@ This project has no setting cards yet. Only after the task card is confirmed, st
 
 <!-- piece: Tool board (board-tool) -->
 ````text
-Shared board tickets: work a conversation publishes for other conversations in this workspace. list/get/claim are available before task card confirmation (ask the user before claiming); post, update, release, complete, reopen and delete require a confirmed task card. Delete removes a done ticket for good and frees a slot, which needs its current rev. Never write handoff documents.
+Shared board tickets: work a conversation publishes for other conversations in this workspace. list pages through ticket summaries (limit 1–100, default 20; offset default 0; status filters before paging; the result carries total, limit, offset and hasMore, while counts cover the whole board) and get reads one full ticket; list/get/claim are available before task card confirmation (ask the user before claiming); post, update, release, complete, reopen and delete require a confirmed task card. Delete removes a done ticket for good and frees a slot, which needs its current rev. Never write handoff documents.
 
 {
   "type": "object",
@@ -622,6 +622,17 @@ Shared board tickets: work a conversation publishes for other conversations in t
         "done"
       ],
       "description": "list filter; default all."
+    },
+    "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100,
+      "description": "list: how many tickets to return (1–100, default 20)."
+    },
+    "offset": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "list: how many filtered tickets to skip (default 0); use total and hasMore to page."
     },
     "title": {
       "type": "string",

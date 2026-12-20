@@ -12,7 +12,8 @@
       "ask": 6000,
       "acceptance": 4000,
       "note": 2000,
-      "ticketsPerWorkspace": 1000
+      "ticketsPerWorkspace": 1000,
+      "ticketsPerPage": 100
     },
     "board/board-store.mjs:BOARD_STATUSES": [
       "open",
@@ -588,7 +589,7 @@
     "interaction/parent-questions.mjs:PARENT": "parent",
     "interaction/parent-questions.mjs:PARENT_SOURCE": "deeper-ptc-parent",
     "interaction/presence.mjs:presenceBridge": {},
-    "interaction/run-code-boundary.mjs:RUN_CODE_BOUNDARY": "`run_code` is allowed here only because it is the entry that calls tools: every tool call inside the program is checked again against this policy. Node file and process APIs used directly by the program (`node:fs`, `node:child_process` and the like) are still forbidden. This gate only checks tool calls and cannot intercept Node calls a program makes, so that boundary is a rule the model must keep, not something the plugin enforces. Real enforcement needs the host: while the card is unconfirmed, the host would have to deny program access to files and processes, or not allow `run_code` at all.",
+    "interaction/run-code-boundary.mjs:RUN_CODE_BOUNDARY": "`run_code` is allowed here only because it is the entry that calls tools: every tool call inside the program is checked again against this policy. Node file and process APIs used directly by the program (`node:fs`, `node:child_process` and the like) are still forbidden — and while the card is unconfirmed the confirmation gate also statically rejects a `run_code` program whose text obviously reaches for them. That check is a static lint of the program text, not a security boundary: indirect or obfuscated access can still get past it, and the gate cannot intercept Node calls a program makes once it runs. That boundary is a rule the model must keep, not something the plugin enforces. Real enforcement needs the host: while the card is unconfirmed, the host would have to deny program access to files and processes, or not allow `run_code` at all.",
     "interaction/sources.mjs:CARD_SOURCE": "deeper-ptc-card",
     "interaction/sources.mjs:CHANNELS": {
       "task": "task",
@@ -611,7 +612,7 @@
     "interaction/unconfirmed-policy.mjs:PRE_CARD": "pre-card",
     "interaction/unconfirmed-policy.mjs:READ_ONLY": "read-only",
     "interaction/unconfirmed-policy.mjs:REFUSED": "refused",
-    "interaction/unconfirmed-policy.mjs:RUN_CODE_BOUNDARY": "`run_code` is allowed here only because it is the entry that calls tools: every tool call inside the program is checked again against this policy. Node file and process APIs used directly by the program (`node:fs`, `node:child_process` and the like) are still forbidden. This gate only checks tool calls and cannot intercept Node calls a program makes, so that boundary is a rule the model must keep, not something the plugin enforces. Real enforcement needs the host: while the card is unconfirmed, the host would have to deny program access to files and processes, or not allow `run_code` at all.",
+    "interaction/unconfirmed-policy.mjs:RUN_CODE_BOUNDARY": "`run_code` is allowed here only because it is the entry that calls tools: every tool call inside the program is checked again against this policy. Node file and process APIs used directly by the program (`node:fs`, `node:child_process` and the like) are still forbidden — and while the card is unconfirmed the confirmation gate also statically rejects a `run_code` program whose text obviously reaches for them. That check is a static lint of the program text, not a security boundary: indirect or obfuscated access can still get past it, and the gate cannot intercept Node calls a program makes once it runs. That boundary is a rule the model must keep, not something the plugin enforces. Real enforcement needs the host: while the card is unconfirmed, the host would have to deny program access to files and processes, or not allow `run_code` at all.",
     "interaction/unconfirmed-policy.mjs:UNCONFIRMED_TOOL_POLICY": {
       "read": "read-only",
       "glob": "read-only",
