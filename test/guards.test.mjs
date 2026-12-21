@@ -46,6 +46,24 @@ test('the contract allows new exported constants but no changed or missing one, 
   assert.deepEqual(contractDifferences(recorded, { platform: 'linux', exports: { 'a.mjs:X': 1 }, projections: [] }), [], 'registrations follow the platform they were recorded on');
 });
 
+test('cross-platform comparison reports differing sections instead of skipping them', () => {
+  const recorded = { platform: 'win32', exports: {}, sections: [{ name: 'deeper-ptc:task', owner: 'index', order: 10 }] };
+  const current = { platform: 'linux', exports: {}, sections: [{ name: 'deeper-ptc:task', owner: 'index', order: 11 }] };
+  assert.deepEqual(contractDifferences(recorded, current), [
+    'sections: missing {"name":"deeper-ptc:task","owner":"index","order":10}',
+    'sections: unexpected {"name":"deeper-ptc:task","owner":"index","order":11}',
+  ]);
+});
+
+test('cross-platform comparison reports differing contexts instead of skipping them', () => {
+  const recorded = { platform: 'win32', exports: {}, contexts: [{ name: 'deeper-ptc:env-context', owner: 'index', order: 20 }] };
+  const current = { platform: 'linux', exports: {}, contexts: [{ name: 'deeper-ptc:env-context', owner: 'index', order: 21 }] };
+  assert.deepEqual(contractDifferences(recorded, current), [
+    'contexts: missing {"name":"deeper-ptc:env-context","owner":"index","order":20}',
+    'contexts: unexpected {"name":"deeper-ptc:env-context","owner":"index","order":21}',
+  ]);
+});
+
 test('the zh and en client dictionaries have the same keys', () => {
   let dictionaries;
   const anything = () => new Proxy(function () {}, { get: (_t, prop) => (prop === 'then' || typeof prop === 'symbol' ? undefined : anything()), apply: () => anything() });
