@@ -6,6 +6,7 @@ import { act, awaitingUser, ledgerRuntime } from '../lib/interaction/ledger.mjs'
 import { CARD_WAITS, installGate } from '../lib/interaction/gate.mjs';
 import { createOutbox } from '../lib/interaction/outbox.mjs';
 import { CARD_SHELL_TOOLS, ownsOnlyRunningCard, runButton } from '../lib/interaction/card-execution.mjs';
+import { SHELL_TOOL_NAMES } from '../lib/interaction/shell-names.mjs';
 import { registerCardHandlers } from '../lib/cards/card-handlers.mjs';
 import { isMutating } from '../lib/interaction/mutating.mjs';
 import { memoryLedger } from './harness.mjs';
@@ -39,13 +40,12 @@ function withLedger(store, fn) {
     });
 }
 
-test('CARD_SHELL_TOOLS is defined once, shared with card-runner, and includes fl_bash', () => {
+test('CARD_SHELL_TOOLS is derived from SHELL_TOOL_NAMES, shared with card-runner, and includes fl_bash', () => {
   const execution = readFileSync(new URL('../lib/interaction/card-execution.mjs', import.meta.url), 'utf8');
   const runner = readFileSync(new URL('../lib/cards/card-runner.mjs', import.meta.url), 'utf8');
-  const match = execution.match(/export const CARD_SHELL_TOOLS = new Set\(\[([^\]]+)\]\)/u);
-  assert.ok(match, 'expected CARD_SHELL_TOOLS declaration in card-execution.mjs');
-  const declared = [...match[1].matchAll(/'([^']+)'/gu)].map(row => row[1]);
-  assert.deepEqual([...CARD_SHELL_TOOLS].sort(), declared.sort());
+  assert.match(execution, /import \{ SHELL_TOOL_NAMES \} from '\.\/shell-names\.mjs';/u);
+  assert.match(execution, /export const CARD_SHELL_TOOLS = new Set\(SHELL_TOOL_NAMES\);/u);
+  assert.deepEqual([...CARD_SHELL_TOOLS].sort(), [...SHELL_TOOL_NAMES].sort());
   assert.doesNotMatch(runner, /new Set\(/u, 'card-runner must not keep its own shell tool set');
   assert.match(runner, /import \{ CARD_SHELL_TOOLS \} from '[.][.]\/interaction\/card-execution[.]mjs';/u);
   assert.match(runner, /CARD_SHELL_TOOLS[.]has\(tool[.]name\)/u);

@@ -8,11 +8,12 @@
 //   lintPrompts(input)          pure checker returning [{ rule, message }]
 //   collectPromptInputs(root)   loads prompt texts, orders, policy and sources from a repo root
 
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { CARD_ASK, READ_ONLY, REFUSED } from '../lib/interaction/unconfirmed-policy.mjs';
 import { isMutating } from '../lib/interaction/mutating.mjs';
+import { SHELL_TOOL_NAMES } from '../lib/interaction/shell-names.mjs';
 
 export const BUDGETS = Object.freeze({
   phaseRules: 2000,
@@ -42,7 +43,11 @@ export const CARD_WAITS_EXEMPT = new Set(['send_message', 'timeline_tasks']);
 
 const GATE_POLICY_COMPOSITES = Object.freeze(['task', 'project_cards', 'board']);
 
-export const MANAGED_SHELLS = Object.freeze(['pwsh', 'bash', 'zsh', 'fl_bash']);
+export const MANAGED_SHELLS = SHELL_TOOL_NAMES;
+
+const SHELL_NAME_SOURCE = 'lib/interaction/shell-names.mjs';
+const SHELL_LIST_SCAN_DIRS = Object.freeze(['lib', 'scripts']);
+const SHELL_LIST_RULE = 'shell-list-single-source';
 
 export const SHELL_SCAN_FILES = Object.freeze([
   'lib/plan/phase-rules.mjs',
@@ -256,6 +261,119 @@ function checkSingleShellSource(input, violations) {
   }
 }
 
+function skipTemplateLiteral(source, start) {
+  let i = start + 1;
+  while (i < source.length) {
+    const ch = source[i];
+    if (ch === '\\') { i += 2; continue; }
+    if (ch === '`') return i + 1;
+    if (ch === '$' && source[i + 1] === '{') {
+      let depth = 1;
+      i += 2;
+      while (i < source.length && depth > 0) {
+        const inner = source[i];
+        if (inner === '\\') { i += 2; continue; }
+        if (inner === '\'' || inner === '"') {
+          const quote = inner;
+          i++;
+          while (i < source.length && source[i] !== quote) i += source[i] === '\\' ? 2 : 1;
+          i++;
+          continue;
+        }
+        if (inner === '`') { i = skipTemplateLiteral(source, i); continue; }
+        if (inner === '{') depth++;
+        else if (inner === '}') depth--;
+        i++;
+      }
+      continue;
+    }
+    i++;
+  }
+  return i;
+}
+
+const blankKeepingLines = text => text.replace(/[^\n]/gu, ' ');
+
+// Blank comments and template literals (keeping newlines) so bracket scanning sees only code and
+// single/double-quoted string literals.
+function stripCommentsAndTemplates(source) {
+  let out = '';
+  let i = 0;
+  while (i < source.length) {
+    const ch = source[i];
+    const next = source[i + 1];
+    if (ch === '/' && next === '/') {
+      let end = i;
+      while (end < source.length && source[end] !== '\n') end++;
+      out += blankKeepingLines(source.slice(i, end));
+      i = end;
+      continue;
+    }
+    if (ch === '/' && next === '*') {
+      const close = source.indexOf('*/', i + 2);
+      const end = close < 0 ? source.length : close + 2;
+      out += blankKeepingLines(source.slice(i, end));
+      i = end;
+      continue;
+    }
+    if (ch === '`') {
+      const end = skipTemplateLiteral(source, i);
+      out += blankKeepingLines(source.slice(i, end));
+      i = end;
+      continue;
+    }
+    if (ch === '\'' || ch === '"') {
+      const start = i;
+      i++;
+      while (i < source.length && source[i] !== ch) i += source[i] === '\\' ? 2 : 1;
+      i = Math.min(source.length, i + 1);
+      out += source.slice(start, i);
+      continue;
+    }
+    out += ch;
+    i++;
+  }
+  return out;
+}
+
+function quotedLiterals(segment) {
+  const literals = [];
+  const re = /'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"/gu;
+  for (const match of segment.matchAll(re)) literals.push(match[1] ?? match[2]);
+  return literals;
+}
+
+// A literal array/Set naming every managed shell in one place is a second hand-written shell list.
+function shellListViolations(file, content) {
+  if (file === SHELL_NAME_SOURCE || file.split('/').includes('test') || /\.test\.[cm]?js$/u.test(file)) return [];
+  const code = stripCommentsAndTemplates(content);
+  const stack = [];
+  const starts = [];
+  for (let i = 0; i < code.length; i++) {
+    if (code[i] === '[') stack.push(i);
+    else if (code[i] === ']' && stack.length > 0) {
+      const start = stack.pop();
+      const segment = code.slice(start + 1, i);
+      if (segment.includes('[') || segment.includes(']')) continue;
+      const literals = quotedLiterals(segment);
+      if (SHELL_TOOL_NAMES.every(name => literals.includes(name))) starts.push(start);
+    }
+  }
+  return starts.map(start => ({
+    rule: SHELL_LIST_RULE,
+    message: `${file}:${code.slice(0, start).split('\n').length} hand-writes a shell name list; derive it from SHELL_TOOL_NAMES in ${SHELL_NAME_SOURCE}`,
+  }));
+}
+
+function checkShellListSources(input, violations) {
+  const sources = input.managedSources;
+  if (!sources || typeof sources !== 'object') return;
+  for (const [file, content] of Object.entries(sources)) {
+    if (typeof content !== 'string') continue;
+    violations.push(...shellListViolations(file, content));
+  }
+}
+
 function checkPolicyCoverage(input, violations) {
   const policy = input.policy;
   if (!policy || typeof policy !== 'object') {
@@ -451,6 +569,7 @@ export function lintPrompts(input = {}) {
   checkSlimBudgets(input, violations);
   checkOrderInvariant(input, violations);
   checkSingleShellSource(input, violations);
+  checkShellListSources(input, violations);
   checkPolicyCoverage(input, violations);
   checkGatePolicyAlignment(input, violations);
   checkNoConflictPatch(input, violations);
@@ -500,6 +619,13 @@ export async function collectPromptInputs(rootDir = defaultRepoRoot()) {
   const fusionPersona = JSON.parse(read('lib/preset/persona-fusion.json'));
 
   const sources = Object.fromEntries(SHELL_SCAN_FILES.map(rel => [rel, read(rel)]));
+  const managedSources = {};
+  for (const dir of SHELL_LIST_SCAN_DIRS) {
+    for (const entry of readdirSync(join(root, dir), { recursive: true })) {
+      const rel = `${dir}/${String(entry).replaceAll('\\', '/')}`;
+      if (rel.endsWith('.mjs')) managedSources[rel] = read(rel);
+    }
+  }
 
   const phaseRules = phaseMod.PHASE_RULES;
   const planGate = planMod.PLAN_TEXT;
@@ -561,6 +687,7 @@ export async function collectPromptInputs(rootDir = defaultRepoRoot()) {
     phaseStateBudget: phaseStateMod.PHASE_STATE_BUDGET,
     policy: policyMod.UNCONFIRMED_TOOL_POLICY,
     sources,
+    managedSources,
   };
 }
 
