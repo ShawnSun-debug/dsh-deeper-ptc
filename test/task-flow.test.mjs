@@ -10,9 +10,10 @@ import { taskToolDefinition } from '../lib/tasks/task-tool.mjs';
 import { registerTaskHandlers } from '../lib/tasks/task-handlers.mjs';
 import { taskRuntime } from '../lib/tasks/task-tool.mjs';
 import { installContinuation } from '../lib/tasks/continuation.mjs';
-import { SLEEP_EVENT, blankSleep, foldSleep, records as sleepRecords, runCap } from '../lib/sleep/sleep-state.mjs';
-import { SLEEP_CONFIRM } from '../lib/sleep/sleep-body.mjs';
-import { apply as applySleep, install as installSleep, sleepRuntime } from '../lib/sleep/sleep-context.mjs';
+import { SLEEP_EVENT, blankSleep, foldSleep, parseSleepState, records as sleepRecords, runCap } from '../lib/sleep/sleep-state.mjs';
+import { DEFAULT_WAIT_MINUTES, MAX_WAIT_MINUTES, runWaitCapMs } from '../lib/sleep/sleep-limits.mjs';
+import { SLEEP_CONFIRM, readSleepConfirmAnswer, readSleepConfirmInput } from '../lib/sleep/sleep-body.mjs';
+import { SLEEP_RULES, apply as applySleep, install as installSleep, sleepRuntime } from '../lib/sleep/sleep-context.mjs';
 import { unfiledText } from '../lib/tasks/task-text.mjs';
 import { settingsOf } from '../lib/core/settings.mjs';
 import { FEATURES, FEATURE_TREE, featureTree } from '../lib/core/features.mjs';
@@ -326,6 +327,12 @@ function continuationHarness({ status = 'confirmed', ...options } = {}) {
   return { sent, agent, maybeContinue, set: next => { state = next(state); } };
 }
 
+async function until(check, timeoutMs = 1000) {
+  const end = performance.now() + timeoutMs;
+  while (!check() && performance.now() < end) await new Promise(resolve => setTimeout(resolve, 5));
+  return check();
+}
+
 test('a confirmed task continues by itself with a continue notice; deep sleep tells the model to decide', async () => {
   const h = continuationHarness();
   await h.maybeContinue(session);
@@ -334,7 +341,15 @@ test('a confirmed task continues by itself with a continue notice; deep sleep te
   assert.match(h.sent[0].content[0].text, /Round 1\/256[\s\S]*Open: G1 A1[\s\S]*ask the user on a card/u);
   const asleep = continuationHarness({ sleeping: () => true, capOf: () => 5 });
   await asleep.maybeContinue(session);
-  assert.match(asleep.sent[0].content[0].text, /Round 1\/5[\s\S]*Deep sleep: decide/u);
+  const text = asleep.sent[0].content[0].text;
+  assert.match(text, /Round 1\/5[\s\S]*Checks: 0\/2 done\. Open: G1 \(x\) · A1 \(y\)[\s\S]*Progress check:[\s\S]*verify it before recording task action=progress[\s\S]*change approach after two failures[\s\S]*Deep sleep: decide/u);
+  assert.doesNotMatch(text, /end this turn|Do not redo finished items/u, 'the waiting and dedup rules live once, in the system rules');
+  assert.match(SLEEP_RULES, /next round waits for it automatically[\s\S]*duplicate work/u);
+  assert.match(SLEEP_RULES, /reviewing the remaining task-card items[\s\S]*do not redo finished items/u);
+  assert.match(SLEEP_RULES, /after two failed attempts on the same approach/u);
+  asleep.set(state => foldTask(state, { type: TASK_EVENT, seq: 2, data: records.progress([{ id: 'G1', evidence: 'checked' }]) }));
+  await asleep.maybeContinue(session);
+  assert.match(asleep.sent[1].content[0].text, /Checks: 1\/2 done\. Open: A1 \(y\)/u);
 });
 
 test('continuation stops for a waiting card, a pause, the cap, a running agent, an unconfirmed card or the switch', async () => {
@@ -358,6 +373,74 @@ test('continuation stops for a waiting card, a pause, the cap, a running agent, 
   busy.agent.status = 'running';
   await busy.maybeContinue(session);
   assert.equal(busy.sent.length, 0, 'running');
+});
+
+test('deep sleep waits for running background jobs and subagents instead of starting a round', async () => {
+  let working = true;
+  const h = continuationHarness({ sleeping: () => true, capOf: () => 5, pendingWork: async () => working ? ['background job job-1'] : [] });
+  await h.maybeContinue(session);
+  assert.equal(h.sent.length, 0, 'no round while work runs');
+  working = false;
+  await h.maybeContinue(session);
+  assert.equal(h.sent.length, 1, 'the round starts once the work is done');
+  const normal = continuationHarness({ pendingWork: async () => ['background job job-1'] });
+  await normal.maybeContinue(session);
+  assert.equal(normal.sent.length, 1, 'normal continuation does not wait');
+  const broken = continuationHarness({ sleeping: () => true, pendingWork: () => { throw new Error('no jobs'); } });
+  await broken.maybeContinue(session);
+  assert.equal(broken.sent.length, 1, 'a failing check counts as nothing running');
+});
+
+test('deep sleep stops waiting at the cap and names the work still running', async () => {
+  const h = continuationHarness({ sleeping: () => true, capOf: () => 5, pendingWork: async () => ['background job job-1', 'subagent worker'], waitCapMs: () => 0 });
+  await h.maybeContinue(session);
+  assert.equal(h.sent.length, 1, 'the round starts after the wait cap');
+  assert.match(h.sent[0].content[0].text, /Waited 1 min for work that is still running: background job job-1, subagent worker\. Do not duplicate it/u);
+});
+
+test('deep sleep reports the running work it waits for and clears the wait', async () => {
+  const waits = [];
+  let work = ['background job job-1', 'subagent worker'];
+  const h = continuationHarness({ sleeping: () => true, capOf: () => 5, pendingWork: async () => work, onWait: (_session, names) => waits.push(names) });
+  await h.maybeContinue(session);
+  assert.equal(h.sent.length, 0, 'waiting while work runs');
+  assert.deepEqual(waits.at(-1), work, 'the wait reports what it waits for');
+  work = [];
+  await h.maybeContinue(session);
+  assert.equal(h.sent.length, 1, 'the round starts once the work is done');
+  assert.deepEqual(waits.at(-1), [], 'the wait is cleared');
+});
+
+test('deep sleep re-checks while waiting and continues after the work settles', async () => {
+  const sent = [];
+  const agent = { status: 'idle', inbox: { hasPending: false }, followup: message => sent.push(message) };
+  let onEvent;
+  let working = true;
+  let checks = 0;
+  const ctx = { on: (name, fn) => { if (name === 'session/event') onEvent = fn; }, effect() {}, get: name => name === 'agents' ? { get: () => agent } : undefined };
+  const state = foldTask(blankTask(), { type: TASK_EVENT, seq: 1, data: records.confirm([{ id: 'G1', section: 'goal', text: 'x' }], 'new') });
+  installContinuation(ctx, { read: () => state, applies: () => true, blocked: () => false, sleeping: () => true,
+    pendingWork: async () => { checks += 1; return working ? ['subagent worker'] : []; }, capOf: () => 5, idleMs: 5, recheckMs: 10 });
+  onEvent(session, { type: 'turn/end', data: { reason: { kind: 'completed' } } });
+  assert.equal(await until(() => checks >= 3), true, 'the wait re-checked while work ran');
+  assert.equal(sent.length, 0, 'waiting for the job or subagent');
+  working = false;
+  assert.equal(await until(() => sent.length === 1), true, 'continues after it settles');
+});
+
+test('a resume note survives the wait and reaches the round that starts', async () => {
+  const sent = [];
+  const agent = { status: 'idle', inbox: { hasPending: false }, followup: message => sent.push(message) };
+  let working = true;
+  const ctx = { on() {}, effect() {}, get: name => name === 'agents' ? { get: () => agent } : undefined };
+  const state = foldTask(blankTask(), { type: TASK_EVENT, seq: 1, data: records.confirm([{ id: 'G1', section: 'goal', text: 'x' }], 'new') });
+  const { maybeContinue } = installContinuation(ctx, { read: () => state, applies: () => true, blocked: () => false, sleeping: () => true,
+    pendingWork: async () => working ? ['subagent worker'] : [], capOf: () => 5, recheckMs: 10 });
+  await maybeContinue(session, undefined, 'The user resumed execution from the panel.');
+  assert.equal(sent.length, 0, 'waiting for the subagent');
+  working = false;
+  assert.equal(await until(() => sent.length === 1), true, 'continues after it settles');
+  assert.match(sent[0].content[0].text, /The user resumed execution from the panel\.[\s\S]*Round 1\/5/u);
 });
 
 // ---- Deep sleep --------------------------------------------------------------------------------
@@ -388,6 +471,46 @@ test('deep sleep: the switch, a run and its cap; the user\'s message voids a run
   assert.deepEqual([state.on, state.phase, state.run], [false, 'off', undefined]);
   fold({ type: SLEEP_EVENT, data: { v: 1, op: 'toggle', on: true } });
   assert.equal(state.on, true, 'a switch written by an earlier release carries over');
+});
+
+test('deep sleep wait state records what runs, keeps its start time, and clears with the wait', () => {
+  let state = blankSleep();
+  state = foldSleep(state, { type: SLEEP_EVENT, data: sleepRecords.toggle(true, 1) });
+  state = foldSleep(state, { type: SLEEP_EVENT, data: sleepRecords.start({ task: 1, rounds: 5, from: 0, waitMinutes: 30, at: 2 }) });
+  assert.equal(state.run.waitMinutes, 30);
+  assert.equal(runWaitCapMs(state), 30 * 60000);
+  state = foldSleep(state, { type: SLEEP_EVENT, data: sleepRecords.wait(['background job j1'], 1000) });
+  assert.deepEqual(state.wait, { names: ['background job j1'], at: 1000 });
+  state = foldSleep(state, { type: SLEEP_EVENT, data: sleepRecords.wait(['background job j1', 'subagent worker'], 2000) });
+  assert.deepEqual(state.wait, { names: ['background job j1', 'subagent worker'], at: 1000 }, 'the start time stays while the same wait goes on');
+  state = foldSleep(state, { type: SLEEP_EVENT, data: sleepRecords.wait(['x'.repeat(200)], 3000) });
+  assert.equal(state.wait.names[0].length, 80, 'long names are clipped');
+  state = foldSleep(state, { type: SLEEP_EVENT, data: sleepRecords.wait([], 4000) });
+  assert.equal(state.wait, undefined, 'an empty list clears the wait');
+  assert.throws(() => parseSleepState({ ...blankSleep(), wait: { names: 'nope', at: 1 } }), /Invalid deep sleep wait/u);
+  state = foldSleep(state, { type: SLEEP_EVENT, data: sleepRecords.wait(['subagent worker'], 5000) });
+  assert.equal(state.wait?.names[0], 'subagent worker');
+  const ended = foldSleep(state, { type: 'user/message', data: { source: { kind: 'user' } } });
+  assert.equal(ended.wait, undefined, 'ending the run clears the wait');
+  const off = foldSleep(state, { type: SLEEP_EVENT, data: sleepRecords.toggle(false, 6000) });
+  assert.equal(off.wait, undefined, 'switching deep sleep off clears the wait');
+  const oldRun = foldSleep(foldSleep(blankSleep(), { type: SLEEP_EVENT, data: sleepRecords.toggle(true, 1) }),
+    { type: SLEEP_EVENT, data: sleepRecords.start({ task: 1, rounds: 5, from: 0, at: 7000 }) });
+  assert.equal(runWaitCapMs(oldRun), DEFAULT_WAIT_MINUTES * 60000, 'old runs default to ten minutes');
+  assert.equal(runWaitCapMs(blankSleep()), undefined);
+});
+
+test('the sleep confirmation accepts a wait limit from 1 to 120 minutes', () => {
+  const base = { title: 'Start?', task: 1, rows: [{ label: 'goal', value: 'ship' }] };
+  assert.equal(readSleepConfirmInput(base).card.waitMinutes, DEFAULT_WAIT_MINUTES);
+  assert.equal(readSleepConfirmInput({ ...base, waitMinutes: 30 }).card.waitMinutes, 30);
+  assert.equal(readSleepConfirmInput({ ...base, waitMinutes: 500 }).card.waitMinutes, MAX_WAIT_MINUTES);
+  assert.equal(readSleepConfirmInput({ ...base, waitMinutes: 0 }).card.waitMinutes, DEFAULT_WAIT_MINUTES);
+  const card = readSleepConfirmInput({ ...base, waitMinutes: 25 }).card;
+  assert.equal(readSleepConfirmAnswer(card, { decision: 'start' }).answer.waitMinutes, 25);
+  assert.equal(readSleepConfirmAnswer(card, { decision: 'start', waitMinutes: '40' }).answer.waitMinutes, 40);
+  assert.match(readSleepConfirmAnswer(card, { decision: 'start', waitMinutes: '0' }).error, /1-120/u);
+  assert.match(readSleepConfirmAnswer(card, { decision: 'start', waitMinutes: '3.5' }).error, /1-120/u);
 });
 
 // ---- The feature tree --------------------------------------------------------------------------
@@ -528,6 +651,7 @@ test('a deep sleep start the log does not apply is reported as a failure, not as
     assert.equal(started.event, 'started');
     assert.equal(sleepState.phase, 'running');
     assert.equal(sleepState.run.taskVersion, version.v);
+    assert.equal(sleepState.run.waitMinutes, 10, 'an old card without a wait limit starts with ten minutes');
   } finally { taskRuntime.api = prior; }
 });
 

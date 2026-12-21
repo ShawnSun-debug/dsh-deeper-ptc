@@ -1409,6 +1409,10 @@ Keep this conversation's task card. ask posts questions grouped as goal, detail 
       "type": "integer",
       "description": "sleep: the round cap for the unattended run."
     },
+    "waitMinutes": {
+      "type": "integer",
+      "description": "sleep: minutes the next round waits for running jobs or subagents before continuing (1-120, default 10)."
+    },
     "quota": {
       "type": "integer",
       "description": "sleep: virtual DSH uses the run may spend."

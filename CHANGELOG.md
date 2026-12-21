@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.4.0 — 2026-12-21
+
+- **深睡续轮会等待仍在运行的后台任务与子 agent。** 深度睡眠模式下，自动续轮在下一轮开始前等待本会话启动的后台 job 和 continuable 子 agent；等待期间不发起新轮次，结束后自动接上。深睡确认卡可设等待上限（1–120 分钟，默认 10），超时后继续并在续跑提示词中点名仍未结束的工作；侧边栏显示等待对象与已等时间；续跑提示词补充完成度与验证要求。
+
+- **Deep sleep now waits for running work.** In deep sleep mode, the next automatic round waits for background jobs and continuable subagents started in that conversation, starts no new round while they run, and resumes automatically when they finish. The sleep confirmation card exposes a wait limit (1–120 minutes, default 10); after a timeout the run continues and names work that is still running. The side panel shows what is being waited on and for how long, and the continuation prompt gains check progress and verification guidance.
+
 ## 4.3.0 — 2026-12-21
 
 - **计划闸门默认关闭。** 新安装或未显式配置 `planGate` 时，改文件前不再先要求计划批准，只保留任务卡确认；计划闸门实现和开关都保留，设置 `planGate: true` 可恢复“先批准计划 → 确认任务卡 → 动手”。

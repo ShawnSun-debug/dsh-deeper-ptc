@@ -647,16 +647,35 @@ test('task-confirm, task-adjust and sleep-confirm disable inputs and adjust swit
   await act(async () => ta.unmount());
 
   // sleep-confirm
-  const sleepCard = { kind: 'sleep-confirm', id: 'sc', phase: 'open', title: 'Sleep', rounds: 20, quota: 20, rows: [] };
+  const sleepCard = { kind: 'sleep-confirm', id: 'sc', phase: 'open', title: 'Sleep', rounds: 20, waitMinutes: 10, quota: 20, rows: [] };
   const sc = await renderWithPending(sleepCard, 's-sc');
   await act(async () => button(sc, 'taskRevise').props.onClick());
   let scSubmit;
   await act(async () => { scSubmit = button(sc, 'taskSendRevision').props.onClick(); });
-  assert.equal(sc.root.findByProps({ type: 'number' }).props.disabled, true);
+  const numbers = sc.root.findAllByProps({ type: 'number' });
+  assert.equal(numbers.length, 2, 'wait limit and virtual DSH uses');
+  assert.ok(numbers.every(node => node.props.disabled === true));
   assert.equal(sc.root.findByType('textarea').props.disabled, true);
   resolveCommand();
   await act(async () => scSubmit);
   await act(async () => sc.unmount());
+});
+
+test('the sleep confirmation edits the wait limit and sends it with start', async () => {
+  const f = fixture();
+  const sent = [];
+  const card = { kind: 'sleep-confirm', id: 'sc', phase: 'open', title: 'Sleep', rounds: 20, waitMinutes: 10, quota: 20, rows: [] };
+  const view = await render(f, [card], { run: async (...args) => { sent.push(args); return { ok: true }; } });
+  try {
+    const numbers = view.root.findAllByProps({ type: 'number' });
+    assert.equal(numbers.length, 2, 'wait limit and virtual DSH uses');
+    assert.equal(numbers[0].props.value, '10');
+    await act(async () => numbers[0].props.onChange({ target: { value: '45' } }));
+    await act(async () => button(view, 'sleepStart').props.onClick());
+    const last = sent.at(-1);
+    assert.deepEqual([last[0], last[1]], ['sc', 'answer']);
+    assert.deepEqual(JSON.parse(JSON.stringify(last[2].answers)), { decision: 'start', waitMinutes: '45', quota: '20' });
+  } finally { await act(async () => view.unmount()); }
 });
 
 test('many chat anchors share one ledger scan per snapshot', async () => {
