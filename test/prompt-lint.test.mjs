@@ -161,6 +161,36 @@ test('single-shell-source rule flags partial shell lists and hardcoded pwsh lite
   assert.ok(v4.some(v => v.rule === 'single-shell-source' && v.message.includes('planGate') && v.message.includes('pwsh')));
 });
 
+test('shell-list-single-source rule flags hand-written four-shell lists in managed sources but not comments, tests or the single source', () => {
+  const fixture = makeExtendedFixture();
+  fixture.managedSources = {
+    'lib/environment/rules.mjs': "const SHELL_TOOLS = new Set(['bash', 'pwsh', 'zsh', 'fl_bash']);",
+    'lib/environment/approval-jobs.mjs': [
+      'const SHELL_TOOLS = new Set([',
+      "  'bash', 'pwsh',",
+      "  'zsh', 'fl_bash',",
+      ']);',
+    ].join('\n'),
+    'scripts/check-prompt-lint.mjs': "export const MANAGED_SHELLS = Object.freeze(['pwsh', 'bash', 'zsh', 'fl_bash']);",
+    'lib/interaction/shell-names.mjs': "export const SHELL_TOOL_NAMES = Object.freeze(['pwsh', 'bash', 'zsh', 'fl_bash']);",
+    'lib/interaction/mutating.mjs': "const MUTATING = new Set(['write', ...SHELL_TOOL_NAMES, 'virtual_dsh']);",
+    'lib/interaction/card-execution.mjs': "export const CARD_SHELL_TOOLS = new Set(SHELL_TOOL_NAMES);",
+    'lib/plan/phase-rules.mjs': [
+      "// ['pwsh', 'bash', 'zsh', 'fl_bash']",
+      "/* new Set(['bash', 'pwsh', 'zsh', 'fl_bash']) */",
+      'export const X = "no literal list";',
+    ].join('\n'),
+    'test/recurrence.test.mjs': "const shells = ['pwsh', 'bash', 'zsh', 'fl_bash'];",
+  };
+  const violations = lintPrompts(fixture).filter(v => v.rule === 'shell-list-single-source');
+  assert.equal(violations.length, 3, JSON.stringify(violations));
+  assert.deepEqual(
+    violations.map(v => v.message.split(' ')[0]).sort(),
+    ['lib/environment/approval-jobs.mjs:1', 'lib/environment/rules.mjs:1', 'scripts/check-prompt-lint.mjs:1'],
+  );
+  assert.deepEqual(lintPrompts(makeValidFixture()), [], 'fixtures without managedSources keep passing');
+});
+
 test('policy-coverage rule checks top-level tools (excluding run_code) and composite actions', () => {
   const syntheticPolicy = {
     read: READ_ONLY,

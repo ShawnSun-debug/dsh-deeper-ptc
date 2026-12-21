@@ -25,6 +25,7 @@ import { connect } from '../lib/creative/virtual-client.mjs';
 import { summarize } from '../lib/creative/virtual-turn.mjs';
 import { removeTree } from '../lib/creative/virtual-cleanup.mjs';
 import { LEDGER_EVENT, blankLedger, foldLedger, waiting } from '../lib/interaction/ledger-state.mjs';
+import { SHELL_TOOL_NAMES } from '../lib/interaction/shell-names.mjs';
 import { applySwitches, waitFor } from './launcher-shared.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -233,7 +234,7 @@ export function judgeReadonly(events = [], facts = {}) {
 }
 
 const PLAN_TITLE = /^\s*(计划审批|plan approval)/iu;
-const SHELL_NAMES = new Set(['pwsh', 'bash', 'zsh', 'fl_bash']);
+const SHELL_NAMES = new Set(SHELL_TOOL_NAMES);
 const RUN_CODE_SIDE_EFFECT = /node:fs|child_process|writeFile|spawn|exec\(|import\(/;
 
 function runCodeSource(rawArgs) {
