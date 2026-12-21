@@ -1,6 +1,6 @@
 # Deeper PTC
 
-[中文](README.zh.md) · MIT · **4.2.1**
+[中文](README.zh.md) · MIT · **4.3.0**
 
 [Changelog](CHANGELOG.md) · [Compatibility](COMPATIBILITY.md) · [Test report](TEST_REPORT.md)
 
@@ -14,10 +14,10 @@ Upstream is **[`dsh-deep-ptc-mode`](https://github.com/lishize20040802-rgb/dsh-d
 
 | | Upstream `dsh-deep-ptc-mode` | This repository `dsh-deeper-ptc` |
 | --- | --- | --- |
-| Package | `dsh-deep-ptc-mode`, latest 2.9.9 | `dsh-deeper-ptc`, its own version line (4.2.1) |
+| Package | `dsh-deep-ptc-mode`, latest 2.9.9 | `dsh-deeper-ptc`, its own version line (4.3.0) |
 | Kernel | Deep PTC mode | the same kernel from the 2.8.8 line, synced through 2.9.9 |
 | Persona | the official PTC persona | plus a **fusion persona**, switch `personaFusion`, default on |
-| Plan gate | none | **file-changing work waits for an approved plan**, switch `planGate`, default on |
+| Plan gate | none | optional **plan approval before file-changing work**, switch `planGate`, default off |
 | Host support | tracked release by release | capability-resolved and asserted across **0.2.2-rc.1 → 0.3.0-rc.4** |
 | Card layers | — | survive a live plugin update: retry, shared runtimes, a diagnosis log |
 
@@ -25,7 +25,7 @@ Upstream is **[`dsh-deep-ptc-mode`](https://github.com/lishize20040802-rgb/dsh-d
 
 **A fusion persona.** The upstream persona is the official PTC one. This branch maps a Claude Code style persona into a Chinese Deep PTC skeleton and ships it behind `personaFusion` (`lib/preset/persona-fusion.json`). It is on by default; `personaFusion: false` gives you the official persona again. It was benchmarked, not just written: the same six-task bank ran 12 times with the switch on and off, and the fused state came out with fewer tool calls (68 vs 78 entry calls, 128 vs 169 SDK calls) while keeping the same run contract — see `evidence/sha-11/00-fused-round.md` for the numbers and for the one case where the persona talked itself out of a change the user had asked for.
 
-**A plan gate.** Upstream lets the model start editing whenever it decides to. Here, work that changes files waits for a plan you approve (`planGate`, default on). The precedence rule is written into the prompt so the model states it instead of guessing — `evidence/sha-9/` holds the smoke run, including the version that ignored the gate.
+**A plan gate.** Upstream lets the model start editing whenever it decides to. Here, setting `planGate: true` makes work that changes files wait for a plan you approve. It is off by default. The precedence rule is written into the prompt so the model states it instead of guessing — `evidence/sha-9/` holds the smoke run, including the version that ignored the gate.
 
 **Host compatibility as a capability, not a version check.** Upstream ties itself to a release. This branch resolves what the installed Harness actually provides: the plugin-record writer moved from `@deepseek-ai/dsh-session` to `@deepseek-ai/dsh-session-store` on the alpha line, the tool registry changed shape, and `dsh-session/surface` disappeared. `lib/core/host-records.mjs` takes the first package that really exports the writer, so a host that moves it again needs one line, not a rewrite. Six hosts are recorded as fixtures and asserted in `test/host-matrix.test.mjs`.
 
@@ -47,7 +47,7 @@ What stays out, because this branch removed Deep Group (3.1.0): 2.8.9's Codex st
 ## Install or upgrade
 
 ```js
-plugin_manager({ action: "install_bundle", target: "dsh-deeper-ptc@4.2.1" })
+plugin_manager({ action: "install_bundle", target: "dsh-deeper-ptc@4.3.0" })
 // or from a checkout or an archive:
 plugin_manager({ action: "install_bundle", target: "C:\\path\\to\\dsh-deeper-ptc" })
 ```
@@ -65,7 +65,7 @@ Settings live in the active profile's Cordis patch:
     wslDistribution: ''     # blank uses the Windows default
     shellExecutable: ''     # blank keeps the official lookup
     personaFusion: true     # false restores the official PTC persona
-    planGate: true          # false lets the model edit without an approved plan
+    planGate: false         # true requires an approved plan before edits
     sharedBoard: true       # false turns off the workspace board and its board tool
 ```
 
@@ -104,7 +104,7 @@ Plugins that reorder, replace or trim the context (billion-context and similar c
 
 ## The terminal package
 
-`dsh-deeper-ptc-tui` is built from the same kernel for dsh-TUI and released alongside the main package (4.2.1-tui with 4.2.1). It skips desktop- and web-only layers (notices, sounds, DSH Go, web routes) and by long-term policy never implements deep creative mode or the virtual DSH. See [tui/README.md](tui/README.md).
+`dsh-deeper-ptc-tui` is built from the same kernel for dsh-TUI and released alongside the main package (4.3.0-tui with 4.3.0). It skips desktop- and web-only layers (notices, sounds, DSH Go, web routes) and by long-term policy never implements deep creative mode or the virtual DSH. See [tui/README.md](tui/README.md).
 
 ## Development
 

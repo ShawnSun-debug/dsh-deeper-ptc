@@ -73,7 +73,7 @@ Claude Code plan mode 的等价物，顺序固定：**计划批准 → 任务卡
 - 纯提示词级（不靠分类器），只拦「会写」的步骤
 - 计划必须含 Context + Verification 两段
 - 用 `ui_card` 提问卡（`kind: "question"`）提交（批准 / 修改）
-- 开关：`config.planGate`，默认开
+- 开关：`config.planGate`，默认关闭（显式设 `true` 可开启）
 
 载体：R（提示词段，`lib/plan/plan-gate.mjs:16-28`）
 
