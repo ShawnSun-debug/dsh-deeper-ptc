@@ -1,5 +1,6 @@
 // Output files of one session, arranged by panel-sections.js.
-export function createOutputSections({ React, h, tf, HOST }) {
+export function createOutputSections(deps) {
+  const { React, h, tf, HOST } = deps;
   // Output files: newest first, at most three positions, and overflow takes one of them.
   const OUTPUT_PREVIEW_LIMIT = 3;
 

@@ -1,17 +1,14 @@
 // Background jobs of one session, arranged by panel-sections.js.
-export function createJobSections({ React, h, tf }) {
+export function createJobSections(deps) {
+  const { React, h, tf } = deps;
   // Most jobs are commands that settle in well under a second (half of them in a real session took
   // under 0.5 s). Listing each one made the panel jump on every command, so the list holds only jobs
   // that run long enough to matter, keeps a finished row briefly in place, and leaves the counts to
   // the section header, which never changes height.
   const JOB_SHOW_AFTER = 1500;
-
   const JOB_LINGER = 4000;
-
   const JOB_ROWS = 4;
-
   const JOB_MEMORY = 40;
-
   const LIVE_JOB = new Set(['running', 'stopping']);
 
   const JOB_STATUS = new Map([
@@ -26,7 +23,6 @@ export function createJobSections({ React, h, tf }) {
    *   ended  when this view saw a live job stop running, on the view's clock;
    *   shown  the jobs that already had a row, which keep it until they leave.
    */
-
   function jobMemory() {
     return { jobs: new Map(), ended: new Map(), shown: new Set() };
   }
@@ -52,7 +48,6 @@ export function createJobSections({ React, h, tf }) {
   }
 
   /** The jobs to list, in start order so rows keep their place, and the counts for the header. */
-
   function jobRows(memory, now) {
     const known = [...memory.jobs.values()].filter(job => JOB_STATUS.has(job.status));
     const live = known.filter(job => LIVE_JOB.has(job.status));

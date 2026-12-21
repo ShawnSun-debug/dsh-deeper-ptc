@@ -472,7 +472,7 @@ test('a virtual launcher error becomes a recoverable failure', () => {
   }
 });
 
-test('the virtual_dsh inclusion reads an Agent viewer without touching its guarded Cordis ctx', async () => {
+async function withIncludedVirtualDsh({ creative = () => ({ on: true }) } = {}, check) {
   const env = ['USERPROFILE', 'HOME', 'TEMP', 'TMP'];
   const savedEnv = Object.fromEntries(env.map(key => [key, process.env[key]]));
   const creativeKey = Symbol.for('dsh-deeper-ptc/creative');
@@ -503,9 +503,20 @@ test('the virtual_dsh inclusion reads an Agent viewer without touching its guard
   };
   try {
     for (const key of env) process.env[key] = root;
-    globalThis[creativeKey] = { read: () => ({ on: true }) };
+    globalThis[creativeKey] = { read: session => creative(session) };
     await applyVirtualDsh(ctx, { enabled: () => true, watch: () => () => {}, records: async () => {} });
     assert.ok(included, 'the host 0.3 tools.include path is registered');
+    await check({ included, warnings });
+  } finally {
+    for (const dispose of disposers.reverse()) { try { dispose(); } catch {} }
+    for (const key of env) { if (savedEnv[key] === undefined) delete process.env[key]; else process.env[key] = savedEnv[key]; }
+    if (savedCreative === undefined) delete globalThis[creativeKey]; else globalThis[creativeKey] = savedCreative;
+    removeTree(root);
+  }
+}
+
+test('the virtual_dsh inclusion reads an Agent viewer without touching its guarded Cordis ctx', async () => {
+  await withIncludedVirtualDsh({}, ({ included, warnings }) => {
     const session = { id: 'agent-session', header: { agentPreset: 'deeper-ptc' } };
     const guardedCtx = {};
     Object.defineProperty(guardedCtx, 'agent', { get() { throw new Error('cannot get property "agent" without inject'); } });
@@ -517,10 +528,22 @@ test('the virtual_dsh inclusion reads an Agent viewer without touching its guard
     assert.deepEqual(included.getAll({ session: { id: 'other', header: { agentPreset: 'ptc' } }, ctx: guardedCtx }), []);
     assert.deepEqual(included.getAll(undefined), []);
     assert.deepEqual(warnings, []);
-  } finally {
-    for (const dispose of disposers.reverse()) { try { dispose(); } catch {} }
-    for (const key of env) { if (savedEnv[key] === undefined) delete process.env[key]; else process.env[key] = savedEnv[key]; }
-    if (savedCreative === undefined) delete globalThis[creativeKey]; else globalThis[creativeKey] = savedCreative;
-    removeTree(root);
-  }
+  });
+});
+
+test('the virtual_dsh inclusion follows the session conditions and tool name', async () => {
+  const creative = session => ({ on: session?.id !== 'creative-off' });
+  await withIncludedVirtualDsh({ creative }, ({ included }) => {
+    const viewer = (id, header = {}) => ({ session: { id, header: { agentPreset: 'deeper-ptc', ...header } }, ctx: {} });
+    const on = viewer('on');
+    assert.equal(included.get(VIRTUAL_TOOL, on)?.name, VIRTUAL_TOOL);
+    assert.equal(included.get('other_tool', on), undefined, 'only the virtual_dsh tool is included');
+    assert.deepEqual(included.getAll(on).map(tool => tool.name), [VIRTUAL_TOOL]);
+    const off = viewer('creative-off');
+    assert.equal(included.get(VIRTUAL_TOOL, off), undefined, 'deep creative mode off hides the tool');
+    assert.deepEqual(included.getAll(off), []);
+    assert.deepEqual(included.getAll({ agent: off }), [], 'a wrapped Agent carries the same condition');
+    assert.deepEqual(included.getAll(viewer('child', { parentSession: 'on' })), [], 'a subagent conversation hides the tool');
+    assert.deepEqual(included.getAll(viewer('depth', { delegationDepth: 1 })), [], 'a delegated conversation hides the tool');
+  });
 });

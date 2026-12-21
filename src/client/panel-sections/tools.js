@@ -1,5 +1,6 @@
 // Tool state and the execution environment of one session, arranged by panel-sections.js.
-export function createToolSections({ React, h, tf, commandText, commandFailure, commandResult, useSettingsForm, allowedEnvironments, effectiveEnvironment, envLabel, shellLabel }) {
+export function createToolSections(deps) {
+  const { React, h, tf, commandText, commandFailure, commandResult, useSettingsForm, allowedEnvironments, effectiveEnvironment, envLabel, shellLabel } = deps;
   function ToolStateControls({ sessionId, useProjection, reset, t }) {
     const [busy, setBusy] = React.useState(false);
     const [message, setMessage] = React.useState(null);

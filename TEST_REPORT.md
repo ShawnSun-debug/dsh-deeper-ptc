@@ -1,5 +1,18 @@
 # Deeper PTC 测试报告 / Test report
 
+## 4.2.1 · 客户端构建产物体积（#48 / #75）
+
+客户端产物 `lib/client.js` 的体积按原始字节计数测量（`wc -c lib/client.js`，UTF-8、未压缩），可按提交复现：`git show <提交>:lib/client.js | wc -c`。
+
+| 基准 | 提交 | 字节数 |
+| --- | --- | --- |
+| 拆分前（PR #58 之前） | `d4573ba`（`b26dd43` 的父提交） | 506,476 |
+| 拆分后（PR #58） | `55cb9b1` | 475,098 |
+| 当前 v4.2.1 | `cd75416` | 493,422 |
+| 本分支后续提交 | `569420e` | 493,414 |
+
+拆分后比拆分前少 31,378 字节（约 6.2%）。当前 HEAD 的字节数与拆分后基准的差异来自 PR #58 之后修改 `lib/client.js` 的提交（`3e56c5d`、`9dcdc7f`、`022d8cd`、`d661f90`、`5a48328`、`74b8d01` 等），不是拆分回退。体积基准以表中提交为准；工作树中若有未提交的 `src/client` 改动并重新构建，`lib/client.js` 的字节数会随构建结果变化。
+
 ## 3.8.0 · 2026-12-19
 
 - 宿主验证覆盖六档：`0.2.2-rc.1`、`0.2.2-rc.5`、`0.2.3-alpha.4`、`0.3.0-alpha.1`、`0.3.0-rc.1`、`0.3.0-rc.4`。每档的 `test/fixtures/hosts/<版本>.json` 导出表快照由 `test/host-matrix.test.mjs` 离线断言写入函数（`appendPluginRecord`）所在包与 `dsh-session/surface` 子路径；实机与快照记录见 `evidence/host-compat/00-alpha-support.md`、`01-rc1-coverage.md` 与 `02-rc4-coverage.md`。

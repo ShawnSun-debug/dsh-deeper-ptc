@@ -19,8 +19,8 @@
 // Exported constants may gain entries (a new file); every recorded one must keep its value. All other
 // sections must match exactly. Snapshots are recorded on one platform; on another the rendered
 // prompts and registrations are compared per platform: host probe exports live under
-// platformExports, machine path placeholders are compared with forward slashes, and the few prompt
-// sections that describe the platform's shell are skipped with a note. Shell rows follow the platform.
+// platformExports, machine path placeholders are compared with forward slashes, and prompt pieces
+// are compared with only their platform-specific lines normalized. Shell rows follow the platform.
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -38,16 +38,26 @@ const PROMPTS = new URL('prompts.md', snapshots);
 const PLATFORM_EXPORTS = new Set([
   'environment/host-shells.mjs:discoveredShells',
 ]);
-// Prompt sections that describe the selected execution environment differ by platform by design.
-const PLATFORM_PROMPTS = [
-  /^Section deeper-ptc:execution-environment \(environment\) — /u,
-  /^Section deeper-ptc:env-context \(index\) — /u,
-  /^Section deeper-ptc:reachability \(guard\) — /u,
+// Platform- or machine-specific prompt lines are normalized line by line, never skipped, so a change
+// to the remaining text of the same piece still fails on every platform.
+const EXECUTION_ENVIRONMENT_TITLE = /^Section deeper-ptc:execution-environment \(environment\) — /u;
+const ENV_CONTEXT_TITLE = /^Section deeper-ptc:env-context \(index\) — /u;
+const REACHABILITY_TITLE = /^Section deeper-ptc:reachability \(guard\) — /u;
+const REACHABILITY_BACKGROUND_LINES = [
+  /^- A foreground command running > \d+ s or on a user message moves to a background job by itself \(early = reply to user\)\.$/gmu,
+  /^- fl_bash executes commands directly and has no background mode \(bounded by timeoutMs\); split long work\.$/gmu,
 ];
-// Dynamic host facts (free memory, network/auth state) may change between runs on one platform.
-const VOLATILE_PROMPTS = [
-  /^Section deeper-ptc:env-context \(index\) — /u,
-];
+function normalizePromptPlatform(title, text, crossPlatform) {
+  if (ENV_CONTEXT_TITLE.test(title)) return text
+    .replace(/^- 系统：.*$/gmu, '- 系统：<machine>').replace(/^- 硬件：.*$/gmu, '- 硬件：<machine>')
+    .replace(/^- GitHub：.*$/gmu, '- GitHub：<auth>').replace(/^- npm：.*$/gmu, '- npm：<auth>');
+  if (!crossPlatform) return text;
+  if (EXECUTION_ENVIRONMENT_TITLE.test(title)) return text.replace(/^Execution environment: .*$/gmu, 'Execution environment: <platform-selected environment>');
+  if (REACHABILITY_TITLE.test(title)) {
+    for (const pattern of REACHABILITY_BACKGROUND_LINES) text = text.replace(pattern, '- <platform background mode>');
+  }
+  return text;
+}
 const rowNames = rows => (rows ?? []).flatMap(row => [row?.name ?? row?.id ?? '?', ...rowNames(Array.isArray(row?.config) ? row.config : []), ...rowNames(row?.plugins)]);
 // Placeholder paths compare with forward slashes, so a Windows-recorded path matches a POSIX one.
 function normalizePlaceholderPaths(value) {
@@ -376,7 +386,7 @@ export function contractDifferences(recorded, current) {
   const samePlatform = recorded.platform === current.platform;
   for (const section of Object.keys(recorded)) {
     if (section === 'exports' || section === 'platform' || section === 'platformExports') continue;
-    if (!samePlatform && ['sections', 'contexts', 'tools', 'commands', 'projections', 'skills', 'hooks', 'failures'].includes(section)) continue;
+    if (!samePlatform && ['tools', 'commands', 'projections', 'skills', 'hooks', 'failures'].includes(section)) continue;
     let expected = recorded[section];
     if (section === 'published' && !samePlatform) {
       expected = publishedForPlatform(recorded, current.platform);
@@ -399,24 +409,24 @@ export function contractDifferences(recorded, current) {
   return out;
 }
 
-function promptDifferences(recordedText, currentText, { crossPlatform = false, platformSpecific = () => false } = {}) {
+export function promptDifferences(recordedText, currentText, { crossPlatform = false } = {}) {
   const split = text => {
-    const parts = (crossPlatform ? normalizePromptPaths(text) : text).split(new RegExp(PIECE.source, 'gmu'));
+    const parts = text.split(new RegExp(PIECE.source, 'gmu'));
     const pieces = new Map();
-    for (let index = 1; index < parts.length; index += 2) pieces.set(parts[index], parts[index + 1]);
+    for (let index = 1; index < parts.length; index += 2) {
+      const title = parts[index];
+      const body = normalizePromptPlatform(title, crossPlatform ? normalizePromptPaths(parts[index + 1]) : parts[index + 1], crossPlatform);
+      pieces.set(title, body);
+    }
     return pieces;
   };
   const a = split(recordedText);
   const b = split(currentText);
   const out = [];
-  const skipped = [];
   for (const [title, body] of a) if (!b.has(title)) out.push(`prompt piece missing: ${title}`);
-    else if (b.get(title) !== body) {
-      if (platformSpecific(title)) skipped.push(title);
-      else out.push(`prompt piece changed: ${title}`);
-    }
+    else if (b.get(title) !== body) out.push(`prompt piece changed: ${title}`);
   for (const title of b.keys()) if (!a.has(title)) out.push(`prompt piece added: ${title}`);
-  return { problems: out, skipped };
+  return out;
 }
 
 function runCollector() {
@@ -463,20 +473,13 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     const recorded = JSON.parse(readFileSync(CONTRACT, 'utf8'));
     const problems = contractDifferences(recorded, contract);
     const recordedPrompts = readFileSync(PROMPTS, 'utf8').replaceAll('\r\n', '\n');
-    if (recorded.platform === contract.platform) {
-      const compared = promptDifferences(recordedPrompts, text, { platformSpecific: title => VOLATILE_PROMPTS.some(pattern => pattern.test(title)) });
-      problems.push(...compared.problems);
-    }
-    else {
-      const compared = promptDifferences(recordedPrompts, text, {
-        crossPlatform: true, platformSpecific: title => PLATFORM_PROMPTS.some(pattern => pattern.test(title)),
-      });
-      problems.push(...compared.problems);
+    const crossPlatform = recorded.platform !== contract.platform;
+    problems.push(...promptDifferences(recordedPrompts, text, { crossPlatform }));
+    if (crossPlatform) {
       const missing = Object.entries(recorded.platformExports ?? {})
         .filter(([, byPlatform]) => !(contract.platform in (byPlatform ?? {}))).map(([key]) => key);
       if (missing.length > 0) console.log(`Contract: no recorded ${contract.platform} value for ${missing.join(', ')}; checked shape only.`);
-      const skipped = [...new Set(compared.skipped)];
-      console.log(`Contract: snapshots were recorded on ${recorded.platform}; skipped ${skipped.length} platform-specific prompt pieces and the platform-dependent registrations on ${contract.platform}${skipped.length ? ` (${skipped.join(', ')})` : ''}.`);
+      console.log(`Contract: snapshots were recorded on ${recorded.platform}; compared prompts and sections/contexts on ${contract.platform} with platform-specific lines normalized.`);
     }
     for (const added of Object.keys(contract.exports).filter(key => !(key in recorded.exports))) console.log(`Contract note: new export ${added}`);
     if (problems.length > 0) {

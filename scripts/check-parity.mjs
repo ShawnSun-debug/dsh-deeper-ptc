@@ -217,17 +217,7 @@ if (scenario === 'cards' || scenario === 'guide' || useWsl) {
       calls = 0;
       async *stream() {
         this.calls++;
-        if (this.calls === 2) {
-          const args = JSON.stringify({ description: 'Propose the runtime setting',
-            code: 'console.log(await tools.project_cards({action:"propose", title:"Runtime", items:[{text:"Use Node 24"}]}))' });
-          const call = { type: 'tool-call', id: 'offline-project-proposal', name: 'run_code', arguments: args };
-          yield { type: 'block-start', index: 0, blockType: 'tool-call' };
-          yield { type: 'tool-call-delta', index: 0, id: call.id, name: call.name, argumentsDelta: args };
-          yield { type: 'block-end', index: 0, block: call };
-          yield { type: 'finish', reason: { kind: 'tool-calls' } };
-          return;
-        }
-        const text = this.calls === 1 ? 'Which runtime does your project support?' : 'Review the proposed setting.';
+        const text = this.calls === 1 ? 'Which runtime does your project support?' : 'Noted: Node 24. I will propose the runtime setting.';
         yield { type: 'block-start', index: 0, blockType: 'text' };
         yield { type: 'text-delta', index: 0, text };
         yield { type: 'block-end', index: 0, block: { type: 'text', text } };
@@ -239,6 +229,7 @@ if (scenario === 'cards' || scenario === 'guide' || useWsl) {
   const { agent, dispose } = await ctx.agents.create({
     sessionId: 'deeper-ptc-card-host-check',
     meta: { cwd: home, agentPreset: 'deeper-ptc' },
+    ...scenario === 'guide' ? { agentOptions: { provider: 'guide-test', model: 'offline' } } : {},
     setup: async agentCtx => { await presets.mount(agentCtx, 'deeper-ptc'); },
   });
   try {
@@ -255,15 +246,47 @@ if (scenario === 'cards' || scenario === 'guide' || useWsl) {
     const run = async (name, payload) => (await ctx.commands.execute(agent, `/${name} ${JSON.stringify(payload)}`, [], signal)).result;
     if (scenario === 'guide') {
       assert.match(await assembleProject(), /Only after the task card is confirmed, start setup/u);
-      const start = await run(PROJECT_COMMAND, { op: 'guide-start' });
-      assert.equal(start.kind, 'success', start.text);
-      const guiding = await assembleProject();
-      assert.match(guiding, /Setup is already underway/u);
-      assert.doesNotMatch(guiding, /Only after the task card is confirmed, start setup/u);
-      const deferred = await run(PROJECT_COMMAND, { op: 'setup-defer' });
-      assert.equal(deferred.kind, 'success', deferred.text);
-      assert.match(await assembleProject(), /The user deferred setup/u);
-      console.log('ok  project setup guidance states and current prompt wording');
+      const seen = [];
+      const off = ctx.on('session/event', (session, event) => {
+        if (session !== agent.session) return;
+        if (event.type === 'user/message') {
+          const text = (event.data.content ?? []).filter(block => block.type === 'text').map(block => block.text).join('\n');
+          if (text) seen.push({ role: 'user', text });
+        }
+        if (event.type === 'assistant/message') {
+          const content = event.data.message?.content ?? [];
+          seen.push({ role: 'assistant', text: content.filter(block => block.type === 'text').map(block => block.text).join('\n'),
+            calls: content.filter(block => block.type === 'tool-call').map(block => block.name) });
+        }
+      });
+      const until = async (what, ok) => {
+        for (let i = 0; i < 250 && !ok(); i++) await sleep(40);
+        assert.ok(ok(), `${what}: ${JSON.stringify(seen)}`);
+      };
+      try {
+        const start = await run(PROJECT_COMMAND, { op: 'guide-start', serverNotice: true });
+        assert.equal(start.kind, 'success', start.text);
+        const guiding = await assembleProject();
+        assert.match(guiding, /Setup is already underway/u);
+        assert.doesNotMatch(guiding, /Only after the task card is confirmed, start setup/u);
+        await until('guide-start reaches the main conversation and the offline model answers',
+          () => seen.some(row => row.role === 'assistant' && row.text.includes('Which runtime')));
+        await agent.whenIdle();
+        assert.ok(seen.some(row => row.role === 'user' && row.text.includes('[Project cards: the user asks you to guide setting up the project cards]')),
+          'guide-start steers the project request into the main conversation');
+        const reply = await run(PROJECT_COMMAND, { op: 'guide-reply', message: 'Node 24', serverNotice: true });
+        assert.equal(reply.kind, 'success', reply.text);
+        await until('guide-reply reaches the model and it answers',
+          () => seen.some(row => row.role === 'assistant' && row.text.includes('Noted: Node 24')));
+        await agent.whenIdle();
+        assert.ok(seen.some(row => row.role === 'user' && row.text.includes('User input: Node 24')),
+          'guide-reply continues the main conversation with the user input');
+        const deferred = await run(PROJECT_COMMAND, { op: 'setup-defer' });
+        assert.equal(deferred.kind, 'success', deferred.text);
+        const project = ctx.sessionProjections.snapshot(agent.session, ['deepPtcProject']).values.deepPtcProject;
+        assert.equal(project.setupStatus, 'deferred', JSON.stringify(project));
+        console.log('ok  project setup guidance states and real main-chat guide turns');
+      } finally { off(); }
       process.exit(0);
     }
     const tool = getTool(ctx.tools, CARD_TOOL, agent);
