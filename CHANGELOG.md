@@ -1,10 +1,22 @@
 # Changelog
 
-## Unreleased
+## 4.3.0 — 2026-12-21
 
-- **补测两处有意的 0.3.0 / Windows 适配（#79）。** `virtual_dsh` 经 `tools.include` 按会话条件进入工具目录，是对宿主 0.3.0 条件注册工具的适配；`project-workspace` 用规范化路径判断工作区包含关系、但返回注册时的原始 `row.path`，是对 Windows 8.3 短名/长名差异的适配。两处现在都有回归测试锁定，删除对应分支即会失败。
+- **计划闸门默认关闭。** 新安装或未显式配置 `planGate` 时，改文件前不再先要求计划批准，只保留任务卡确认；计划闸门实现和开关都保留，设置 `planGate: true` 可恢复“先批准计划 → 确认任务卡 → 动手”。
 
-- **Tests for the two intentional 0.3.0 / Windows adaptations (#79).** Including `virtual_dsh` through `tools.include` only for conversations that meet the conditions adapts to host 0.3.0 conditional tool registration; `project-workspace` compares canonical paths while returning the registered `row.path` to handle Windows 8.3 short/long name differences. Both are now pinned by regression tests that fail if the branch is removed.
+- **The plan gate is now off by default.** On a new install or when `planGate` is not set, changing files no longer waits for an approved plan first; only task card confirmation remains. The gate and its switch are still there: set `planGate: true` to restore “plan approval → task card confirmation → work”.
+
+- **默认融合人格与常驻提示词强化工程执行纪律（#98 / #99）。** 现在默认要求：改代码前先读源码并追踪调用方与边界；先复现再修复，同一方向连续两次没有进展就换假设；在最终代码状态上重跑受影响检查，没跑过或已过期的检查不得标记为通过；不得用“改动更小”等理由省略用户明确提出的要求。开启计划闸门时，只读问答和审查不需要计划审批；未确认前先做静态追踪，在计划中标注确认后才跑的运行时假设，确认后第一步复现，假设被推翻时用 `task action=adjust` 修订。
+
+- **The default fusion persona and standing prompts now enforce stronger engineering discipline (#98 / #99).** The default instructions now require reading the source and tracing callers and boundaries before editing; reproducing before fixing and changing the hypothesis after two consecutive attempts with no progress; re-running affected checks on the final code and never marking an unrun or stale check as passed; and never dropping an explicit user requirement for reasons such as “the smaller change”. With the plan gate on, read-only Q&A and reviews need no plan approval; before confirmation, trace statically and mark runtime assumptions that need a command after confirmation, reproduce first once confirmed, and use `task action=adjust` if the runtime evidence disproves the plan.
+
+- **融合预设要求 DeepSeek Harness >= 0.3.0-rc.1（#78）。** `fusion-preset` 的 `engines.dsh` 收紧为 `>=0.3.0-rc.1`，构建检查会拒绝不可解析的 SemVer 范围。
+
+- **The fusion preset now requires DeepSeek Harness >= 0.3.0-rc.1 (#78).** `fusion-preset` tightens `engines.dsh` to `>=0.3.0-rc.1`, and its bundle check rejects ranges it cannot parse as SemVer.
+
+- **补测两处有意的宿主 / Windows 适配（#79）。** `virtual_dsh` 按会话条件进入工具目录是对宿主 0.3.0 条件注册工具的适配，`project-workspace` 的规范化路径比较是对 Windows 8.3 短名/长名差异的适配；两处现在都有回归测试锁定，运行时行为不变。
+
+- **Regression tests for two intentional host / Windows adaptations (#79).** Conditional `tools.include` for `virtual_dsh` adapts to the host 0.3.0 tool registry, and normalized path comparison in `project-workspace` adapts to Windows 8.3 short/long names. Both are now pinned by regression tests; runtime behavior is unchanged.
 
 ## 4.2.1 — 2026-12-20
 

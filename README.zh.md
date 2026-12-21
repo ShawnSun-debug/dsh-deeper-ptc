@@ -1,6 +1,6 @@
 # Deeper PTC
 
-[English](README.md) · MIT · **4.2.1**
+[English](README.md) · MIT · **4.3.0**
 
 [更新日志](CHANGELOG.md) · [兼容性](COMPATIBILITY.md) · [测试报告](TEST_REPORT.md)
 
@@ -14,10 +14,10 @@ Deeper PTC 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harnes
 
 | | 上游 `dsh-deep-ptc-mode` | 本仓库 `dsh-deeper-ptc` |
 | --- | --- | --- |
-| 包名 | `dsh-deep-ptc-mode`，最新 2.9.9 | `dsh-deeper-ptc`，另立版本线（4.2.1） |
+| 包名 | `dsh-deep-ptc-mode`，最新 2.9.9 | `dsh-deeper-ptc`，另立版本线（4.3.0） |
 | 内核 | Deep PTC 模式 | 同一份内核，起点是 2.8.8 那条线，同步到 2.9.9 |
 | 人格 | 官方 PTC 人格 | 另有**融合人格**，开关 `personaFusion`，默认开 |
-| 计划闸门 | 无 | **改文件之前要你批准计划**，开关 `planGate`，默认开 |
+| 计划闸门 | 无 | 可选的 **改文件前要先批准计划**，开关 `planGate`，默认关闭 |
 | 宿主支持 | 逐版跟进 | 按能力解析，并对 **0.2.2-rc.1 → 0.3.0-rc.4** 做断言 |
 | 卡片层 | — | 热更新后不再失联：重试、共享运行时、失败原因落盘 |
 
@@ -25,7 +25,7 @@ Deeper PTC 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harnes
 
 **融合人格。** 上游用的是官方 PTC 人格。本分支把一套 Claude Code 风格的人格映射进中文 Deep PTC 骨架，放在 `personaFusion` 开关后面（`lib/preset/persona-fusion.json`），默认开启；`personaFusion: false` 就退回官方人格。它是跑过分的，不是写完就算：同一套六题题库，开关打开与关闭各跑 12 次，融合态的调用更少（入口 `run_code` 68 次对 78 次，SDK 调用 128 次对 169 次），运行契约保持一致——数字与那一次「人格把用户明说的要求解释掉」的反例都在 `evidence/sha-11/00-fused-round.md`。
 
-**计划闸门。** 上游允许模型自己决定何时开始改。这里，会改文件的工作要等你批准计划（`planGate`，默认开）。优先级规则写进了提示词，让模型陈述它而不是自行猜测——`evidence/sha-9/` 里有冒烟记录，也包括那次闸门被忽略的版本。
+**计划闸门。** 上游允许模型自己决定何时开始改。这里，设 `planGate: true` 后，会改文件的工作要等你批准计划；默认关闭。优先级规则写进了提示词，让模型陈述它而不是自行猜测——`evidence/sha-9/` 里有冒烟记录，也包括那次闸门被忽略的版本。
 
 **宿主兼容按能力判定，不看版本号。** 上游绑定在某个发布上。本分支解析宿主实际提供了什么：写入函数在 alpha 线上从 `@deepseek-ai/dsh-session` 搬到了 `@deepseek-ai/dsh-session-store`，工具注册表换了形状，`dsh-session/surface` 子路径被删。`lib/core/host-records.mjs` 取第一个真正导出该函数的包，宿主以后再搬，只需要一行而不是重写。六个宿主各有一份导出表快照，并在 `test/host-matrix.test.mjs` 里断言。
 
@@ -47,7 +47,7 @@ Deeper PTC 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harnes
 ## 安装或升级
 
 ```js
-plugin_manager({ action: "install_bundle", target: "dsh-deeper-ptc@4.2.1" })
+plugin_manager({ action: "install_bundle", target: "dsh-deeper-ptc@4.3.0" })
 // 或者从本地检出、本地压缩包安装：
 plugin_manager({ action: "install_bundle", target: "C:\\path\\to\\dsh-deeper-ptc" })
 ```
@@ -65,7 +65,7 @@ plugin_manager({ action: "install_bundle", target: "C:\\path\\to\\dsh-deeper-ptc
     wslDistribution: ''     # 留空用 Windows 默认发行版
     shellExecutable: ''     # 留空沿用官方查找
     personaFusion: true     # false 退回官方 PTC 人格
-    planGate: true          # false 允许不经批准直接改文件
+    planGate: false         # true 改文件前先要批准计划
     sharedBoard: true       # false 关闭工作区共享看板与 board 工具
 ```
 
@@ -104,7 +104,7 @@ Windows x64 上，`auto` 会选择内置的 `fl_bash` 执行环境：由 `flash-
 
 ## 终端包
 
-`dsh-deeper-ptc-tui` 用同一份内核为 dsh-TUI 构建，并与主包同步发版（本次为 4.2.1-tui，对应主包 4.2.1）。它跳过仅桌面与 Web 的层（通知、音效、DSH Go、Web 路由），并且长期策略上不实现深度创造模式与虚拟 DSH。见 [tui/README.md](tui/README.md)。
+`dsh-deeper-ptc-tui` 用同一份内核为 dsh-TUI 构建，并与主包同步发版（本次为 4.3.0-tui，对应主包 4.3.0）。它跳过仅桌面与 Web 的层（通知、音效、DSH Go、Web 路由），并且长期策略上不实现深度创造模式与虚拟 DSH。见 [tui/README.md](tui/README.md)。
 
 ## 开发
 

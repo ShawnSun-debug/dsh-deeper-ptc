@@ -102,6 +102,11 @@ test('per-conversation state stays in session projections; the profile config ho
   ]);
 });
 
+test('planGate is off by default and can still be enabled', () => {
+  assert.equal(Config({}).planGate.get(), false);
+  assert.equal(Config({ planGate: true }).planGate.get(), true);
+});
+
 test('Deeper PTC prompt pieces stay out of plain PTC conversations where they did before', () => {
   const prompts = readFileSync(new URL('../scripts/snapshots/prompts.md', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
   const piece = title => {
