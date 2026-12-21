@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { builtinSkills, installSkillRoutes, SKILL_ROUTE_PREFIX } from '../lib/skill/skill-routes.mjs';
@@ -102,4 +102,20 @@ test('bad input and unknown paths answer with a status, not a crash', async () =
   assert.equal(bad.statusCode, 400);
   const missing = await call(registered, 'GET', SKILL_ROUTE_PREFIX + '/nope');
   assert.equal(missing.statusCode, 404);
+});
+
+test('an unreadable skills store answers with the file path and leaves the file untouched', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'dpt-skill-routes-bad-'));
+  const store = createSkillStore({ directory });
+  writeFileSync(join(directory, 'skills.json'), '{"hidden":');
+  const { registered } = setup({ store });
+  const listed = await call(registered, 'GET', SKILL_ROUTE_PREFIX + '/list');
+  assert.equal(listed.statusCode, 500);
+  const body = JSON.parse(listed.body);
+  assert.equal(body.error, 'store-unreadable');
+  assert.equal(body.file, join(directory, 'skills.json'));
+  const saved = await call(registered, 'POST', SKILL_ROUTE_PREFIX + '/set', { name: 'deeper-ptc-clean-code', hidden: true });
+  assert.equal(saved.statusCode, 500);
+  assert.equal(JSON.parse(saved.body).error, 'store-unreadable');
+  assert.equal(readFileSync(join(directory, 'skills.json'), 'utf8'), '{"hidden":', 'the broken file is not overwritten');
 });

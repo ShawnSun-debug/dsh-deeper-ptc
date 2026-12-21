@@ -22,6 +22,9 @@ export function createSettingsPage({ React, h, tf, appearancePlugin, getEffects,
       draftRevision.current = state.revision;
     }, [state.value, state.revision]);
     if (view === 'summary') return t('summary');
+    if (state.status === 'unavailable' || (state.status === 'ready' && !state.value)) {
+      return h('p', { className: 'dpt-side-note', role: 'alert', 'data-tone': 'error' }, t('settingsUnavailable'));
+    }
     if (state.status !== 'ready') return h('p', null, t('loading'));
     const platform = state.value.hostPlatform;
     const allowed = allowedEnvironments(platform, state.value.hostArch);
@@ -123,7 +126,7 @@ export function createSettingsPage({ React, h, tf, appearancePlugin, getEffects,
       h('div', { className: 'dpt-side-label' }, h('span', null, t(labelKey)),
         h(SkillSwitch, { on, label: t(labelKey), disabled: !writable || locked, onChange: value => { void set(value); } })),
       h('p', { className: 'dpt-side-note' }, t(hintKey)),
-      failed ? h('p', { className: 'dpt-side-note', role: 'alert' }, t('failed')) : null);
+      failed ? h('p', { className: 'dpt-side-note', role: 'alert' }, t('saveFailed')) : null);
   }
 
   // The popup choice only exists on the desktop host, which is also where notifyHost is native.
@@ -147,7 +150,7 @@ export function createSettingsPage({ React, h, tf, appearancePlugin, getEffects,
         h('button', { key: value, type: 'button', role: 'radio', className: 'dpt-seg-btn', 'aria-checked': popup === value, disabled: !writable,
           onClick: () => { void set(value); } }, t('noticePopup_' + value)))),
       h('p', { className: 'dpt-side-note' }, t('noticePopupHint')),
-      failed ? h('p', { className: 'dpt-side-note', role: 'alert' }, t('failed')) : null);
+      failed ? h('p', { className: 'dpt-side-note', role: 'alert' }, t('saveFailed')) : null);
   }
 
   // The feature tree (features.js). A feature whose parent is off is greyed and has no effect, but keeps
@@ -254,36 +257,57 @@ export function createSettingsPage({ React, h, tf, appearancePlugin, getEffects,
   function SkillsSettingsSection({ t }) {
     const [rows, setRows] = React.useState(null);
     const [origin, setOrigin] = React.useState('builtin');
-    const [failed, setFailed] = React.useState(false);
+    const [error, setError] = React.useState(null);
     const [busy, setBusy] = React.useState('');
     const [query, setQuery] = React.useState('');
     const [sourceFilter, setSourceFilter] = React.useState('all');
+    const featureLabel = name => FEATURE_LABELS[name] ? t(FEATURE_LABELS[name][0]) : String(name ?? '');
+    const errorText = item => !item ? '' : item.key === 'skillsManagedBy' ? tf(t, 'skillsManagedBy', { feature: featureLabel(item.feature) })
+      : item.key === 'skillsStoreUnreadable' ? tf(t, 'skillsStoreUnreadable', { file: item.file || 'skills.json' }) : t(item.key);
     React.useEffect(() => {
       let live = true;
-      if (typeof fetch !== 'function') { setFailed(true); setRows([]); return undefined; }
-      fetch(SKILLS_API + '/list').then(response => {
-        if (!response.ok) throw new Error('list failed');
-        return response.json();
+      if (typeof fetch !== 'function') { setError({ key: 'skillsFailed' }); setRows([]); return undefined; }
+      fetch(SKILLS_API + '/list').then(async response => {
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) { const failure = new Error('list failed'); failure.body = body; throw failure; }
+        return body;
       }).then(value => {
         if (!live) return;
         setRows(Array.isArray(value?.skills) ? value.skills : []);
         setOrigin(typeof value?.origin === 'string' ? value.origin : 'builtin');
-      }).catch(() => { if (live) { setFailed(true); setRows([]); } });
+      }).catch(failure => {
+        if (!live) return;
+        const body = failure?.body;
+        setError(body?.error === 'store-unreadable' ? { key: 'skillsStoreUnreadable', file: body.file ?? '' } : { key: 'skillsFailed' });
+        setRows([]);
+      });
       return () => { live = false; };
     }, []);
     async function toggle(row) {
+      if (row.locked === true) return;
       setBusy(row.name);
-      setFailed(false);
+      setError(null);
       try {
         const response = await fetch(SKILLS_API + '/set', { method: 'POST', headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ name: row.name, hidden: row.hidden !== true }) });
-        if (!response.ok) throw new Error('save failed');
+        let body = {};
+        try { body = await response.json(); } catch { /* a non-JSON failure falls back to the generic message */ }
+        if (!response.ok) {
+          if (response.status === 409 && body?.error === 'feature-managed') {
+            setError({ key: 'skillsManagedBy', feature: body.feature ?? row.feature });
+            setRows(current => (current ?? []).map(candidate => candidate.name === row.name
+              ? { ...candidate, locked: true, feature: body.feature ?? candidate.feature } : candidate));
+          } else if (body?.error === 'store-unreadable') setError({ key: 'skillsStoreUnreadable', file: body.file ?? '' });
+          else setError({ key: 'skillsFailed' });
+          return;
+        }
         setRows(current => (current ?? []).map(candidate => candidate.name === row.name ? { ...candidate, hidden: row.hidden !== true } : candidate));
-      } catch { setFailed(true); }
+      } catch { setError({ key: 'skillsFailed' }); }
       finally { setBusy(''); }
     }
     if (rows === null) return h('section', { className: 'dpt-settings-card', 'aria-label': t('skillsSection') },
-      h('p', { className: 'dpt-side-note' }, failed ? t('skillsFailed') : t('skillsLoading')));
+      h('p', { className: 'dpt-side-note', role: error ? 'alert' : undefined, 'data-tone': error ? 'error' : undefined },
+        error ? errorText(error) : t('skillsLoading')));
     const needle = query.trim().toLowerCase();
     const sources = ['plugin', 'bundled', 'project', 'user', 'other'].filter(group => rows.some(row => skillSourceGroup(row.source) === group));
     const enabledCount = rows.filter(row => row.hidden !== true).length;
@@ -309,9 +333,11 @@ export function createSettingsPage({ React, h, tf, appearancePlugin, getEffects,
           h('div', { className: 'dpt-skill-name' }, h('code', null, row.name),
             h('span', { className: 'dpt-skill-source' }, skillSourceLabel(row.source, t)),
             row.modelInvocable === false ? h('span', { className: 'dpt-skill-source' }, t('skillsUserOnly')) : null),
-          row.description ? h('p', { className: 'dpt-skill-desc' }, row.description) : null),
-        h(SkillSwitch, { on: row.hidden !== true, label: row.name, disabled: busy === row.name, onChange: () => { void toggle(row); } })))),
-      failed ? h('p', { className: 'dpt-side-note', role: 'alert', 'data-tone': 'error' }, t('skillsFailed')) : null,
+          row.description ? h('p', { className: 'dpt-skill-desc' }, row.description) : null,
+          row.locked === true ? h('p', { className: 'dpt-side-note' }, tf(t, 'skillsManagedBy', { feature: featureLabel(row.feature) })) : null),
+        h(SkillSwitch, { on: row.hidden !== true, label: row.name, disabled: busy === row.name || row.locked === true, onChange: () => { void toggle(row); } })))),
+      error ? h('p', { className: 'dpt-side-note', role: 'alert', 'data-tone': 'error' },
+        errorText(error)) : null,
       h('p', { className: 'dpt-side-note' }, t('skillsHiddenNote')));
   }
 

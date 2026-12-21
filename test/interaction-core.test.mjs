@@ -11,6 +11,7 @@ import { CARD_SOURCE, PROJECT_SOURCE, SYSTEM_SOURCE, isValidInteraction } from '
 import { PARENT_SOURCE } from '../lib/interaction/parent-questions.mjs';
 import { memoryLedger } from './harness.mjs';
 import { gateHarness, gateMessage as msg } from './harness.mjs';
+import { postStored } from '../lib/cards/card-post.mjs';
 
 const session = { id: 's1', header: { agentPreset: 'deeper-ptc' } };
 const display = { title: 'Results', note: '48 rows' };
@@ -291,4 +292,31 @@ test('ledger projection records sessionId on init and uses stateVersion 8', asyn
   assert.equal(sub.sessionId, 'sub-1');
   assert.equal(sub.delegated, true);
   assert.equal(sub.own, 5);
+});
+
+test('cards posted together run one after another and keep distinct revisions and ids', async () => {
+  const states = new Map();
+  let definition;
+  let seq = 0;
+  const disposers = [];
+  const ctx = { logger: { warn() {} }, commands: { register() {} },
+    effect(register) { const dispose = register(); if (typeof dispose === 'function') disposers.push(dispose); },
+    sessionProjections: { async register(def) { definition = def; return { dispose() {}, stateOf: session => states.get(session.id) }; } } };
+  const appendRecord = async (session, event, data) => {
+    // An async append lets the second concurrent post read before the first fold lands.
+    await new Promise(resolve => setTimeout(resolve, 2));
+    states.set(session.id, foldLedger(states.get(session.id) ?? definition.init({ id: session.id }), { type: event, seq: ++seq, data }));
+  };
+  const store = await install(ctx, async () => appendRecord);
+  try {
+    const [first, second] = await Promise.all([store.post(session, 'q', question), store.post(session, 'b', buttons)]);
+    assert.notEqual(first.version.rev, second.version.rev, 'each post gets its own revision');
+    assert.deepEqual(store.read(session).versions.map(version => version.id).sort(), ['b', 'q'], 'both cards survive');
+    const [left, right] = await Promise.all([
+      postStored(store, session, undefined, display), postStored(store, session, undefined, display)]);
+    assert.notEqual(left.version.id, right.version.id, 'omitted ids are chosen inside the lock');
+    assert.equal(store.read(session).seq, 4);
+  } finally {
+    for (const dispose of disposers.reverse()) dispose();
+  }
 });

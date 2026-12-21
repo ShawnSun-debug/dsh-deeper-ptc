@@ -122,7 +122,7 @@ window.__ModuleLoader__.load({ id: 'dsh-deeper-ptc', factory: require => {
   const { appearancePlugin, getEffects, getEffectsChoice, subscribeEffects, toggleEffects, watchActiveSession, diagnostics } = createEffects({ PLUGIN, COMPOSER, BUBBLE, SESSIONS });
 
   // @client skill-card
-  const { SkillDock, SkillCommandRow, SKILL_COMMAND_NAME, runSkillCommand } = createSkillCard({ React, h, tf, commandText, runCommand, SkillSwitch, projectionValue, useCardReceipts });
+  const { SkillDock, SkillCommandRow, SKILL_COMMAND_NAME, runSkillCommand } = createSkillCard({ React, h, tf, commandText, commandError, runCommand, SkillSwitch, projectionValue, useCardReceipts });
 
   function SkillSwitch({ on, disabled, label, onChange }) {
     return h('button', { type: 'button', role: 'switch', className: 'dpt-switch', 'aria-checked': on, 'aria-label': label, title: label, disabled,

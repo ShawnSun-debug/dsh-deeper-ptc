@@ -1,10 +1,12 @@
 import { EventEmitter } from 'node:events';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PREFIX, cliCommand, mirrorHome, mirrorProfile, parseArgs, removeTree, sourceProfile, sweep } from '../lib/creative/preview.mjs';
+import { owned, processToken } from '../lib/creative/virtual-identity.mjs';
 import { VIRTUAL_COMMAND, VIRTUAL_TOOL, apply as applyVirtualDsh, command, createApi, createOperations, hostPath, readStatus, stagePackage, virtualToolDefinition } from '../lib/creative/virtual-dsh.mjs';
 import { describePending, outcomeFor } from '../lib/creative/virtual-client.mjs';
 import { findBrowser } from '../lib/creative/virtual-ui.mjs';
@@ -81,7 +83,17 @@ test('leftovers of a stopped run are swept; a running or just-created one is lef
   writeFileSync(join(dead, 'preview.json'), JSON.stringify({ pid: 2 ** 30, childPid: null }));
   const live = join(base, PREFIX + 'live');
   mkdirSync(live);
-  writeFileSync(join(live, 'preview.json'), JSON.stringify({ pid: process.pid }));
+  writeFileSync(join(live, 'preview.json'), JSON.stringify({ pid: process.pid, pidStart: processToken(process.pid) }));
+  {
+    // Same live pid but a different start token, and a legacy state file without one: neither proves
+    // the process is the virtual DSH, so the directory is stale and the unrelated process is left alone.
+    const reused = join(base, PREFIX + 'reused');
+    mkdirSync(reused);
+    writeFileSync(join(reused, 'preview.json'), JSON.stringify({ pid: process.pid, pidStart: 'linux:1' }));
+    const legacy = join(base, PREFIX + 'legacy');
+    mkdirSync(legacy);
+    writeFileSync(join(legacy, 'preview.json'), JSON.stringify({ pid: process.pid, childPid: null }));
+  }
   const fresh = join(base, PREFIX + 'fresh');
   mkdirSync(fresh);
   const old = join(base, PREFIX + 'old');
@@ -89,8 +101,10 @@ test('leftovers of a stopped run are swept; a running or just-created one is lef
   const hourAgo = new Date(Date.now() - 3_600_000);
   utimesSync(old, hourAgo, hourAgo);
   const removed = sweep(base);
-  assert.deepEqual(removed.map(dir => dir.slice(base.length + 1 + PREFIX.length)).sort(), ['dead', 'old']);
+  assert.deepEqual(removed.map(dir => dir.slice(base.length + 1 + PREFIX.length)).sort(), ['dead', 'legacy', 'old', 'reused']);
   assert.ok(existsSync(live) && existsSync(fresh));
+  assert.equal(owned(process.pid, processToken(process.pid), undefined), true, 'the live process itself survives the sweep');
+  assert.equal(owned(process.pid, 'linux:1', undefined), false, 'a reused pid with another start token is not owned');
 });
 
 test('removing a virtual home unlinks junctions instead of following them into the real plugin', () => {
@@ -546,4 +560,54 @@ test('the virtual_dsh inclusion follows the session conditions and tool name', a
     assert.deepEqual(included.getAll(viewer('child', { parentSession: 'on' })), [], 'a subagent conversation hides the tool');
     assert.deepEqual(included.getAll(viewer('depth', { delegationDepth: 1 })), [], 'a delegated conversation hides the tool');
   });
+});
+
+test('status trusts a matching start token and rejects a reused pid', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'dpt-status-'));
+  const file = join(folder, 'state.json');
+  const base = { state: 'running', pid: process.pid, url: 'http://127.0.0.1:1', port: 1, error: null, package: null, root: null };
+  try {
+    writeFileSync(file, JSON.stringify({ ...base, pidStart: processToken(process.pid) }));
+    assert.equal(readStatus(file).state, 'running');
+    writeFileSync(file, JSON.stringify({ ...base, pidStart: 'not-this-process' }));
+    assert.equal(readStatus(file).state, 'stopped');
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+test('sweep keeps a directory whose recorded child is alive but cannot be proven ours', () => {
+  const base = mkdtempSync(join(tmpdir(), 'dpt-sweep-child-'));
+  const dir = join(base, PREFIX + 'orphan');
+  try {
+    mkdirSync(dir);
+    writeFileSync(join(dir, 'preview.json'), JSON.stringify({ state: 'running', pid: 2 ** 30, childPid: process.pid, root: dir }));
+    assert.deepEqual(sweep(base), []);
+    assert.equal(existsSync(dir), true, 'the live child keeps its directory');
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('a legacy state without a start token is trusted for a real preview launcher', async () => {
+  const base = mkdtempSync(join(tmpdir(), 'dpt-legacy-preview-'));
+  const dir = join(base, PREFIX + 'legacy');
+  const state = join(dir, 'deeper-ptc-virtual-dsh.json');
+  const script = join(dir, 'preview.mjs');
+  let child;
+  try {
+    mkdirSync(dir);
+    writeFileSync(script, 'setInterval(() => {}, 1000);');
+    child = spawn(process.execPath, [script, '--state', state], { stdio: 'ignore' });
+    const exited = new Promise(resolve => child.once('exit', resolve));
+    await new Promise(resolve => setTimeout(resolve, 200));
+    writeFileSync(join(dir, 'preview.json'), JSON.stringify({ state: 'running', pid: child.pid, root: dir }));
+    assert.deepEqual(sweep(base), [], 'the launcher keeps its directory');
+    assert.equal(existsSync(dir), true);
+    child.kill();
+    await exited;
+  } finally {
+    child?.kill();
+    rmSync(base, { recursive: true, force: true });
+  }
 });

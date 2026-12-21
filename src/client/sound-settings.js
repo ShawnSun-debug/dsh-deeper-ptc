@@ -17,6 +17,13 @@ export function createSoundSettings({ React, h, tf, useFormValue, audio }) {
     const number = Number(value) || 0;
     return number >= 1024 * 1024 ? (number / 1024 / 1024).toFixed(1) + ' MB' : Math.round(number / 1024) + ' KB';
   };
+  // The route answers with short English codes; the panel speaks the user's language.
+  const soundError = (message, t) => {
+    const key = { 'file too large': 'soundTooBig', 'unsupported format': 'soundFormat',
+      'the clip is too short': 'soundClipShort', 'the clip is too long': 'soundClipLong',
+      'upload not found': 'soundUploadMissing', 'unknown sound': 'soundUnknown' }[String(message ?? '')];
+    return key ? t(key) : t('soundFailed');
+  };
   const peaksOf = (buffer, count) => {
     const data = buffer.getChannelData(0);
     const step = Math.max(1, Math.floor(data.length / count));
@@ -35,7 +42,7 @@ export function createSoundSettings({ React, h, tf, useFormValue, audio }) {
     const storedCard = useFormValue(form, 'notifyCardSound');
     const storedDone = useFormValue(form, 'notifyDoneSound');
     const [volume, setVolume] = React.useState(typeof storedVolume === 'number' ? storedVolume : 70);
-    const [library, setLibrary] = React.useState({ sounds: [], limits: FALLBACK, unavailable: false });
+    const [library, setLibrary] = React.useState({ sounds: [], limits: FALLBACK, unavailable: false, warning: undefined });
     const [draft, setDraft] = React.useState();
     const [upload, setUpload] = React.useState();
     const [status, setStatus] = React.useState();
@@ -62,7 +69,8 @@ export function createSoundSettings({ React, h, tf, useFormValue, audio }) {
         const response = await fetch(API + '/list');
         const body = await response.json();
         if (!response.ok) throw new Error(body?.error ?? 'list failed');
-        setLibrary({ sounds: Array.isArray(body.sounds) ? body.sounds : [], limits: { ...FALLBACK, ...(body.limits ?? {}) }, unavailable: false });
+        setLibrary({ sounds: Array.isArray(body.sounds) ? body.sounds : [], limits: { ...FALLBACK, ...(body.limits ?? {}) }, unavailable: false,
+          warning: body?.warning?.code === 'INDEX_RECOVERED' ? body.warning : undefined });
       } catch { setLibrary(current => ({ ...current, unavailable: true })); }
     }
     React.useEffect(() => { void load(); }, []);
@@ -108,7 +116,7 @@ export function createSoundSettings({ React, h, tf, useFormValue, audio }) {
         setUpload({ name, progress: 100 });
         let body;
         try { body = JSON.parse(request.responseText); } catch { body = {}; }
-        if (request.status !== 200 || typeof body.id !== 'string') { setUpload(undefined); setStatus(body.error ?? t('soundFailed')); return; }
+        if (request.status !== 200 || typeof body.id !== 'string') { setUpload(undefined); setStatus(soundError(body.error, t)); return; }
         const id = body.id;
         const objectUrl = URL.createObjectURL(file);
         void file.arrayBuffer().then(buffer => {
@@ -143,7 +151,7 @@ export function createSoundSettings({ React, h, tf, useFormValue, audio }) {
         setDraft(undefined);
         setStatus(t('soundSaved'));
         await load();
-      } catch (error) { setStatus(String(error?.message ?? t('soundFailed'))); }
+      } catch (error) { setStatus(soundError(error?.message, t)); }
     }
 
     async function discard() {
@@ -210,6 +218,7 @@ export function createSoundSettings({ React, h, tf, useFormValue, audio }) {
         sourceRow(t('soundCardSource'), 'notifyCardSound', cardSound),
         sourceRow(t('soundDoneSource'), 'notifyDoneSound', doneSound)),
       library.unavailable ? h('p', { className: 'dpt-side-note' }, t('soundUnavailable')) : null,
+      library.warning ? h('p', { className: 'dpt-side-note', role: 'status' }, tf(t, 'soundIndexRecovered', { file: library.warning.backup })) : null,
       h('div', { className: 'dpt-side-section' },
         h('div', { className: 'dpt-side-label' }, h('span', null, t('soundLibrary'))),
         library.sounds.length === 0 ? h('p', { className: 'dpt-side-note' }, t('soundEmpty'))

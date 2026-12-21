@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createBoardStore } from '../lib/board/board-store.mjs';
+import { boardWorkspaceKey, createBoardStore } from '../lib/board/board-store.mjs';
 import { BOARD_RULES, BOARD_SECTION, apply as applyBoard, boardRuntime, boardSectionText, boardToolDefinition } from '../lib/board/board-context.mjs';
 import { BOARD_ROUTE_PATH } from '../lib/board/board-routes.mjs';
 import { blankDoc, promptRules } from '../lib/project/project-cards.mjs';
@@ -207,4 +207,31 @@ test('the board tool shares tickets across conversations of one workspace and th
   assert.equal((await tool.execute({ action: 'list' }, exec(main))).tickets.length, 1);
   await assert.rejects(() => boardToolDefinition({ api: undefined }).execute({ action: 'list' }, exec(main)), /not ready yet/u);
   assert.equal(typeof boardRuntime, 'object');
+});
+
+test('a hand-edited or partial ticket is repaired on read instead of breaking the board', () => {
+  const folder = dir();
+  const file = join(folder, 'shared.json');
+  const root = join(folder, 'gamma');
+  const valid = { id: 'T2', title: 'Valid', background: '', ask: 'do it', acceptance: '', status: 'open', rev: 3,
+    author: alice, assignee: null, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z', events: [] };
+  writeFileSync(file, JSON.stringify({ v: 1, boards: {
+    [boardWorkspaceKey(root)]: { root, next: 1, tickets: [
+      null,
+      { id: 'T1', status: 'claimed', author: alice },
+      { ...valid },
+      { id: 'T3', status: 'open' },
+    ] },
+  } }));
+  const store = createBoardStore({ file });
+  const listed = store.list(root);
+  const ids = listed.tickets.map(ticket => ticket.id);
+  assert.deepEqual(ids.sort(), ['T1', 'T2'], 'the malformed tickets are repaired or dropped');
+  const repaired = listed.tickets.find(ticket => ticket.id === 'T1');
+  assert.equal(repaired.status, 'open', 'a claimed ticket without an assignee returns to open');
+  assert.equal(repaired.assignee, null);
+  assert.deepEqual(repaired.events, []);
+  const posted = store.post(root, { title: 'New', ask: 'next' }, bob);
+  assert.equal(posted.id, 'T3', 'a new id never reuses one already in the file');
+  assert.equal(store.list(root).tickets.length, 3);
 });

@@ -4,14 +4,14 @@ import React from 'react';
 import Renderer, { act } from 'react-test-renderer';
 import { loadClient } from './harness.mjs';
 
-function fixture() {
+function fixture(answer) {
   let plugin;
   const slots = new Map();
   const calls = [];
   plugin = loadClient({ React });
   const ctx = { uiConversation: { events: { register() {} } }, locale: { bind: () => key => key, register() {} }, effect: fn => fn(),
     configForms: { get() {}, whileServed: () => () => {} },
-    remote: { commands: { async execute(...args) { calls.push(args); return { ok: true, value: { result: { kind: 'success' } } }; } } },
+    remote: { commands: { async execute(...args) { calls.push(args); return answer ? answer(...args) : { ok: true, value: { result: { kind: 'success' } } }; } } },
     slots: { inject: (name, callback) => callback(), register: (slot, render) => { slots.set(slot.id ?? slot.key, { slot, render }); } },
   };
   ctx.inject = (deps, callback) => callback(ctx);
@@ -222,6 +222,23 @@ test('Deeper PTC skills show their summary in the display language; other skills
     const text = JSON.stringify(view.toJSON());
     assert.match(text, expected, language);
     assert.match(text, /Create Office files\./u, 'a skill from elsewhere keeps its own description');
+    await act(async () => view.unmount());
+  }
+});
+
+test('a failed skill card command shows an error, unlocks the buttons and keeps the card open', async () => {
+  const cases = [
+    [async () => ({ ok: false, error: { message: 'unavailable' } }), /skillCommandUnavailable/u],
+    [async () => ({ ok: true, value: { result: { kind: 'error', text: 'No conversation is active' } } }), /No conversation is active/u],
+  ];
+  for (const [answer, expected] of cases) {
+    const f = fixture(answer);
+    const view = await render(f, { ...f.skill.slot.inject('session-F'), useProjection: viewOf(cardState()) });
+    const confirm = () => view.root.findAllByType('button').find(node => node.props.children === 'skillConfirm');
+    await act(async () => { confirm().props.onClick(); });
+    assert.match(JSON.stringify(view.toJSON()), expected);
+    assert.equal(view.root.findAllByProps({ role: 'switch' }).length, 2, 'the question stays for another try');
+    assert.equal(confirm().props.disabled, false, 'the buttons unlock after the failure');
     await act(async () => view.unmount());
   }
 });

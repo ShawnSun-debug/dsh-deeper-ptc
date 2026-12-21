@@ -1,6 +1,6 @@
 // The skill card in the composer dock: shown only while a compaction asks which loaded skills stay.
 // Each skill has a switch; Confirm sends the choice. The turn waits for it once the card is on screen.
-export function createSkillCard({ React, h, tf, commandText, runCommand, SkillSwitch, projectionValue, useCardReceipts }) {
+export function createSkillCard({ React, h, tf, commandText, commandError, runCommand, SkillSwitch, projectionValue, useCardReceipts }) {
   const SKILL_ROWS = 4;
 
   const SkillIcon = () => h('svg', { width: 16, height: 16, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
@@ -16,13 +16,20 @@ export function createSkillCard({ React, h, tf, commandText, runCommand, SkillSw
 
   function SkillCard({ sessionId, state, setSkill, setAll, decide, t }) {
     const [busy, setBusy] = React.useState(false);
+    const [error, setError] = React.useState('');
     const [expanded, setExpanded] = React.useState(false);
     const id = state.decision.id;
     // The receipt tells the waiting turn that the question reached the screen.
     const ref = useCardReceipts(sessionId, ['skills:' + id]);
     async function run(action) {
       setBusy(true);
-      try { await action(); } catch { /* the projection is authoritative */ } finally { setBusy(false); }
+      setError('');
+      try {
+        const result = await action();
+        const failure = commandError?.(result, t);
+        if (failure !== undefined && failure !== null && failure !== '') setError(failure === 'unavailable' ? t('skillCommandUnavailable') : failure);
+      } catch { setError(t('skillCommandFailed')); }
+      finally { setBusy(false); }
     }
     const closing = state.skills.filter(row => !row.enabled).length;
     const rows = expanded ? state.skills : state.skills.slice(0, SKILL_ROWS);
@@ -46,7 +53,8 @@ export function createSkillCard({ React, h, tf, commandText, runCommand, SkillSw
         h(SkillSwitch, { on: row.enabled, disabled: busy, label: row.name, onChange: value => { void run(() => setSkill(row.name, value)); } })))),
       h('footer', { className: 'dpt-card-foot' }, h('span', null, t('skillHint')),
         state.skills.length > SKILL_ROWS ? h('button', { type: 'button', className: 'dpt-link', onClick: () => setExpanded(!expanded) },
-          expanded ? t('skillShowLess') : tf(t, 'skillShowAll', { count: state.skills.length })) : null));
+          expanded ? t('skillShowLess') : tf(t, 'skillShowAll', { count: state.skills.length })) : null),
+      error ? h('p', { className: 'dpt-card-error', role: 'alert' }, error) : null);
   }
 
   function SkillDock(props) {

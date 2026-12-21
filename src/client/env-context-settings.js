@@ -96,9 +96,9 @@ export function createEnvContextSettings({ React, h, tf, SkillSwitch, useFormVal
       setSaveState('');
       try {
         const ok = await mutate([{ op: 'set', path: [key], value }]);
-        if (!ok) setSaveState('failed');
+        if (!ok) setSaveState('saveFailed');
       } catch {
-        setSaveState('failed');
+        setSaveState('saveFailed');
       }
     }
 
@@ -128,13 +128,13 @@ export function createEnvContextSettings({ React, h, tf, SkillSwitch, useFormVal
         const ok = await mutate(ops);
         if (ok) {
           markDirty(false);
-          setSaveState('saved');
+          setSaveState('envCtxSaved');
           void refresh();
         } else {
-          setSaveState('failed');
+          setSaveState('saveFailed');
         }
       } catch {
-        setSaveState('failed');
+        setSaveState('saveFailed');
       } finally {
         setSaving(false);
       }
@@ -215,7 +215,7 @@ export function createEnvContextSettings({ React, h, tf, SkillSwitch, useFormVal
       h('div', { className: 'dpt-envctx-actions' },
         h('button', { type: 'submit', className: 'dpt-btn dpt-btn-primary', disabled: !writable || saving }, t(saving ? 'saving' : 'save')),
         dirty ? h('span', { className: 'dpt-side-note', role: 'status', 'data-tone': 'warn' }, t('envCtxUnsaved')) : null,
-        saveState ? h('span', { className: 'dpt-side-note', role: saveState === 'failed' ? 'alert' : 'status', 'data-tone': saveState === 'failed' ? 'error' : 'ok' }, t(saveState)) : null),
+        saveState ? h('span', { className: 'dpt-side-note', role: saveState === 'saveFailed' ? 'alert' : 'status', 'data-tone': saveState === 'saveFailed' ? 'error' : 'ok' }, t(saveState)) : null),
       detected ? h('details', { className: 'dpt-envctx-preview' },
         h('summary', null, t('envCtxPreview')),
         h('pre', null, preview)) : null);

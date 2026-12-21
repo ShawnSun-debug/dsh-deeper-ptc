@@ -252,6 +252,20 @@ test('install is idempotent and dispose restores the original method', () => {
   assert.equal(registry.composedPreset(), 'deeper-ptc');
 });
 
+test('the patch stays installed while another mount is alive and the last dispose restores it', () => {
+  const original = () => 'deeper-ptc';
+  const registry = { composedPreset: original };
+  const ctx = { agentPresets: registry };
+  const first = installPresetCompat(ctx, opts);
+  const second = installPresetCompat(ctx, opts);
+  const patched = registry.composedPreset;
+  assert.notEqual(patched, original);
+  first.dispose();
+  assert.equal(registry.composedPreset, patched, 'disposing the owner hands the patch to the other mount');
+  second.dispose();
+  assert.equal(registry.composedPreset, original, 'the last mount restores the original method');
+});
+
 test('creative preset loading never consults composedPreset', async () => {
   let called = false;
   const registry = {

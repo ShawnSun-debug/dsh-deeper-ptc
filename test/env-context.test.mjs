@@ -599,3 +599,24 @@ test('installEnvContextRoutes serves sanitized GET preview and forces re-probe o
     off();
   }
 });
+
+test('a probe whose process never returns settles at its deadline and frees the slot for a retry', async () => {
+  let calls = 0;
+  const probe = createEnvContextProbe({
+    os: fakeOs(),
+    versions: { node: '22.5.0' },
+    env: { GH_TOKEN: 'hidden-gh', NPM_TOKEN: 'hidden-npm' },
+    readFile: () => '',
+    exec: () => { calls += 1; return new Promise(() => {}); },
+    timeoutMs: 5,
+    settleMs: 20,
+  });
+  const first = await probe.refresh({ force: true });
+  assert.equal(first.probing, false);
+  assert.equal(probe.get().probing, false);
+  assert.equal(first.checkedAt, 0, 'the last snapshot stays in place');
+  const before = calls;
+  const second = await probe.refresh({ force: true });
+  assert.equal(second.probing, false);
+  assert.ok(calls > before, 'a fresh attempt starts after the deadline');
+});
