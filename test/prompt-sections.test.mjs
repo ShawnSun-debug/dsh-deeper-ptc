@@ -64,5 +64,8 @@ test('the bundled English fallback persona aligns with plan/task gates and engin
   assert.match(persona, /## Engineering investigation and reading discipline/u);
   assert.match(persona, /## Systematic debugging and root-cause analysis/u);
   assert.match(persona, /## Code quality, design and patch discipline/u);
+  assert.match(persona, /Never rationalize away an explicit user requirement/u);
+  assert.match(persona, /Check repository baseline and remote freshness/u);
+  assert.match(persona, /Diagnose CI vs local divergence/u);
   assert.match(persona, /Pre-completion self-audit/u);
 });

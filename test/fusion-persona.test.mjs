@@ -120,6 +120,15 @@ test('the fusion persona carries core software engineering disciplines', () => {
     '收尾前自审清单',
     '禁止测试造假与弱化检查',
     '修改后必重跑',
+    '绝不把用户的明确要求"解释掉"',
+    '确认基线与远端新鲜度',
+    '排障 CI 与跨环境差异',
+    '同类缺陷横扫',
+    '前端与 UI 交互工程纪律',
+    '跨平台与多 Shell 实战排雷',
+    'expand → migrate → contract',
+    'characterization tests',
+    '绝不未经定位或基线对照就把失败测试草率归咎为',
   ]) {
     assert.ok(text.includes(needle), `the fusion persona is missing engineering discipline: ${needle}`);
   }
