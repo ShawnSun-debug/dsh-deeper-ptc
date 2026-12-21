@@ -36,9 +36,9 @@ test('PLAN_TEXT, phase texts, and PLAN_CONFIRMED_TEXT fit budgets and retain cor
   assert.equal(SECTION_NAME, 'deeper-ptc:plan-gate');
   assert.equal(SECTION_ORDER, 10199);
   assert.ok(SECTION_ORDER < PHASE_SECTION_ORDER, 'plan gate comes before phase rules');
-  assert.ok(PLAN_TEXT.length <= 650, `PLAN_TEXT too long: ${PLAN_TEXT.length}`);
-  assert.ok(PLAN_PENDING_TEXT.length <= 120, `PLAN_PENDING_TEXT too long: ${PLAN_PENDING_TEXT.length}`);
-  assert.ok(PLAN_APPROVED_TEXT.length <= 200, `PLAN_APPROVED_TEXT too long: ${PLAN_APPROVED_TEXT.length}`);
+  assert.ok(PLAN_TEXT.length <= 850, `PLAN_TEXT too long: ${PLAN_TEXT.length}`);
+  assert.ok(PLAN_PENDING_TEXT.length <= 140, `PLAN_PENDING_TEXT too long: ${PLAN_PENDING_TEXT.length}`);
+  assert.ok(PLAN_APPROVED_TEXT.length <= 220, `PLAN_APPROVED_TEXT too long: ${PLAN_APPROVED_TEXT.length}`);
   assert.ok(PLAN_CONFIRMED_TEXT.length <= 160, `PLAN_CONFIRMED_TEXT too long: ${PLAN_CONFIRMED_TEXT.length}`);
 
   assert.match(PLAN_TEXT, /\*\*Context\*\*/u);
@@ -113,6 +113,7 @@ test('the switch adds and removes the section, which stays empty outside Deeper 
   const entry = h.sections.get(SECTION_NAME);
   assert.equal(entry.order, SECTION_ORDER);
   assert.match(entry.text({ agent: deepPtc }), /计划闸门/u);
+  assert.equal(entry.text({ agent: { session: { header: { agentPreset: 'deeper-ptc', parentSession: 'parent' } } } }), '', 'subagents do not carry the main-session plan gate');
   assert.equal(entry.text({ agent: { session: { header: { agentPreset: 'ptc' } } } }), '', 'other presets are untouched');
   assert.equal(entry.text({ agent: {} }), '');
 

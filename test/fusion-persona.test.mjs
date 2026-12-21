@@ -106,3 +106,21 @@ test('the kickoff flow names every step in order through shared-board publishing
     assert.ok(section.includes(needle), 'the kickoff flow is missing ' + needle);
   }
 });
+
+test('the fusion persona carries core software engineering disciplines', () => {
+  const text = persona().suffix;
+  for (const needle of [
+    '## 工程调查与阅读纪律',
+    '## 系统化排障与根因分析',
+    '## 专项工程场景纪律',
+    '先读后改，零盲写',
+    '先复现，再定位，后修复',
+    '单变量验证与反死循环纪律',
+    'disjoint write scope',
+    '收尾前自审清单',
+    '禁止测试造假与弱化检查',
+    '修改后必重跑',
+  ]) {
+    assert.ok(text.includes(needle), `the fusion persona is missing engineering discipline: ${needle}`);
+  }
+});
