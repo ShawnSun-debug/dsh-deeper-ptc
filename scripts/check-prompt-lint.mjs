@@ -47,7 +47,7 @@ const GATE_POLICY_COMPOSITES = Object.freeze(['task', 'project_cards', 'board'])
 export const MANAGED_SHELLS = SHELL_TOOL_NAMES;
 
 const SHELL_NAME_SOURCE = 'lib/interaction/shell-names.mjs';
-const SHELL_LIST_SCAN_DIRS = Object.freeze(['lib', 'scripts']);
+const SHELL_LIST_SCAN_DIRS = Object.freeze(['lib', 'scripts', 'bench']);
 const SHELL_LIST_RULE = 'shell-list-single-source';
 
 export const SHELL_SCAN_FILES = Object.freeze([
@@ -272,79 +272,109 @@ function checkSingleShellSource(input, violations) {
   }
 }
 
-function skipTemplateLiteral(source, start) {
+const blankKeepingLines = text => text.replace(/[^\n]/gu, ' ');
+const REGEX_AFTER = new Set(['', '(', ',', '=', ':', '[', '!', '&', '|', '?', '{', '}', ';', '>', '+', '-', '*', '%', '~', '^']);
+const REGEX_AFTER_WORDS = new Set(['return', 'case', 'typeof', 'instanceof', 'in', 'of', 'new', 'delete', 'void', 'do', 'else', 'yield', 'await', 'throw']);
+
+function skipRegexLiteral(source, start) {
   let i = start + 1;
+  let inClass = false;
   while (i < source.length) {
     const ch = source[i];
     if (ch === '\\') { i += 2; continue; }
-    if (ch === '`') return i + 1;
-    if (ch === '$' && source[i + 1] === '{') {
-      let depth = 1;
-      i += 2;
-      while (i < source.length && depth > 0) {
-        const inner = source[i];
-        if (inner === '\\') { i += 2; continue; }
-        if (inner === '\'' || inner === '"') {
-          const quote = inner;
-          i++;
-          while (i < source.length && source[i] !== quote) i += source[i] === '\\' ? 2 : 1;
-          i++;
-          continue;
-        }
-        if (inner === '`') { i = skipTemplateLiteral(source, i); continue; }
-        if (inner === '{') depth++;
-        else if (inner === '}') depth--;
-        i++;
-      }
-      continue;
+    if (ch === '\n') return -1;
+    if (ch === '[') inClass = true;
+    else if (ch === ']') inClass = false;
+    else if (ch === '/' && !inClass) {
+      i++;
+      while (i < source.length && /[a-z]/iu.test(source[i])) i++;
+      return i;
     }
     i++;
   }
-  return i;
+  return -1;
 }
 
-const blankKeepingLines = text => text.replace(/[^\n]/gu, ' ');
-
-// Blank comments and template literals (keeping newlines) so bracket scanning sees only code and
-// single/double-quoted string literals.
+// Blank comments, regex literals and template text (keeping newlines) so bracket scanning sees
+// only code, string literals and template interpolations.
 function stripCommentsAndTemplates(source) {
-  let out = '';
-  let i = 0;
-  while (i < source.length) {
-    const ch = source[i];
-    const next = source[i + 1];
-    if (ch === '/' && next === '/') {
-      let end = i;
-      while (end < source.length && source[end] !== '\n') end++;
-      out += blankKeepingLines(source.slice(i, end));
-      i = end;
-      continue;
-    }
-    if (ch === '/' && next === '*') {
-      const close = source.indexOf('*/', i + 2);
-      const end = close < 0 ? source.length : close + 2;
-      out += blankKeepingLines(source.slice(i, end));
-      i = end;
-      continue;
-    }
-    if (ch === '`') {
-      const end = skipTemplateLiteral(source, i);
-      out += blankKeepingLines(source.slice(i, end));
-      i = end;
-      continue;
-    }
-    if (ch === '\'' || ch === '"') {
-      const start = i;
+  const scan = (start, stopAtBrace) => {
+    let out = '';
+    let i = start;
+    let prev = '';
+    let depth = 0;
+    while (i < source.length) {
+      const ch = source[i];
+      const next = source[i + 1];
+      if (stopAtBrace) {
+        if (ch === '}' && depth === 0) return { out, end: i + 1 };
+        if (ch === '{') depth++;
+        else if (ch === '}') depth--;
+      }
+      if (ch === '/' && next === '/') {
+        let end = i;
+        while (end < source.length && source[end] !== '\n') end++;
+        out += blankKeepingLines(source.slice(i, end));
+        i = end;
+        continue;
+      }
+      if (ch === '/' && next === '*') {
+        const close = source.indexOf('*/', i + 2);
+        const end = close < 0 ? source.length : close + 2;
+        out += blankKeepingLines(source.slice(i, end));
+        i = end;
+        continue;
+      }
+      if (ch === '/' && (REGEX_AFTER.has(prev) || REGEX_AFTER_WORDS.has(prev))) {
+        const end = skipRegexLiteral(source, i);
+        if (end !== -1) {
+          out += blankKeepingLines(source.slice(i, end));
+          i = end;
+          prev = 'operand';
+          continue;
+        }
+      }
+      if (ch === '`') {
+        let j = i + 1;
+        let template = ' ';
+        while (j < source.length) {
+          const c = source[j];
+          if (c === '\\') { template += source[j + 1] === '\n' ? ' \n' : '  '; j += 2; continue; }
+          if (c === '`') { template += ' '; j++; break; }
+          if (c === '$' && source[j + 1] === '{') {
+            template += '  ';
+            const inner = scan(j + 2, true);
+            template += inner.out;
+            j = inner.end;
+            continue;
+          }
+          template += c === '\n' ? '\n' : ' ';
+          j++;
+        }
+        out += template;
+        i = j;
+        prev = 'operand';
+        continue;
+      }
+      if (ch === '\'' || ch === '"') {
+        const start = i;
+        i++;
+        while (i < source.length && source[i] !== ch) i += source[i] === '\\' ? 2 : 1;
+        i = Math.min(source.length, i + 1);
+        out += source.slice(start, i);
+        prev = 'operand';
+        continue;
+      }
+      out += ch;
+      if (!/\s/u.test(ch)) {
+        if (/[\w$]/u.test(ch)) prev = i > 0 && /[\w$]/u.test(source[i - 1]) && /[\w$]/u.test(prev) ? prev + ch : ch;
+        else prev = ch;
+      }
       i++;
-      while (i < source.length && source[i] !== ch) i += source[i] === '\\' ? 2 : 1;
-      i = Math.min(source.length, i + 1);
-      out += source.slice(start, i);
-      continue;
     }
-    out += ch;
-    i++;
-  }
-  return out;
+    return { out, end: i };
+  };
+  return scan(0, false).out;
 }
 
 function quotedLiterals(segment) {

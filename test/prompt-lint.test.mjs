@@ -8,6 +8,7 @@ import {
   BANNED_PATCH_PHRASES,
   BUDGETS,
   CARD_WAITS_EXEMPT,
+  collectPromptInputs,
   lintPrompts,
 } from '../scripts/check-prompt-lint.mjs';
 import {
@@ -175,6 +176,9 @@ test('shell-list-single-source rule flags hand-written four-shell lists in manag
     'lib/interaction/shell-names.mjs': "export const SHELL_TOOL_NAMES = Object.freeze(['pwsh', 'bash', 'zsh', 'fl_bash']);",
     'lib/interaction/mutating.mjs': "const MUTATING = new Set(['write', ...SHELL_TOOL_NAMES, 'virtual_dsh']);",
     'lib/interaction/card-execution.mjs': "export const CARD_SHELL_TOOLS = new Set(SHELL_TOOL_NAMES);",
+    'bench/fresh-session-eval.mjs': "const SHELL_NAMES = new Set(['pwsh', 'bash', 'zsh', 'fl_bash']);",
+    'lib/environment/sleep-shell.mjs': "const re = /^[\"']\\r?\\n/u;\n// ['pwsh', 'bash', 'zsh', 'fl_bash']",
+    'lib/interaction/template.mjs': "const names = `${new Set(['pwsh', 'bash', 'zsh', 'fl_bash']).size}`;",
     'lib/plan/phase-rules.mjs': [
       "// ['pwsh', 'bash', 'zsh', 'fl_bash']",
       "/* new Set(['bash', 'pwsh', 'zsh', 'fl_bash']) */",
@@ -183,12 +187,19 @@ test('shell-list-single-source rule flags hand-written four-shell lists in manag
     'test/recurrence.test.mjs': "const shells = ['pwsh', 'bash', 'zsh', 'fl_bash'];",
   };
   const violations = lintPrompts(fixture).filter(v => v.rule === 'shell-list-single-source');
-  assert.equal(violations.length, 3, JSON.stringify(violations));
+  assert.equal(violations.length, 5, JSON.stringify(violations));
   assert.deepEqual(
     violations.map(v => v.message.split(' ')[0]).sort(),
-    ['lib/environment/approval-jobs.mjs:1', 'lib/environment/rules.mjs:1', 'scripts/check-prompt-lint.mjs:1'],
+    ['bench/fresh-session-eval.mjs:1', 'lib/environment/approval-jobs.mjs:1', 'lib/environment/rules.mjs:1', 'lib/interaction/template.mjs:1', 'scripts/check-prompt-lint.mjs:1'],
   );
   assert.deepEqual(lintPrompts(makeValidFixture()), [], 'fixtures without managedSources keep passing');
+});
+
+test('collectPromptInputs scans lib, scripts and bench sources', async () => {
+  const { managedSources } = await collectPromptInputs();
+  for (const prefix of ['lib/', 'scripts/', 'bench/']) {
+    assert.ok(Object.keys(managedSources).some(file => file.startsWith(prefix)), `${prefix} sources are scanned`);
+  }
 });
 
 test('policy-coverage rule checks top-level tools (excluding run_code) and composite actions', () => {
