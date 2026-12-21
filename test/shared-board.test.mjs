@@ -3,7 +3,7 @@ import test from 'node:test';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createBoardStore } from '../lib/board/board-store.mjs';
+import { boardWorkspaceKey, createBoardStore } from '../lib/board/board-store.mjs';
 import { BOARD_RULES, BOARD_SECTION, apply as applyBoard, boardRuntime, boardSectionText, boardToolDefinition } from '../lib/board/board-context.mjs';
 import { BOARD_ROUTE_PATH } from '../lib/board/board-routes.mjs';
 import { blankDoc, promptRules } from '../lib/project/project-cards.mjs';
@@ -216,7 +216,7 @@ test('a hand-edited or partial ticket is repaired on read instead of breaking th
   const valid = { id: 'T2', title: 'Valid', background: '', ask: 'do it', acceptance: '', status: 'open', rev: 3,
     author: alice, assignee: null, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z', events: [] };
   writeFileSync(file, JSON.stringify({ v: 1, boards: {
-    [root]: { root, next: 1, tickets: [
+    [boardWorkspaceKey(root)]: { root, next: 1, tickets: [
       null,
       { id: 'T1', status: 'claimed', author: alice },
       { ...valid },
