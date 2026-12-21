@@ -636,7 +636,7 @@ export async function collectPromptInputs(rootDir = defaultRepoRoot()) {
   const load = rel => import(pathToFileURL(join(root, rel)).href);
   const read = rel => readFileSync(join(root, rel), 'utf8');
 
-  const [phaseMod, planMod, planTextMod, planRuntimeMod, taskTextMod, taskGateMod, policyMod, gateMod, controlMod, envMod, denialsMod, ordersMod, phaseStateMod, rulesMod, progressMod, toolRulesMod, projectCardsMod] = await Promise.all([
+  const [phaseMod, planMod, planTextMod, planRuntimeMod, taskTextMod, taskGateMod, policyMod, gateMod, controlMod, envMod, denialsMod, ordersMod, phaseStateMod, rulesMod, progressMod, toolRulesMod, projectCardsMod, boardMod, sleepMod, modelRulesMod] = await Promise.all([
     load('lib/plan/phase-rules.mjs'),
     load('lib/plan/plan-gate.mjs'),
     load('lib/plan/plan-text.mjs'),
@@ -654,9 +654,14 @@ export async function collectPromptInputs(rootDir = defaultRepoRoot()) {
     load('lib/context/progress.mjs'),
     load('lib/tools/tool-rules.mjs'),
     load('lib/project/project-cards.mjs'),
+    load('lib/board/board-context.mjs'),
+    load('lib/sleep/sleep-context.mjs'),
+    load('lib/preset/model-rules.mjs'),
   ]);
 
   const boardContextSrc = read('lib/board/board-context.mjs');
+  const interactionSrc = read('lib/interaction/interaction.mjs');
+  const progressSrc = read('lib/context/progress.mjs');
   const fusionPersona = JSON.parse(read('lib/preset/persona-fusion.json'));
 
   const sources = Object.fromEntries(SHELL_SCAN_FILES.map(rel => [rel, read(rel)]));
@@ -689,8 +694,13 @@ export async function collectPromptInputs(rootDir = defaultRepoRoot()) {
   const progress = progressMod.PROGRESS_GUIDANCE;
   const askingWithCards = progressMod.ASKING_WITH_CARDS;
   const askingWithoutCards = progressMod.ASKING_WITHOUT_CARDS;
+  const askingDelegation = progressSrc.match(/'\\n(Delegation:[^']+)'/u)?.[1] ?? '';
   const toolCompatibility = toolRulesMod.compatibilityPolicy;
   const projectCards = projectCardsMod.promptRules(projectCardsMod.blankDoc(), { deep: true, sharedBoard: true });
+  const sharedBoard = asText(boardMod.BOARD_RULES);
+  const deepSleep = asText(sleepMod.SLEEP_RULES);
+  const conversationCards = interactionSrc.match(/const GUIDANCE = '([^']+)';/u)?.[1] ?? '';
+  const executionEnvironment = asText(modelRulesMod.environmentText('wsl'));
   const fusionPersonaSuffix = String(fusionPersona?.suffix ?? '');
 
   return {
@@ -717,7 +727,23 @@ export async function collectPromptInputs(rootDir = defaultRepoRoot()) {
     fusionPersonaSuffix,
     envContextOrder: envMod.ENV_CONTEXT_ORDER,
     totalSections: phaseRules.length + planGate.length + taskGuidance.length + pendingRefusal.length + envContext.length,
-    totalSystemPrompt: String(fusionPersona?.prefix ?? '').length + fusionPersonaSuffix.length + phaseRules.length + planGate.length + taskGuidance.length + envContext.length + reachability.length + host.length + progress.length + askingWithCards.length + toolCompatibility.length + projectCards.length,
+    totalSystemPrompt: String(fusionPersona?.prefix ?? '').length
+      + fusionPersonaSuffix.length
+      + phaseRules.length
+      + planGate.length
+      + taskGuidance.length
+      + envContext.length
+      + executionEnvironment.length
+      + reachability.length
+      + host.length
+      + progress.length
+      + askingWithCards.length
+      + (askingDelegation ? askingDelegation.length + 1 : 0)
+      + toolCompatibility.length
+      + projectCards.length
+      + sharedBoard.length
+      + conversationCards.length
+      + deepSleep.length,
     phaseRulesOrder: phaseMod.PHASE_SECTION_ORDER,
     planGateOrder: planMod.SECTION_ORDER,
     projectCardsOrder: ordersMod.promptOrder('deeper-ptc:project-cards'),
