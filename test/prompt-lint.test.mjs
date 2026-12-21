@@ -385,8 +385,11 @@ test('no-undefined-interpolation rule catches literal undefined, NaN and Infinit
       `should catch ${token}`);
   }
   const over = makeExtendedFixture();
-  over.fusionPersonaSuffix = 'x'.repeat(6501);
+  over.fusionPersonaSuffix = 'x'.repeat(BUDGETS.fusionPersonaSuffix + 1);
   assert.ok(lintPrompts(over).some(v => v.rule === 'budget' && v.message.includes('fusionPersonaSuffix')));
+  const overPrompt = makeExtendedFixture();
+  overPrompt.totalSystemPrompt = BUDGETS.totalSystemPrompt + 1;
+  assert.ok(lintPrompts(overPrompt).some(v => v.rule === 'budget' && v.message.includes('totalSystemPrompt')));
 });
 
 test('CLI without --report-only exits 0 with zero violations on refactored repo', async () => {

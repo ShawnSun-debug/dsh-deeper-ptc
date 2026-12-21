@@ -16,22 +16,23 @@ import { isMutating } from '../lib/interaction/mutating.mjs';
 import { SHELL_TOOL_NAMES } from '../lib/interaction/shell-names.mjs';
 
 export const BUDGETS = Object.freeze({
-  phaseRules: 2000,
-  planGate: 650,
-  planPending: 120,
-  planApproved: 200,
-  taskGuidance: 3800,
+  phaseRules: 2200,
+  planGate: 850,
+  planPending: 140,
+  planApproved: 220,
+  taskGuidance: 4200,
   pendingRefusal: 600,
   envContext: 1200,
-  reachability: 600,
-  host: 600,
-  progress: 320,
-  askingWithCards: 450,
+  reachability: 800,
+  host: 700,
+  progress: 450,
+  askingWithCards: 500,
   askingWithoutCards: 450,
-  toolCompatibility: 680,
-  projectCards: 960,
-  fusionPersonaSuffix: 6500,
+  toolCompatibility: 2000,
+  projectCards: 1900,
+  fusionPersonaSuffix: 40000,
   totalSections: 18000,
+  totalSystemPrompt: 60000,
 });
 
 export const EXECUTION_ENVIRONMENT_ORDER = 10190;
@@ -145,6 +146,16 @@ function checkBudget(input, violations) {
       violations.push({
         rule: 'budget',
         message: `totalSections length ${input.totalSections} exceeds budget ${BUDGETS.totalSections} (+${input.totalSections - BUDGETS.totalSections})`,
+      });
+    }
+  }
+  if (input.totalSystemPrompt !== undefined) {
+    if (typeof input.totalSystemPrompt !== 'number' || !Number.isFinite(input.totalSystemPrompt)) {
+      violations.push({ rule: 'budget', message: `totalSystemPrompt is not a finite number` });
+    } else if (input.totalSystemPrompt > BUDGETS.totalSystemPrompt) {
+      violations.push({
+        rule: 'budget',
+        message: `totalSystemPrompt length ${input.totalSystemPrompt} exceeds budget ${BUDGETS.totalSystemPrompt} (+${input.totalSystemPrompt - BUDGETS.totalSystemPrompt})`,
       });
     }
   }
@@ -676,6 +687,7 @@ export async function collectPromptInputs(rootDir = defaultRepoRoot()) {
     fusionPersonaSuffix,
     envContextOrder: envMod.ENV_CONTEXT_ORDER,
     totalSections: phaseRules.length + planGate.length + taskGuidance.length + pendingRefusal.length + envContext.length,
+    totalSystemPrompt: String(fusionPersona?.prefix ?? '').length + fusionPersonaSuffix.length + phaseRules.length + planGate.length + taskGuidance.length + envContext.length + reachability.length + host.length + progress.length + askingWithCards.length + toolCompatibility.length + projectCards.length,
     phaseRulesOrder: phaseMod.PHASE_SECTION_ORDER,
     planGateOrder: planMod.SECTION_ORDER,
     projectCardsOrder: ordersMod.promptOrder('deeper-ptc:project-cards'),
@@ -752,11 +764,25 @@ function formatTable(input) {
       input.envContext === undefined ? '-' : (asText(input.envContext).length <= BUDGETS.envContext ? 'OK' : 'OVER'),
     ],
     [
+      'fusionPersonaSuffix',
+      String(asText(input.fusionPersonaSuffix).length),
+      `<= ${BUDGETS.fusionPersonaSuffix}`,
+      '-',
+      asText(input.fusionPersonaSuffix).length <= BUDGETS.fusionPersonaSuffix ? 'OK' : 'OVER',
+    ],
+    [
       'totalSections',
       String(input.totalSections ?? '-'),
       `<= ${BUDGETS.totalSections}`,
       '-',
       typeof input.totalSections === 'number' && input.totalSections <= BUDGETS.totalSections ? 'OK' : 'OVER',
+    ],
+    [
+      'totalSystemPrompt',
+      String(input.totalSystemPrompt ?? '-'),
+      `<= ${BUDGETS.totalSystemPrompt}`,
+      '-',
+      typeof input.totalSystemPrompt === 'number' && input.totalSystemPrompt <= BUDGETS.totalSystemPrompt ? 'OK' : 'OVER',
     ],
     [
       'projectCards (order)',

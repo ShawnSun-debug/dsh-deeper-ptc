@@ -56,3 +56,13 @@ test('the persona names no question tool of its own; reachability names the one 
   assert.match(reachabilityText({ foregroundSeconds: 30, maxQuestionSeconds: 300, maxPollsPerProgram: 3, questionCards: true }), /returns at once. The conversation then waits/u);
   assert.match(reachabilityText({ foregroundSeconds: 30, maxQuestionSeconds: 300, maxPollsPerProgram: 3 }), /ask_user_question waits at most 300 s/u);
 });
+
+test('the bundled English fallback persona aligns with plan/task gates and engineering discipline', () => {
+  const persona = personaFrom().suffix;
+  assert.doesNotMatch(persona, /start immediately without waiting for approval/u);
+  assert.doesNotMatch(persona, /Do not write a plan message/u);
+  assert.match(persona, /## Engineering investigation and reading discipline/u);
+  assert.match(persona, /## Systematic debugging and root-cause analysis/u);
+  assert.match(persona, /## Code quality, design and patch discipline/u);
+  assert.match(persona, /Pre-completion self-audit/u);
+});
