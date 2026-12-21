@@ -1130,6 +1130,19 @@ test('the side panel switches deep sleep mode on and off, and shows the running 
   });
 });
 
+test('the panel shows what deep sleep waits for and how long it has waited', async () => {
+  const f = fixture({ snapshot: windows(), localeId: 'zh' });
+  const sleep = { v: 1, on: true, phase: 'running', cards: [], answered: 1, objective: 'x', rounds: 3, runs: 1, at: 0,
+    wait: { names: ['background job job-1', 'subagent worker'], at: Date.now() - 65000 } };
+  await withPanel(f, { sleep }, async view => {
+    const section = view.root.findAll(node => typeof node.props?.className === 'string' && node.props.className.includes('dpt-side-sleep'))[0];
+    assert.ok(section, 'the sleep section renders');
+    const note = section.findAllByType('p').find(node => node.props['data-wait'] !== undefined);
+    assert.ok(note, 'the wait line replaces the usual description');
+    assert.match(String(note.props.children), /等待中：background job job-1, subagent worker（已等 1 分 \d+ 秒）/u);
+  });
+});
+
 test('the panel renders the finished run and the settings gate', async () => {
   const f = fixture({ snapshot: windows() });
   const done = { v: 1, on: true, phase: 'done', series: 'sleep-1', cards: [{ id: 'sleep-1-1', title: '目标', count: 2 }],

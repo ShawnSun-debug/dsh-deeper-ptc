@@ -162,6 +162,7 @@ export function createTaskCards({ React, h, tf, commandError, cardDrafts }) {
     const live = archived === undefined;
     const result = card.result?.answers;
     const [quota, setQuota] = cardDrafts.useField(draftKey, 'quota', card.quota !== undefined ? String(card.quota) : '');
+    const [waitMinutes, setWaitMinutes] = cardDrafts.useField(draftKey, 'waitMinutes', card.waitMinutes !== undefined ? String(card.waitMinutes) : '');
     const { message, setMessage, send, revising, setRevising, note, onChange, revise } = useRevision(run, t, draftKey);
     const decided = result?.decision === 'start' ? t('sleepStarted') : result?.decision === 'revise' ? t('taskRevising') : undefined;
     const rows = [...card.rows ?? [], { label: t('sleepRounds'), value: String(card.rounds ?? '') }];
@@ -171,17 +172,23 @@ export function createTaskCards({ React, h, tf, commandError, cardDrafts }) {
       h('div', { className: 'dpt-cc-body' },
         h('dl', { className: 'dpt-cc-rows' }, ...rows.flatMap((row, index) => [h('dt', { key: 'k' + index }, row.label), h('dd', { key: 'v' + index }, row.value)])),
         h('p', { className: 'dpt-cc-note' }, t('sleepRulesText')),
-        live ? h('label', { className: 'dpt-tk-quota' }, h('span', null, t('sleepQuota')),
-          h('input', { className: 'dpt-cc-input', disabled: pending, type: 'number', min: 20, max: 200, step: 1, inputMode: 'numeric', value: quota, placeholder: '20',
-            onChange: event => { setQuota(event.target.value); setMessage(undefined); } }))
-          : result?.quota ? h('p', { className: 'dpt-cc-note' }, tf(t, 'sleepQuotaChosen', { count: result.quota })) : null,
+        live ? h(React.Fragment, null,
+          h('label', { className: 'dpt-tk-quota' }, h('span', null, t('sleepWaitLimit')),
+            h('input', { className: 'dpt-cc-input', disabled: pending, type: 'number', min: 1, max: 120, step: 1, inputMode: 'numeric', value: waitMinutes, placeholder: '10',
+              onChange: event => { setWaitMinutes(event.target.value); setMessage(undefined); } })),
+          h('label', { className: 'dpt-tk-quota' }, h('span', null, t('sleepQuota')),
+            h('input', { className: 'dpt-cc-input', disabled: pending, type: 'number', min: 20, max: 200, step: 1, inputMode: 'numeric', value: quota, placeholder: '20',
+              onChange: event => { setQuota(event.target.value); setMessage(undefined); } })))
+          : h(React.Fragment, null,
+            result?.waitMinutes ? h('p', { className: 'dpt-cc-note' }, tf(t, 'sleepWaitLimitChosen', { count: result.waitMinutes })) : null,
+            result?.quota ? h('p', { className: 'dpt-cc-note' }, tf(t, 'sleepQuotaChosen', { count: result.quota })) : null),
         live && revising ? h(ReviseNote, { t, note, onChange, pending }) : null,
         result?.note ? h('p', { className: 'dpt-cq-answer' }, result.note) : null),
       live ? h(Foot, { message, note: t(revising ? 'taskReviseHint' : 'sleepConfirmHint') },
         revising
           ? reviseButtons({ t, pending, onBack: () => setRevising(false), onSend: () => { void revise(); }, sendDisabled: pending })
           : [button(t('taskRevise'), () => setRevising(true), { disabled: pending }),
-            button(t('sleepStart'), () => { void send({ decision: 'start', ...quota.trim() ? { quota: quota.trim() } : {} }); }, { primary: true, disabled: pending })])
+            button(t('sleepStart'), () => { void send({ decision: 'start', ...waitMinutes.trim() ? { waitMinutes: waitMinutes.trim() } : {}, ...quota.trim() ? { quota: quota.trim() } : {} }); }, { primary: true, disabled: pending })])
         : null);
   }
 

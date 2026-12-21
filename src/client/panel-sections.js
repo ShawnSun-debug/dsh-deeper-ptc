@@ -15,6 +15,6 @@ export function createPanelSections(deps) {
   const { OutputsSection } = createOutputSections({ React, h, tf, HOST });
   const { CreativeSection } = createCreativeSection({ React, h, commandCode, stripCode, commandError, commandResult, commandFailure, SkillSwitch, projectionValue, HOST, PLUGIN });
   const { ProjectSection } = createProjectSection({ React, h, tf, commandCode, commandResult, commandError, useFormValue, projectionValue, openConversationTab });
-  const { DeepSleepSection } = createSleepSection({ React, h, SkillSwitch, commandFailure, commandResult, projectionValue });
+  const { DeepSleepSection } = createSleepSection({ React, h, tf, SkillSwitch, commandFailure, commandResult, projectionValue });
   return { ToolStateControls, EnvironmentSection, BackgroundJobs, LiveBackgroundJobs, OutputsSection, CreativeSection, ProjectSection, DeepSleepSection };
 }
