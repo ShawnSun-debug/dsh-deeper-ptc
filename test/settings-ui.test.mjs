@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import Renderer, { act } from 'react-test-renderer';
 import { loadClient } from './harness.mjs';
+import { createEnvContextSettings } from '../src/client/env-context-settings.js';
 
 function setup(platform, localeId, presetEntries = new Map(), options = {}) {
   let plugin;
@@ -297,4 +298,43 @@ test('the settings page switches between the five focused modules and links soun
     await act(async () => tabs()[0].props.onKeyDown({ key: 'ArrowRight', preventDefault() {} }));
     assert.deepEqual(tabs().map(tab => tab.props['aria-selected']), [false, true, false, false, false]);
   } finally { await act(async () => view.unmount()); }
+});
+
+test('an unavailable settings form explains the problem instead of loading forever', async () => {
+  const fixture = setup('linux', 'en');
+  await act(async () => { fixture.setSnapshot({ status: 'unavailable', writable: true, value: undefined }); });
+  let view;
+  await act(async () => { view = Renderer.create(React.createElement(fixture.Card, { view: 'config' })); });
+  try {
+    const text = JSON.stringify(view.toJSON());
+    assert.match(text, /Could not read Deeper PTC settings/u);
+    assert.doesNotMatch(text, /Loading settings/u);
+  } finally {
+    await act(async () => view.unmount());
+  }
+});
+
+test('a failed env-context save is announced as an alert, not as a success', async () => {
+  const h = React.createElement;
+  const { EnvContextSettings } = createEnvContextSettings({
+    React, h, tf: (t, key, vars) => String(t(key)).replace(/\{(\w+)\}/gu, (_, name) => vars?.[name] ?? ''),
+    SkillSwitch: () => null,
+    useFormValue: (form, key) => form.getSnapshot().value[key],
+  });
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: true, json: async () => ({ snapshot: null }) });
+  const form = { getSnapshot: () => ({ writable: true, revision: 1, value: {} }), mutate: async () => false };
+  const t = key => key;
+  let view;
+  await act(async () => { view = Renderer.create(h(EnvContextSettings, { form, t })); });
+  try {
+    await act(async () => { view.root.findByType('form').props.onSubmit({ preventDefault() {} }); });
+    const alert = view.root.findAll(node => node.props && node.props.role === 'alert' && node.props['data-tone'] === 'error');
+    assert.equal(alert.length, 1, 'the failed save has the error tone');
+    assert.equal(view.root.findAll(node => node.props && node.props.role === 'status' && node.props['data-tone'] === 'ok').length, 0);
+    assert.match(JSON.stringify(view.toJSON()), /saveFailed/u);
+  } finally {
+    globalThis.fetch = previousFetch;
+    await act(async () => view.unmount());
+  }
 });

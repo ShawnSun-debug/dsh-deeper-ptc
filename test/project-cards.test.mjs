@@ -682,3 +682,18 @@ test('two pending edits based on the same version cannot silently overwrite each
   await assert.rejects(stale, { code: 'PROJECT_CARDS_CONFLICT' });
   assert.equal(store.read(file).doc.cards[0].items[0].text, 'first');
 });
+
+test('a malformed bookkeeping sidecar is set aside instead of breaking project cards', () => {
+  const root = mkdtempSync(join(tmpdir(), 'dpt-project-books-'));
+  const sidecar = join(root, 'books.json');
+  writeFileSync(sidecar, '{not json');
+  const warnings = [];
+  const store = createProjectStore({ sidecar, logger: { warn: (...args) => warnings.push(args) } });
+  const file = store.fileAt(root);
+  assert.deepEqual(store.proposals(file), []);
+  store.setSetup(file, 'done', 'me', 'ok');
+  assert.equal(store.setup(file).owner, 'me');
+  assert.equal(warnings.length, 1);
+  assert.match(store.resetBackup(), /books\.json\.broken-\d+$/u);
+  assert.equal(readFileSync(store.resetBackup(), 'utf8'), '{not json');
+});

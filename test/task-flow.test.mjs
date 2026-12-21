@@ -15,7 +15,7 @@ import { SLEEP_CONFIRM } from '../lib/sleep/sleep-body.mjs';
 import { apply as applySleep, install as installSleep, sleepRuntime } from '../lib/sleep/sleep-context.mjs';
 import { unfiledText } from '../lib/tasks/task-text.mjs';
 import { settingsOf } from '../lib/core/settings.mjs';
-import { FEATURES, featureTree } from '../lib/core/features.mjs';
+import { FEATURES, FEATURE_TREE, featureTree } from '../lib/core/features.mjs';
 import { cardDecisions } from '../lib/cards/decisions.mjs';
 import { memoryLedger } from './harness.mjs';
 
@@ -499,4 +499,47 @@ test('settingsOf reflects creativeMode so preset-watch refreshes when it is togg
   values.creativeMode = true;
   values.surface = 'tui';
   assert.equal(settingsOf(ctx, cfg).pluginLab, false);
+});
+
+test('a deep sleep start the log does not apply is reported as a failure, not as a running run', async () => {
+  let sleepState = foldSleep(blankSleep(), { type: SLEEP_EVENT, data: sleepRecords.toggle(true, 1) });
+  let swallow = true;
+  const appendRecord = async (_session, type, data) => {
+    if (type === SLEEP_EVENT && data?.op === 'start' && swallow) return;
+    sleepState = foldSleep(sleepState, { type, data });
+  };
+  const ctx = { logger: { warn() {} }, effect: fn => fn(), on: () => () => {}, commands: { register() {} },
+    systemPrompt: { section: () => () => {}, context: () => () => {} },
+    sessionProjections: { async register() { return { dispose() {}, stateOf: () => sleepState }; } } };
+  const prior = taskRuntime.api;
+  try {
+    await installSleep(ctx, async () => appendRecord, {});
+    const task = foldTask(blankTask(), { type: TASK_EVENT, data: records.confirm([
+      { id: 'G1', section: 'goal', text: 'ship' }, { id: 'A1', section: 'acceptance', text: 'tests' }], 'confirm') });
+    taskRuntime.api = { read: () => task };
+    const version = currentVersion(task);
+    const handler = ledgerRuntime.handlers.get(SLEEP_CONFIRM);
+    const card = { id: 'sleep-1', title: 'Start?', task: version.v, rounds: 5 };
+    const session = { id: 'sleep-test', header: { agentPreset: 'deeper-ptc' } };
+    await assert.rejects(handler.answer({ session, version: card, answer: { decision: 'start' } }), /could not be started/u);
+    assert.equal(sleepState.phase, 'idle', 'the run did not start');
+    swallow = false;
+    const started = await handler.answer({ session, version: card, answer: { decision: 'start' } });
+    assert.equal(started.event, 'started');
+    assert.equal(sleepState.phase, 'running');
+    assert.equal(sleepState.run.taskVersion, version.v);
+  } finally { taskRuntime.api = prior; }
+});
+
+test('a feature whose parents include an ancestor and a descendant still takes effect', () => {
+  const tree = featureTree(name => ({})[name]);
+  const parents = FEATURE_TREE.deepSleep;
+  parents.push('conversationCards');
+  try {
+    assert.equal(tree.effective('deepSleep'), true, 'sharing a visited set across branches must not turn it off');
+    const off = featureTree(name => ({ conversationCards: false })[name]);
+    assert.equal(off.effective('deepSleep'), false, 'the ancestor switch still disables it');
+  } finally {
+    parents.pop();
+  }
 });

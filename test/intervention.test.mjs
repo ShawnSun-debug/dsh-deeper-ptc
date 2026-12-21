@@ -13,7 +13,7 @@ import { directRuntime, installSubagentInteraction } from '../lib/interaction/su
 const typed = (text, seq = 5) => ({ type: 'user/message', seq, data: { source: { kind: 'user', rpcId: 'r' }, content: [{ type: 'text', text }] } });
 const relay = seq => ({ type: 'user/message', seq, data: { source: { kind: 'agent-message' }, content: [{ type: 'text', text: 'go on' }] } });
 
-async function host() {
+async function host({ failAppend } = {}) {
   const events = new EventEmitter();
   const parent = { id: 'main', header: { agentPreset: 'deeper-ptc' } };
   const child = { id: 'kid', header: { agentPreset: 'deeper-ptc', parentSession: 'main', label: '导入检查' } };
@@ -27,11 +27,34 @@ async function host() {
     systemPrompt: { context: row => { contexts.set(row.name, row.text); } } };
   let seq = 100;
   await install(ctx, async () => async (session, type, data) => {
+    if (failAppend?.(session, type, data)) throw new Error('transient append failure');
     states.set(session, definition.apply(states.get(session) ?? definition.init({}, 0), { type, seq: ++seq, data: JSON.parse(JSON.stringify(data)) }));
   });
   return { parent, child, agents, emit: event => events.emit('session/event', child, event),
     parentSees: () => contexts.get('deeper-ptc:interventions')({ agent: { session: parent } }),
     childTold: () => contexts.get('deeper-ptc:report-intervention')({ agent: { session: child } }) };
+}
+
+async function ancestryHost({ failAppend } = {}) {
+  const events = new EventEmitter();
+  const top = { id: 'top', header: { agentPreset: 'deeper-ptc' } };
+  const main = { id: 'main', header: { agentPreset: 'deeper-ptc', parentSession: 'top' } };
+  const child = { id: 'kid', header: { agentPreset: 'deeper-ptc', parentSession: 'main', label: '导入检查' } };
+  const states = new Map();
+  let definition;
+  const contexts = new Map();
+  const agents = new Map([['top', { session: top }], ['main', { session: main }], ['kid', { session: child }]]);
+  const ctx = { logger: { warn() {} }, effect: fn => fn(), get: name => name === 'agents' ? { get: id => agents.get(id) } : undefined,
+    on: (name, listener) => { events.on(name, listener); return () => events.off(name, listener); },
+    sessionProjections: { async register(def) { definition = def; return { dispose() {}, stateOf: session => states.get(session) }; } },
+    systemPrompt: { context: row => { contexts.set(row.name, row.text); } } };
+  let seq = 100;
+  await install(ctx, async () => async (session, type, data) => {
+    if (failAppend?.(session, type, data)) throw new Error('transient append failure');
+    states.set(session, definition.apply(states.get(session) ?? definition.init({}, 0), { type, seq: ++seq, data: JSON.parse(JSON.stringify(data)) }));
+  });
+  return { top, main, child, emit: event => events.emit('session/event', child, event),
+    sees: session => contexts.get('deeper-ptc:interventions')({ agent: { session } }) };
 }
 
 test('the subagent files the user’s words and the parent reads them as an internal card', async () => {
@@ -165,4 +188,69 @@ test('flushing queued internal cards defers out of session/event and keeps cards
   emit(parent, { type: 'turn/end', seq: 11, data: {} });
   await wait(5);
   assert.match(contexts.get('deeper-ptc:interventions')({ agent: { session: parent } }), /记得备份/u);
+});
+
+test('an automatic pass-on that failed is retried instead of being marked delivered', async () => {
+  let failures = 1;
+  const h = await host({ failAppend: session => {
+    if (session.id === 'main' && failures > 0) { failures -= 1; return true; }
+    return false;
+  } });
+  h.emit(typed('记得备份'));
+  h.emit({ type: 'assistant/message', seq: 6, data: {} });
+  h.emit({ type: 'assistant/message', seq: 7, data: {} });
+  await wait(10);
+  assert.equal(h.parentSees(), '', 'the failed delivery is not in the parent yet');
+  assert.match(h.childTold(), /action=report/u, 'the reminder stays until the words reach the parent');
+  h.emit({ type: 'assistant/message', seq: 8, data: {} });
+  await wait(10);
+  assert.match(h.parentSees(), /记得备份/u, 'the next event retries the failed pass-on');
+});
+
+test('more than eight direct messages in one turn still reach the parent', async () => {
+  const h = await host();
+  let seq = 10;
+  for (let i = 1; i <= 9; i += 1) {
+    h.emit(typed(`消息${i}`, seq++));
+    h.emit({ type: 'assistant/message', seq: seq++, data: {} });
+    await wait(5);
+  }
+  h.emit({ type: 'turn/end', seq: seq++, data: {} });
+  await wait(5);
+  const text = h.parentSees();
+  assert.match(text, /消息9/u, 'the ninth message is delivered');
+  assert.match(text, /消息2/u, 'the newest eight messages stay in the card');
+  assert.doesNotMatch(text, /消息1/u, 'the oldest message leaves the eight-word window');
+});
+
+test('a partially delivered report is not repeated by the fallback pass-on', async () => {
+  let failures = 1;
+  const h = await ancestryHost({ failAppend: session => session.id === 'top' && failures-- > 0 });
+  h.emit(typed('记得备份', 5));
+  const tool = briefToolDefinition({ api: { enabled: () => true, read: () => blankTask(), append: async () => {} } });
+  await assert.rejects(tool.execute({ action: 'report', title: '备份', items: [{ section: 'constraint', text: '先备份' }], summary: '会先备份' },
+    { agent: { session: h.child } }), /could not be delivered/u);
+  assert.match(h.sees(h.main), /记得备份/u);
+  h.emit({ type: 'turn/end', seq: 20, data: {} });
+  await wait(10);
+  const mainText = h.sees(h.main);
+  assert.equal((mainText.match(/记得备份/gu) ?? []).length, 1, 'the words appear once in the parent');
+  assert.doesNotMatch(mainText, /not organized/u, 'the parent keeps the organized card');
+  assert.equal((h.sees(h.top).match(/记得备份/gu) ?? []).length, 1, 'the ancestor that missed the report receives the fallback once');
+});
+
+test('retrying a report with new content replaces the earlier report in the parent', async () => {
+  let failures = 1;
+  const h = await ancestryHost({ failAppend: session => session.id === 'top' && failures-- > 0 });
+  h.emit(typed('记得备份', 5));
+  const tool = briefToolDefinition({ api: { enabled: () => true, read: () => blankTask(), append: async () => {} } });
+  await assert.rejects(tool.execute({ action: 'report', title: '旧标题', items: [{ section: 'constraint', text: '先备份' }] },
+    { agent: { session: h.child } }), /could not be delivered/u);
+  const result = await tool.execute({ action: 'report', title: '新标题', items: [{ section: 'constraint', text: '先备份' }] },
+    { agent: { session: h.child } });
+  assert.equal(result.reported, 2);
+  const text = h.sees(h.main);
+  assert.match(text, /新标题/u);
+  assert.doesNotMatch(text, /旧标题/u, 'only the newest organized card stays');
+  assert.equal((text.match(/记得备份/gu) ?? []).length, 1);
 });

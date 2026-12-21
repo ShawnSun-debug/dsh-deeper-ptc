@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { EventEmitter } from 'node:events';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createSoundStore, MAX_CLIP_SECONDS } from '../lib/notify/sound-store.mjs';
@@ -111,4 +112,52 @@ test('unsupported formats and discarded uploads leave nothing behind', async () 
     assert.equal((await discard.json()).removed, true);
     assert.deepEqual(readdirSync(join(directory, 'incoming')), []);
   } finally { await stop(); }
+});
+
+test('a malformed sound index is backed up instead of overwritten and keeps the audio files', async () => {
+  const directory = temp();
+  const store = createSoundStore({ directory });
+  const firstId = 'aaaaaaaa-1111-2222-3333-444444444444';
+  writeFileSync(store.tempPath(firstId, '.wav'), Buffer.alloc(64, 3));
+  store.save({ id: firstId, extension: '.wav', name: 'keep', start: 0, end: 2, duration: 4 });
+  writeFileSync(store.index, '{broken');
+  const warnings = [];
+  const recovered = createSoundStore({ directory, logger: { warn: (...args) => warnings.push(args) } });
+  assert.deepEqual(recovered.list(), [], 'a broken index reads as empty');
+  assert.equal(warnings.length, 1);
+  assert.match(recovered.warning(), /index\.json\.broken-\d+$/u);
+  assert.equal(readFileSync(recovered.warning(), 'utf8'), '{broken', 'the broken index is kept as it was');
+  assert.equal(existsSync(join(directory, firstId + '.wav')), true, 'audio files stay on disk');
+  const { base, stop } = await serverWith(recovered);
+  try {
+    const listed = await (await fetch(base + '/deeper-ptc/sounds/list')).json();
+    assert.equal(listed.warning.code, 'INDEX_RECOVERED');
+    assert.equal(listed.warning.backup, recovered.warning());
+  } finally { await stop(); }
+  const secondId = 'bbbbbbbb-0000-0000-0000-000000000002';
+  writeFileSync(recovered.tempPath(secondId, '.wav'), Buffer.alloc(64, 4));
+  recovered.save({ id: secondId, extension: '.wav', name: 'new', start: 0, end: 1, duration: 2 });
+  assert.deepEqual(recovered.list().map(row => row.id), [secondId]);
+  assert.equal(existsSync(join(directory, firstId + '.wav')), true, 'saving later does not delete earlier audio');
+});
+
+test('an aborted upload removes its partial file and settles the request', async () => {
+  const directory = temp();
+  const store = createSoundStore({ directory });
+  const incoming = join(directory, 'incoming');
+  mkdirSync(incoming, { recursive: true });
+  const target = join(incoming, 'aborted.wav');
+  store.tempPath = () => target;
+  let handler;
+  const ctx = { logger: { warn() {} }, get: () => ({ register(route) { handler = route.handler; return () => {}; } }) };
+  installSoundRoutes(ctx, store);
+  const req = new EventEmitter();
+  req.method = 'POST'; req.url = '/deeper-ptc/sounds/upload?ext=.wav'; req.headers = {};
+  req.pipe = out => { out.write(Buffer.alloc(16)); req.emit('aborted'); req.emit('close'); };
+  const sent = [];
+  const res = { destroyed: false, writeHead(status) { sent.push(status); }, end() { sent.push('end'); } };
+  handler(req, res);
+  await new Promise(resolve => setTimeout(resolve, 100));
+  assert.equal(existsSync(target), false, 'the partial upload is gone');
+  assert.deepEqual(sent, [400, 'end'], 'the route answers once instead of hanging');
 });

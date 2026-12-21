@@ -7,6 +7,8 @@ export function createSharedBoard({ React, h, tf }) {
   const STATUS_TONE = { open: 'accent', claimed: 'warn', done: 'ok' };
   const EVENT_KEYS = { created: 'boardEventCreated', claimed: 'boardEventClaimed', updated: 'boardEventUpdated',
     released: 'boardEventReleased', completed: 'boardEventCompleted', reopened: 'boardEventReopened' };
+  const ERROR_KEYS = { 'no shared board for this conversation': 'boardNoWorkspace', 'shared board is off': 'boardOff',
+    'shared board read failed': 'boardUnreadable', 'invalid sessionId': 'boardInvalidSession' };
 
   function when(at, t) {
     const time = Date.parse(at);
@@ -87,7 +89,8 @@ export function createSharedBoard({ React, h, tf }) {
           onClick: () => setFilter(key) },
           h('span', { className: 'dpt-board-stat-value' }, String(counts[key] ?? 0)),
           h('span', { className: 'dpt-board-stat-label' }, t('boardFilter_' + key))))),
-      snapshot.error ? h('p', { className: 'dpt-side-note dpt-board-error', role: 'alert' }, `${t('boardLoadFailed')}: ${snapshot.error}`) : null,
+      snapshot.error ? h('p', { className: 'dpt-side-note dpt-board-error', role: 'alert' },
+        `${t('boardLoadFailed')}: ${t(ERROR_KEYS[snapshot.error] ?? 'boardLoadFailed')}`) : null,
       !data && snapshot.loading ? h('p', { className: 'dpt-side-note' }, t('boardLoading')) : null,
       data && shown.length === 0 ? h('p', { className: 'dpt-board-empty' }, counts.all === 0 ? t('boardEmpty') : t('boardEmptyFilter')) : null,
       shown.length > 0 ? h('ul', { className: 'dpt-board-items' }, ...shown.map(ticket => {

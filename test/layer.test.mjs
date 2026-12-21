@@ -32,11 +32,39 @@ function host({ refusals = 0, failApply } = {}) {
 
 test('startLayer logs the layer\'s own message and never rejects', async () => {
   const failing = host({ failApply: 'no commands service' });
-  await assert.doesNotReject(startLayer(failing.ctx, { name: 'x', apply() {} }, 'Deeper PTC: conversation cards are off (%s)'));
+  await assert.doesNotReject(startLayer(failing.ctx, { name: 'x', apply() {} }, 'Deeper PTC: conversation cards are off (%s)', { wait: async () => {} }));
   assert.deepEqual(failing.warnings, [['Deeper PTC: conversation cards are off (%s)', 'no commands service']]);
   const working = host();
   await startLayer(working.ctx, { name: 'x', apply: () => {} }, 'unused (%s)');
   assert.deepEqual(working.warnings, []);
+});
+
+test('a failing layer waits between attempts instead of spinning, then logs once', async () => {
+  const waits = [];
+  const warnings = [];
+  let attempts = 0;
+  const ctx = {
+    logger: { warn: (...args) => warnings.push(args) },
+    plugin() { attempts += 1; return { await: async () => { throw new Error(`try ${attempts}`); } }; },
+  };
+  await startLayer(ctx, { name: 'x', inject: [], apply() {} }, 'layer failed (%s)', { wait: async ms => { waits.push(ms); } });
+  assert.equal(attempts, 6, 'one attempt plus five retries');
+  assert.deepEqual(waits, [100, 250, 500, 1000, 2000], 'the wait grows with each failed attempt');
+  assert.deepEqual(warnings, [['layer failed (%s)', 'try 6']], 'the failure is reported once, after the last attempt');
+});
+
+test('a layer that fails once then mounts on the next attempt', async () => {
+  const waits = [];
+  let attempts = 0;
+  let mounted = false;
+  const ctx = {
+    logger: { warn() { throw new Error('should not warn'); } },
+    plugin() { attempts += 1; const n = attempts; return { await: async () => { if (n === 1) throw new Error('transient'); mounted = true; } }; },
+  };
+  await startLayer(ctx, { name: 'x', inject: [], apply() {} }, 'unused (%s)', { wait: async ms => { waits.push(ms); } });
+  assert.equal(attempts, 2);
+  assert.deepEqual(waits, [100]);
+  assert.equal(mounted, true);
 });
 
 // The host takes the apply result as an effect; anything but nothing or a dispose function is an
@@ -142,4 +170,18 @@ test('bindRuntime resets the bridge only while it still holds this install\'s va
   bindRuntime(solo.ctx, plain, { api: 'x' });
   solo.dispose();
   assert.deepEqual(plain, { api: undefined }, 'by default every key goes back to undefined');
+});
+
+test('the preset diagnosis log skips consecutive identical lines', async () => {
+  const { notePresetDiagnosis, layerFailureLog } = await import('../lib/core/layer-failures.mjs');
+  const { readFileSync, rmSync } = await import('node:fs');
+  const path = layerFailureLog();
+  rmSync(path, { force: true });
+  notePresetDiagnosis('preset deeper-ptc: rows=42 failed=[] pending=[]');
+  notePresetDiagnosis('preset deeper-ptc: rows=42 failed=[] pending=[]');
+  notePresetDiagnosis('preset deeper-ptc: rows=42 failed=[x] pending=[]');
+  const lines = readFileSync(path, 'utf8').trim().split('\n');
+  assert.equal(lines.length, 2);
+  assert.match(lines[0], /rows=42 failed=\[\]/u);
+  assert.match(lines[1], /failed=\[x\]/u);
 });
