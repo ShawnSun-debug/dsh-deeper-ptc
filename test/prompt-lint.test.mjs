@@ -8,6 +8,7 @@ import {
   BANNED_PATCH_PHRASES,
   BUDGETS,
   CARD_WAITS_EXEMPT,
+  collectPromptInputs,
   lintPrompts,
 } from '../scripts/check-prompt-lint.mjs';
 import {
@@ -192,6 +193,13 @@ test('shell-list-single-source rule flags hand-written four-shell lists in manag
     ['bench/fresh-session-eval.mjs:1', 'lib/environment/approval-jobs.mjs:1', 'lib/environment/rules.mjs:1', 'lib/interaction/template.mjs:1', 'scripts/check-prompt-lint.mjs:1'],
   );
   assert.deepEqual(lintPrompts(makeValidFixture()), [], 'fixtures without managedSources keep passing');
+});
+
+test('collectPromptInputs scans lib, scripts and bench sources', async () => {
+  const { managedSources } = await collectPromptInputs();
+  for (const prefix of ['lib/', 'scripts/', 'bench/']) {
+    assert.ok(Object.keys(managedSources).some(file => file.startsWith(prefix)), `${prefix} sources are scanned`);
+  }
 });
 
 test('policy-coverage rule checks top-level tools (excluding run_code) and composite actions', () => {
