@@ -16,14 +16,14 @@ const alice = { sessionId: 'conv-a', title: '主对话' };
 const bob = { sessionId: 'conv-b', title: '接手对话' };
 const carol = { sessionId: 'conv-c', title: '另一个对话' };
 
-test('shared board tickets live per workspace, survive a reload and check revisions', () => {
+test('shared board tickets live per workspace, survive a reload and check revisions', async () => {
   const folder = dir();
   const file = join(folder, 'shared.json');
   let tick = 0;
   const clock = () => new Date(Date.UTC(2026, 0, 1, 0, 0, tick++)).toISOString();
   const rootA = join(folder, 'alpha'), rootB = join(folder, 'beta');
   const store = createBoardStore({ file, clock });
-  const first = store.post(rootA, { title: ' 接续实现 X ', background: '前一段做完了 A', ask: '完成 X', acceptance: '测试通过' }, alice);
+  const first = await store.post(rootA, { title: ' 接续实现 X ', background: '前一段做完了 A', ask: '完成 X', acceptance: '测试通过' }, alice);
   assert.equal(first.id, 'T1');
   assert.equal(first.title, '接续实现 X');
   assert.equal(first.status, 'open');
@@ -36,33 +36,33 @@ test('shared board tickets live per workspace, survive a reload and check revisi
   assert.deepEqual(store.list(rootA).counts, { all: 1, open: 1, claimed: 0, done: 0 });
   const reloaded = createBoardStore({ file, clock });
   assert.equal(reloaded.get(rootA, 't1').title, '接续实现 X', 'the id resolves case-insensitively after a reload');
-  const second = reloaded.post(rootA, { title: '另一张', ask: '做 Y' }, alice);
+  const second = await reloaded.post(rootA, { title: '另一张', ask: '做 Y' }, alice);
   assert.equal(second.id, 'T2');
-  const claimed = reloaded.claim(rootA, 'T1', bob, { rev: first.rev, note: '我来接' });
+  const claimed = await reloaded.claim(rootA, 'T1', bob, { rev: first.rev, note: '我来接' });
   assert.equal(claimed.status, 'claimed');
   assert.deepEqual(claimed.assignee, bob);
   assert.equal(claimed.rev, first.rev + 1);
   assert.equal(claimed.events.at(-1).type, 'claimed');
   assert.equal(claimed.events.at(-1).text, '我来接');
-  assert.throws(() => reloaded.claim(rootA, 'T1', carol, { rev: claimed.rev }), error => error.code === 'TICKET_STATE');
-  assert.throws(() => reloaded.claim(rootA, 'T1', carol, { rev: first.rev }), error => error.code === 'TICKET_CHANGED');
-  const updated = reloaded.update(rootA, 'T1', bob, { note: '完成一半', rev: claimed.rev });
+  await assert.rejects(reloaded.claim(rootA, 'T1', carol, { rev: claimed.rev }), error => error.code === 'TICKET_STATE');
+  await assert.rejects(reloaded.claim(rootA, 'T1', carol, { rev: first.rev }), error => error.code === 'TICKET_CHANGED');
+  const updated = await reloaded.update(rootA, 'T1', bob, { note: '完成一半', rev: claimed.rev });
   assert.equal(updated.rev, claimed.rev + 1);
   assert.equal(updated.events.at(-1).text, '完成一半');
-  assert.throws(() => reloaded.update(rootA, 'T1', carol, { note: '越权', rev: updated.rev }), error => error.code === 'TICKET_FORBIDDEN');
-  assert.throws(() => reloaded.update(rootA, 'T1', bob, { note: '过期', rev: claimed.rev }), error => error.code === 'TICKET_CHANGED');
-  const released = reloaded.release(rootA, 'T1', bob, { rev: updated.rev, note: '交还' });
+  await assert.rejects(reloaded.update(rootA, 'T1', carol, { note: '越权', rev: updated.rev }), error => error.code === 'TICKET_FORBIDDEN');
+  await assert.rejects(reloaded.update(rootA, 'T1', bob, { note: '过期', rev: claimed.rev }), error => error.code === 'TICKET_CHANGED');
+  const released = await reloaded.release(rootA, 'T1', bob, { rev: updated.rev, note: '交还' });
   assert.equal(released.status, 'open');
   assert.equal(released.assignee, null);
-  const claimedAgain = reloaded.claim(rootA, 'T1', carol, { rev: released.rev });
+  const claimedAgain = await reloaded.claim(rootA, 'T1', carol, { rev: released.rev });
   assert.equal(claimedAgain.assignee.sessionId, 'conv-c');
-  const done = reloaded.complete(rootA, 'T1', carol, { rev: claimedAgain.rev, note: '已完成，测试通过' });
+  const done = await reloaded.complete(rootA, 'T1', carol, { rev: claimedAgain.rev, note: '已完成，测试通过' });
   assert.equal(done.status, 'done');
   assert.equal(done.events.at(-1).type, 'completed');
   assert.equal(done.events.at(-1).text, '已完成，测试通过');
   assert.deepEqual(reloaded.list(rootA, { status: 'done' }).tickets.map(ticket => ticket.id), ['T1']);
-  assert.throws(() => reloaded.update(rootA, 'T1', carol, { note: 'x', rev: done.rev }), error => error.code === 'TICKET_STATE');
-  const reopened = reloaded.reopen(rootA, 'T1', alice, { rev: done.rev, note: '还需补充' });
+  await assert.rejects(reloaded.update(rootA, 'T1', carol, { note: 'x', rev: done.rev }), error => error.code === 'TICKET_STATE');
+  const reopened = await reloaded.reopen(rootA, 'T1', alice, { rev: done.rev, note: '还需补充' });
   assert.equal(reopened.status, 'open');
   assert.equal(reopened.assignee, null);
   assert.deepEqual(reopened.events.map(event => event.type), ['created', 'claimed', 'updated', 'released', 'claimed', 'completed', 'reopened']);
@@ -71,7 +71,7 @@ test('shared board tickets live per workspace, survive a reload and check revisi
   assert.match(readFileSync(file, 'utf8'), /"T1"/);
 });
 
-test('invalid tickets and unsupported filters fail with named errors', () => {
+test('invalid tickets and unsupported filters fail with named errors', async () => {
   const folder = dir();
   const store = createBoardStore({ file: join(folder, 'shared.json') });
   const root = join(folder, 'work');
@@ -80,11 +80,25 @@ test('invalid tickets and unsupported filters fail with named errors', () => {
   assert.throws(() => store.post(root, { title: 'x', ask: 'y', background: 'z'.repeat(6001) }, alice), /background is longer/u);
   assert.throws(() => store.list(root, { status: 'weird' }), error => error.code === 'TICKET_INVALID');
   assert.throws(() => store.get(root, 'T404'), error => error.code === 'TICKET_NOT_FOUND');
-  const posted = store.post(root, { title: 'x', ask: 'y' }, alice);
-  assert.throws(() => store.claim(root, posted.id, bob, { rev: 99 }), error => error.code === 'TICKET_CHANGED' && /current rev 1/u.test(error.message));
-  assert.throws(() => store.complete(root, posted.id, bob, {}), error => error.code === 'TICKET_FORBIDDEN');
-  assert.throws(() => store.reopen(root, posted.id, alice, {}), error => error.code === 'TICKET_STATE');
-  assert.throws(() => store.update(root, posted.id, alice, { rev: posted.rev }), /at least one of/u);
+  const posted = await store.post(root, { title: 'x', ask: 'y' }, alice);
+  await assert.rejects(store.claim(root, posted.id, bob, { rev: 99 }), error => error.code === 'TICKET_CHANGED' && /current rev 1/u.test(error.message));
+  await assert.rejects(store.complete(root, posted.id, bob, {}), error => error.code === 'TICKET_FORBIDDEN');
+  await assert.rejects(store.reopen(root, posted.id, alice, {}), error => error.code === 'TICKET_STATE');
+  await assert.rejects(store.update(root, posted.id, alice, { rev: posted.rev }), /at least one of/u);
+});
+
+test('two stores writing one board file keep every ticket', async () => {
+  const folder = dir();
+  const file = join(folder, 'shared.json');
+  const root = join(folder, 'work');
+  const first = createBoardStore({ file }), second = createBoardStore({ file });
+  const posted = await Promise.all([
+    first.post(root, { title: 'A', ask: 'a' }, alice),
+    second.post(root, { title: 'B', ask: 'b' }, bob),
+  ]);
+  assert.deepEqual(posted.map(ticket => ticket.id).sort(), ['T1', 'T2'], 'ids are handed out under the lock');
+  const titles = createBoardStore({ file }).list(root).tickets.map(ticket => ticket.title).sort();
+  assert.deepEqual(titles, ['A', 'B'], 'neither write dropped the other ticket');
 });
 
 test('the shared board prompt covers handoff tickets, consent before claiming and no handoff documents', () => {
@@ -209,7 +223,7 @@ test('the board tool shares tickets across conversations of one workspace and th
   assert.equal(typeof boardRuntime, 'object');
 });
 
-test('a hand-edited or partial ticket is repaired on read instead of breaking the board', () => {
+test('a hand-edited or partial ticket is repaired on read instead of breaking the board', async () => {
   const folder = dir();
   const file = join(folder, 'shared.json');
   const root = join(folder, 'gamma');
@@ -231,7 +245,7 @@ test('a hand-edited or partial ticket is repaired on read instead of breaking th
   assert.equal(repaired.status, 'open', 'a claimed ticket without an assignee returns to open');
   assert.equal(repaired.assignee, null);
   assert.deepEqual(repaired.events, []);
-  const posted = store.post(root, { title: 'New', ask: 'next' }, bob);
+  const posted = await store.post(root, { title: 'New', ask: 'next' }, bob);
   assert.equal(posted.id, 'T3', 'a new id never reuses one already in the file');
   assert.equal(store.list(root).tickets.length, 3);
 });
