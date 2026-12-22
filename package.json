@@ -1,6 +1,6 @@
 {
   "name": "dsh-deeper-ptc",
-  "version": "4.4.0",
+  "version": "5.0.0",
   "description": "Deeper PTC for DeepSeek Harness: unified card waiting via a pre-step gate, the plan gate and workspace shared board, the Deep task system, subagent task cards, interruptible jobs, selectable shells including fl_bash, interactive cards, project cards, per-skill model visibility, deep sleep mode, alert sounds, on-demand tools and skills, and a virtual DSH for testing plugins.",
   "type": "module",
   "keywords": [
@@ -85,6 +85,33 @@
         "@deepseek-ai/dsh-client-ui-settings",
         "@deepseek-ai/dsh-client-ui-plugin-manager",
         "@deepseek-ai/dsh-client-ui-commands"
+      ]
+    }
+  },
+  "dshGo": {
+    "v": 1,
+    "title": {
+      "zh": "Deeper PTC",
+      "en": "Deeper PTC"
+    },
+    "icon": "sparkle",
+    "assets": "assets",
+    "contributes": {
+      "panels": [
+        {
+          "id": "deeper-ptc",
+          "title": {
+            "zh": "Deeper PTC",
+            "en": "Deeper PTC"
+          },
+          "icon": "sparkle",
+          "placement": [
+            "session.tab",
+            "features",
+            "chat.panel",
+            "plugin"
+          ]
+        }
       ]
     }
   },

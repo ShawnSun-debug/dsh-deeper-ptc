@@ -293,6 +293,7 @@
       "deeper-ptc:deep-sleep": 10200,
       "deeper-ptc:phase-rules": 10250
     },
+    "core/command-bridge.mjs:COMMAND_BRIDGE_KIND": "deeper-ptc-command-bridge",
     "core/features.mjs:FEATURES": [
       "conversationCards",
       "questionCards",
@@ -359,6 +360,7 @@
       "@deepseek-ai/dsh-session"
     ],
     "core/http-json.mjs:MAX_JSON_BODY": 65536,
+    "core/panel-command-routes.mjs:PANEL_COMMAND_PATH": "/deeper-ptc/panel-command",
     "creative/creative-state.mjs:CREATIVE_COMMAND": "deeper-ptc-creative",
     "creative/creative-state.mjs:CREATIVE_EVENT": "plugin:dsh-deeper-ptc/creative",
     "creative/creative-state.mjs:CREATIVE_KEY": "deepPtcCreative",
@@ -500,6 +502,14 @@
       "running",
       "restarting"
     ],
+    "dsh-go/panel-model.mjs:BOARD_FILTERS": [
+      "all",
+      "open",
+      "claimed",
+      "done"
+    ],
+    "dsh-go/panel-model.mjs:PANEL_ID": "deeper-ptc",
+    "dsh-go/panel.mjs:PANEL_ID": "deeper-ptc",
     "environment/approval-jobs.mjs:APPROVAL_PREFIX": "approval-",
     "environment/env-context-routes.mjs:ENV_CONTEXT_API": "/deeper-ptc/env-context",
     "environment/env-context.mjs:DEFAULT_ENV_CONTEXT_CONFIG": {
@@ -6264,7 +6274,7 @@
     },
     {
       "name": "deeper-ptc-creative",
-      "owner": "creative-tool",
+      "owner": "index",
       "description": "深度创造模式：on / off / status 直接切换 / Toggle deep creative mode in this conversation",
       "recordInput": false
     },
@@ -6969,6 +6979,9 @@
         "featureGroupConversation": "对话卡片",
         "featureGroupProject": "特点卡片与协作",
         "fl-bash": "fl_bash（Windows x64）",
+        "interfaceFailed": "这次没有改成，请再试一次。",
+        "interfaceHint": "关闭后，Deeper PTC 的命令与技能不再出现在网页和 App 的列表里；模型仍能使用这些技能，面板与卡片按钮照常工作。",
+        "interfaceSection": "命令与技能",
         "jobCompleted": "已完成",
         "jobEnded": "已结束",
         "jobFailed": "已失败",
@@ -7697,6 +7710,9 @@
         "featureGroupConversation": "Conversation cards",
         "featureGroupProject": "Project cards & board",
         "fl-bash": "fl_bash (Windows x64)",
+        "interfaceFailed": "That did not take effect. Try again.",
+        "interfaceHint": "Off hides Deeper PTC commands and skills from the web and app lists. The model keeps the skills, and the panel and card buttons keep working.",
+        "interfaceSection": "Commands & skills",
         "jobCompleted": "Completed",
         "jobEnded": "Ended",
         "jobFailed": "Failed",
