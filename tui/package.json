@@ -1,6 +1,6 @@
 {
   "name": "dsh-deeper-ptc-tui",
-  "version": "4.3.0-tui",
+  "version": "4.4.0-tui",
   "description": "Deeper PTC for dsh-TUI: the terminal parallel of dsh-deeper-ptc, with the task brief, project cards and decision cards in the side panel.",
   "type": "module",
   "main": "lib/index.js",
@@ -24,7 +24,7 @@
     }
   },
   "dependencies": {
-    "dsh-deeper-ptc": "4.3.0",
+    "dsh-deeper-ptc": "4.4.0",
     "@deepseek-ai/schemastery": "^3.18.4"
   },
   "license": "MIT",
