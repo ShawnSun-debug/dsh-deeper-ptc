@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 5.0.0 — 2026-12-22
+
+- **新增 dsh-go 原生面板。** Deeper PTC 现在在 dsh-go App 的对话详情、全部功能和聊天弹层中提供原生面板：总览（品牌头像、运行指标、刷新）、任务卡与验收进度、自动迭代（阶段、轮次预算、等待名单与已等时长、三步进度）、共享看板筛选、子代理 / 后台任务 / 输出文件、执行环境与命令开关。精致视图使用原生卡片、品牌图标与设置折叠组；旧 App 自动回退 v1 简洁视图。
+
+- **Adds the dsh-go native panel.** Deeper PTC now ships a native panel in the dsh-go app’s conversation details, features list and chat sheet: overview (brand avatar, live metrics, refresh), task card and acceptance progress, auto-iteration (phase, round budget, waiting names and elapsed time, three-step progress), shared-board filters, subagents / background jobs / output files, environment and command switches. The rich view uses native cards, the brand icon and a settings fold; older apps fall back to the v1 plain view.
 
  - **界面开关：隐藏 Deeper PTC 的命令与技能。** 网页右侧栏与 dsh-go 原生面板新增「命令与技能」开关（设置键 `showCommandSkills`，默认开启，可随时热切换）。关闭后，插件自带的 `deeper-ptc-*` 斜杠命令（睡眠、创造、虚拟 DSH、重载工具、任务暂停/恢复）与 20 个内置技能不再出现在网页与 App 的斜杠菜单和技能列表里；模型技能目录与 `skill` 工具不变，面板和卡片按钮改走插件自己的命令桥与路由（`lib/core/command-bridge.mjs`、`lib/core/panel-command-routes.mjs`）照常工作。卡片动作命令（`deeper-ptc-card-act`、`deeper-ptc-project`、`deeper-ptc-skill-state`）因网页/App/TUI 卡片按钮按名派发而保持注册。
 
