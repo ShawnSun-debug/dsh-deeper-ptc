@@ -10,6 +10,7 @@ import { taskToolDefinition } from '../lib/tasks/task-tool.mjs';
 import { registerTaskHandlers } from '../lib/tasks/task-handlers.mjs';
 import { taskRuntime } from '../lib/tasks/task-tool.mjs';
 import { installContinuation } from '../lib/tasks/continuation.mjs';
+import { continuationPolicy, resumeKick } from '../lib/tasks/task-context.mjs';
 import { SLEEP_EVENT, blankSleep, foldSleep, parseSleepState, records as sleepRecords, runCap } from '../lib/sleep/sleep-state.mjs';
 import { DEFAULT_WAIT_MINUTES, MAX_WAIT_MINUTES, runWaitCapMs } from '../lib/sleep/sleep-limits.mjs';
 import { SLEEP_CONFIRM, readSleepConfirmAnswer, readSleepConfirmInput } from '../lib/sleep/sleep-body.mjs';
@@ -323,7 +324,9 @@ function continuationHarness({ status = 'confirmed', ...options } = {}) {
   const ctx = { on() {}, effect() {}, get: () => ({ get: () => agent }) };
   let state = blankTask();
   if (status !== 'none') state = foldTask(state, { type: TASK_EVENT, seq: 1, data: records.confirm([{ id: 'G1', section: 'goal', text: 'x' }, { id: 'A1', section: 'acceptance', text: 'y' }], 'new') });
-  const { maybeContinue } = installContinuation(ctx, { read: () => state, applies: () => true, blocked: () => false, ...options });
+  // Unattended by default, like a subagent finishing its own card; the main conversation without deep
+  // sleep passes unattended: () => false.
+  const { maybeContinue } = installContinuation(ctx, { read: () => state, applies: () => true, blocked: () => false, unattended: () => true, ...options });
   return { sent, agent, maybeContinue, set: next => { state = next(state); } };
 }
 
@@ -333,7 +336,39 @@ async function until(check, timeoutMs = 1000) {
   return check();
 }
 
-test('a confirmed task continues by itself with a continue notice; deep sleep tells the model to decide', async () => {
+test('the main conversation without deep sleep waits for the user; their own resume starts one round', async () => {
+  const h = continuationHarness({ unattended: () => false });
+  assert.equal(await h.maybeContinue(session), false, 'no round after a turn ends');
+  assert.equal(h.sent.length, 0);
+  const resumed = continuationHarness({ unattended: () => false });
+  assert.equal(await resumed.maybeContinue(session, undefined, 'The user resumed execution from the panel.', true), true, 'the resume starts one round');
+  assert.match(resumed.sent[0].content[0].text, /Round 1\/256/u);
+});
+
+test('only deep sleep on the main card or a subagent conversation starts a round by itself', () => {
+  const main = { id: 's1', header: { agentPreset: 'deeper-ptc' } };
+  const child = { id: 's2', header: { agentPreset: 'deeper-ptc', parentSession: 's1' } };
+  const asleep = continuationPolicy({ sleeping: () => true });
+  assert.equal(asleep.unattended(main), true, 'deep sleep runs on the main card');
+  assert.equal(asleep.sleeping(main), true);
+  assert.equal(asleep.sleeping(child), false, 'deep sleep never covers a subagent');
+  assert.equal(asleep.unattended(child), true, 'the subagent still finishes its own card');
+  const awake = continuationPolicy({ sleeping: () => false });
+  assert.equal(awake.unattended(main), false, 'the main conversation waits for the user');
+  assert.equal(awake.sleeping(main), false);
+  assert.equal(awake.unattended(child), true, 'a subagent keeps going on its own card');
+  const broken = continuationPolicy({ sleeping: () => { throw new Error('no sleep state'); } });
+  assert.deepEqual([broken.sleeping(main), broken.unattended(main)], [false, false], 'an unreadable sleep state never starts a round');
+});
+
+test('the resume binding starts one round in a conversation that otherwise waits', async () => {
+  const h = continuationHarness({ unattended: () => false });
+  assert.equal(await resumeKick(h.maybeContinue)(session, 'The user resumed execution from the panel.'), true, 'the binding passes the manual flag');
+  assert.equal(h.sent.length, 1);
+  assert.match(h.sent[0].content[0].text, /The user resumed execution from the panel\.[\s\S]*Round 1\/256/u);
+});
+
+test('an unattended conversation continues by itself with a continue notice; deep sleep tells the model to decide', async () => {
   const h = continuationHarness();
   await h.maybeContinue(session);
   assert.equal(h.sent.length, 1);
@@ -359,6 +394,7 @@ test('continuation stops for a waiting card, a pause, the cap, a running agent, 
     ['switch', { enabled: () => false }],
     ['not covered', { applies: () => false }],
     ['unconfirmed', { status: 'none' }],
+    ['not unattended', { unattended: () => false }],
   ];
   for (const [name, options] of cases) {
     const h = continuationHarness(options);
@@ -375,7 +411,7 @@ test('continuation stops for a waiting card, a pause, the cap, a running agent, 
   assert.equal(busy.sent.length, 0, 'running');
 });
 
-test('deep sleep waits for running background jobs and subagents instead of starting a round', async () => {
+test('a round waits for running background jobs and subagents instead of starting over', async () => {
   let working = true;
   const h = continuationHarness({ sleeping: () => true, capOf: () => 5, pendingWork: async () => working ? ['background job job-1'] : [] });
   await h.maybeContinue(session);
@@ -383,9 +419,9 @@ test('deep sleep waits for running background jobs and subagents instead of star
   working = false;
   await h.maybeContinue(session);
   assert.equal(h.sent.length, 1, 'the round starts once the work is done');
-  const normal = continuationHarness({ pendingWork: async () => ['background job job-1'] });
-  await normal.maybeContinue(session);
-  assert.equal(normal.sent.length, 1, 'normal continuation does not wait');
+  const busy = continuationHarness({ pendingWork: async () => ['background job job-1'], recheckMs: 60_000 });
+  await busy.maybeContinue(session);
+  assert.equal(busy.sent.length, 0, 'an unattended round waits for the work it started too');
   const broken = continuationHarness({ sleeping: () => true, pendingWork: () => { throw new Error('no jobs'); } });
   await broken.maybeContinue(session);
   assert.equal(broken.sent.length, 1, 'a failing check counts as nothing running');
@@ -434,9 +470,10 @@ test('a resume note survives the wait and reaches the round that starts', async 
   let working = true;
   const ctx = { on() {}, effect() {}, get: name => name === 'agents' ? { get: () => agent } : undefined };
   const state = foldTask(blankTask(), { type: TASK_EVENT, seq: 1, data: records.confirm([{ id: 'G1', section: 'goal', text: 'x' }], 'new') });
-  const { maybeContinue } = installContinuation(ctx, { read: () => state, applies: () => true, blocked: () => false, sleeping: () => true,
+  const { maybeContinue } = installContinuation(ctx, { read: () => state, applies: () => true, blocked: () => false, unattended: () => false,
     pendingWork: async () => working ? ['subagent worker'] : [], capOf: () => 5, recheckMs: 10 });
-  await maybeContinue(session, undefined, 'The user resumed execution from the panel.');
+  assert.equal(await maybeContinue(session, undefined, 'Nothing started yet.'), false, 'a conversation that waits starts nothing on its own');
+  await maybeContinue(session, undefined, 'The user resumed execution from the panel.', true);
   assert.equal(sent.length, 0, 'waiting for the subagent');
   working = false;
   assert.equal(await until(() => sent.length === 1), true, 'continues after it settles');
