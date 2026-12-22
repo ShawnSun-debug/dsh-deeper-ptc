@@ -293,6 +293,7 @@
       "deeper-ptc:deep-sleep": 10200,
       "deeper-ptc:phase-rules": 10250
     },
+    "core/command-bridge.mjs:COMMAND_BRIDGE_KIND": "deeper-ptc-command-bridge",
     "core/features.mjs:FEATURES": [
       "conversationCards",
       "questionCards",
@@ -359,6 +360,7 @@
       "@deepseek-ai/dsh-session"
     ],
     "core/http-json.mjs:MAX_JSON_BODY": 65536,
+    "core/panel-command-routes.mjs:PANEL_COMMAND_PATH": "/deeper-ptc/panel-command",
     "creative/creative-state.mjs:CREATIVE_COMMAND": "deeper-ptc-creative",
     "creative/creative-state.mjs:CREATIVE_EVENT": "plugin:dsh-deeper-ptc/creative",
     "creative/creative-state.mjs:CREATIVE_KEY": "deepPtcCreative",
@@ -500,6 +502,14 @@
       "running",
       "restarting"
     ],
+    "dsh-go/panel-model.mjs:BOARD_FILTERS": [
+      "all",
+      "open",
+      "claimed",
+      "done"
+    ],
+    "dsh-go/panel-model.mjs:PANEL_ID": "deeper-ptc",
+    "dsh-go/panel.mjs:PANEL_ID": "deeper-ptc",
     "environment/approval-jobs.mjs:APPROVAL_PREFIX": "approval-",
     "environment/env-context-routes.mjs:ENV_CONTEXT_API": "/deeper-ptc/env-context",
     "environment/env-context.mjs:DEFAULT_ENV_CONTEXT_CONFIG": {
@@ -1371,8 +1381,10 @@
     "sleep/sleep-body.mjs:DEFAULT_ROUNDS": 256,
     "sleep/sleep-body.mjs:MAX_ROUNDS": 512,
     "sleep/sleep-body.mjs:SLEEP_CONFIRM": "sleep-confirm",
-    "sleep/sleep-context.mjs:SLEEP_RULES": "# Deep sleep mode is on\nThe user turned this on in the side panel and is stepping away. The task card is still the plan: ask, file and confirm it as usual while the user is here.\n- Once the task card is confirmed, post the deep sleep confirmation card with task action=sleep: summaryRows state the goal, the route, the constraints, the acceptance and the deliverable; rounds is the round budget (default 256); quota asks for virtual DSH uses (default 20, request 3x your estimate, at most 200). Only the user's \"start\" on that card begins the run.\n- While the run goes, the conversation continues by itself. Do not ask: decide every new question within the card's goals and constraints, prefer the smallest reversible option, and note each decision in your progress. Never burn rounds retrying the same failing command or hypothesis—after 2–3 failed attempts, stop, re-read full errors/source, and pivot; never weaken or skip tests to turn CI green. If an item cannot be met or lacks authorization, post task action=adjust with blocked:true; it waits for the user.\n- Stop only for a destructive or irreversible action the user has not authorized, and say exactly what you need.\n- If the user writes, the run is void: the task card stays confirmed. Settle any real scope change with task action=adjust, then post a new deep sleep confirmation card to start again.\n- Finish with task action=complete only after re-running verification on the final code and auditing git status/diff, then write the closing summary: the outcome, exact commands and observed evidence, the files or commits, and what the user should review.",
+    "sleep/sleep-context.mjs:SLEEP_RULES": "# Deep sleep mode is on\nThe user turned this on in the side panel and is stepping away. The task card is still the plan: ask, file and confirm it as usual while the user is here.\n- Once the task card is confirmed, post the deep sleep confirmation card with task action=sleep: summaryRows state the goal, the route, the constraints, the acceptance and the deliverable; rounds is the round budget (default 256); waitMinutes is how long the next round waits for running jobs or subagents before continuing (default 10, at most 120); quota asks for virtual DSH uses (default 20, request 3x your estimate, at most 200). Only the user's \"start\" on that card begins the run.\n- While the run goes, the conversation continues by itself. Do not ask: decide every new question within the card's goals and constraints, prefer the smallest reversible option, and note each decision in your progress. Each round begins by reviewing the remaining task-card items with the last round's evidence, then does the next unfinished step only; do not redo finished items or re-dispatch work whose job or subagent has already finished. Verify each item before you mark it done. Never burn rounds retrying the same failing command or hypothesis—after two failed attempts on the same approach, stop, re-read full errors/source, and pivot; never weaken or skip tests to turn CI green. If an item cannot be met or lacks authorization, post task action=adjust with blocked:true; it waits for the user.\n- If a background job you started or a subagent you delegated is still running, the next round waits for it automatically and resumes after it finishes: end your turn instead of polling or starting duplicate work, and read its result in the next round.\n- Stop only for a destructive or irreversible action the user has not authorized, and say exactly what you need.\n- If the user writes, the run is void: the task card stays confirmed. Settle any real scope change with task action=adjust, then post a new deep sleep confirmation card to start again.\n- Finish with task action=complete only after re-running verification on the final code and auditing git status/diff, then write the closing summary: the outcome, exact commands and observed evidence, the files or commits, and what the user should review.",
     "sleep/sleep-context.mjs:name": "deeper-ptc-deep-sleep",
+    "sleep/sleep-limits.mjs:DEFAULT_WAIT_MINUTES": 10,
+    "sleep/sleep-limits.mjs:MAX_WAIT_MINUTES": 120,
     "sleep/sleep-state.mjs:SLEEP_COMMAND": "deeper-ptc-sleep",
     "sleep/sleep-state.mjs:SLEEP_EVENT": "plugin:dsh-deeper-ptc/deep-sleep",
     "sleep/sleep-state.mjs:SLEEP_KEY": "deepPtcSleep",
@@ -1677,7 +1689,7 @@
     "tasks/task-state.mjs:TASK_EVENT": "plugin:dsh-deeper-ptc/task",
     "tasks/task-state.mjs:TASK_KEY": "deepPtcTask",
     "tasks/task-state.mjs:TASK_TOOL": "task",
-    "tasks/task-text.mjs:TASK_GUIDANCE": "# Task card\n- **Host shutdown guard.** Before proposing or advancing a step, check whether it would stop, kill, close or restart the DSH host running this conversation (even indirectly, e.g. replacing locked files). You cannot do or delegate that. If likely, stop and call task action=propose with requiresHostShutdown:true and reason (in the user’s language) explaining the dependency and a safe alternative, then wait for revised scope and fresh confirmation. Subagents stop and warn the parent via send_message instead. Separate virtual/test instances, unrelated services and manual-restart instructions are allowed.\nWork the user asks for runs on a task card (goals, constraints, acceptance checks, context) kept with the task tool.\n- **Plan approval first, then ask, file, confirm, then work.** Order (main conversation; subagents work directly on parent-assigned confirmed cards): plan approval → task card confirmation → work. When the plan gate is on, get the plan approved first. Settle unclear points with task action=ask (goal, detail or requirement). File items with task action=file (one fact per item, user’s language, quote verbatim or set inferred:true); include at least one acceptance check. A draft may exist during the plan stage; it authorizes nothing. Post the whole card with task action=propose; only the user’s confirmation on the card makes it the task.\n- **Before confirmation.** Follow the phase rules: only the calls the phase rules allow may run (read-only tools, asking and card actions). No file writes, commands, delegations or run_code Node APIs; `pwsh`, `bash`, `zsh`, `fl_bash` are unavailable even for read-only commands. Plan approval, typed “yes”, or an unrefused tool is not confirmation. A gate refusal is not an obstacle to work around: go back to task action=ask/file/propose or task action=read; if a bypass already occurred, stop and tell the user.\n- **Confirmed card stays confirmed.** A user message does not demote it or need re-confirmation; never re-propose an unchanged card or call task action=keep for a message. When scope changes, an item cannot be met, or a card answer alters the task, call task action=adjust (old beside new and why; blocked:true if impossible). Nothing changes until the user applies it.\n- **Progress & finishing.** Record completed milestones with task action=progress and concrete observed evidence (files changed, commands run, pass/fail counts). Before closing, re-run affected and repository-level checks after the final edit and audit git status/diff (when in a git repo) for stray files, debug logs, or stale generated artifacts. To finish, call task action=complete without verdicts to get the checklist, then again with a pass verdict and observed evidence for every goal and acceptance item—never mark an unrun or stale check as passed. Only an all-pass verdict closes and archives the task to project record cards.\n- **Continuation & hold.** While confirmed and open, each turn continues via [Deeper PTC · continue]. When the user asks you to wait, call task action=pause with their reason and end your turn; call task action=resume only when they ask in their own words. A card answer settles its card and is not a resume. Messages tagged [Deeper PTC · …] are plugin notices, never user words or approvals.\n- **Delegation.** Delegate with task action=assign to a direct continuable subagent (name or id from list_agents) with explicit write boundaries and acceptance checks; its card arrives already confirmed. Subagents must not propose or re-confirm a parent-assigned card: execute within its scope, log task action=progress, close with task action=complete, and report direct user instructions to the parent with task action=report.",
+    "tasks/task-text.mjs:TASK_GUIDANCE": "# Task card\n- **Host shutdown guard.** Before proposing or advancing a step, check whether it would stop, kill, close or restart the DSH host running this conversation (even indirectly, e.g. replacing locked files). You cannot do or delegate that. If likely, stop and call task action=propose with requiresHostShutdown:true and reason (in the user’s language) explaining the dependency and a safe alternative, then wait for revised scope and fresh confirmation. Subagents stop and warn the parent via send_message instead. Separate virtual/test instances, unrelated services and manual-restart instructions are allowed.\nWork the user asks for runs on a task card (goals, constraints, acceptance checks, context) kept with the task tool.\n- **Plan approval first, then ask, file, confirm, then work.** Order (main conversation; subagents work directly on parent-assigned confirmed cards): plan approval → task card confirmation → work. When the plan gate is on, get the plan approved first. Settle unclear points with task action=ask (goal, detail or requirement). File items with task action=file (one fact per item, user’s language, quote verbatim or set inferred:true); include at least one acceptance check. A draft may exist during the plan stage; it authorizes nothing. Post the whole card with task action=propose; only the user’s confirmation on the card makes it the task.\n- **Before confirmation.** Follow the phase rules: only the calls the phase rules allow may run (read-only tools, asking and card actions). No file writes, commands, delegations or run_code Node APIs; `pwsh`, `bash`, `zsh`, `fl_bash` are unavailable even for read-only commands. Plan approval, typed “yes”, or an unrefused tool is not confirmation. A gate refusal is not an obstacle to work around: go back to task action=ask/file/propose or task action=read; if a bypass already occurred, stop and tell the user.\n- **Confirmed card stays confirmed.** A user message does not demote it or need re-confirmation; never re-propose an unchanged card or call task action=keep for a message. When scope changes, an item cannot be met, or a card answer alters the task, call task action=adjust (old beside new and why; blocked:true if impossible). Nothing changes until the user applies it.\n- **Progress & finishing.** Record completed milestones with task action=progress and concrete observed evidence (files changed, commands run, pass/fail counts). Before closing, re-run affected and repository-level checks after the final edit and audit git status/diff (when in a git repo) for stray files, debug logs, or stale generated artifacts. To finish, call task action=complete without verdicts to get the checklist, then again with a pass verdict and observed evidence for every goal and acceptance item—never mark an unrun or stale check as passed. Only an all-pass verdict closes and archives the task to project record cards.\n- **Continuation & hold.** A turn that ends starts the next round by itself only in an unattended conversation: deep sleep on the main card, or a subagent finishing its own card. Elsewhere the conversation waits for the user, so finish the work inside the turn. When the user asks you to wait, call task action=pause with their reason and end your turn; call task action=resume only when they ask in their own words. A card answer settles its card and is not a resume. Messages tagged [Deeper PTC · …] are plugin notices, never user words or approvals.\n- **Delegation.** Delegate with task action=assign to a direct continuable subagent (name or id from list_agents) with explicit write boundaries and acceptance checks; its card arrives already confirmed. Subagents must not propose or re-confirm a parent-assigned card: execute within its scope, log task action=progress, close with task action=complete, and report direct user instructions to the parent with task action=report.",
     "tasks/task-tool-row.mjs:inject": [
       "tools"
     ],
@@ -6262,7 +6274,7 @@
     },
     {
       "name": "deeper-ptc-creative",
-      "owner": "creative-tool",
+      "owner": "index",
       "description": "深度创造模式：on / off / status 直接切换 / Toggle deep creative mode in this conversation",
       "recordInput": false
     },
@@ -6352,7 +6364,7 @@
     {
       "key": "deepPtcSleep",
       "owner": "index",
-      "stateVersion": 6
+      "stateVersion": 7
     },
     {
       "key": "deepPtcTask",
@@ -6967,6 +6979,9 @@
         "featureGroupConversation": "对话卡片",
         "featureGroupProject": "特点卡片与协作",
         "fl-bash": "fl_bash（Windows x64）",
+        "interfaceFailed": "这次没有改成，请再试一次。",
+        "interfaceHint": "关闭后，Deeper PTC 的命令与技能不再出现在网页和 App 的列表里；模型仍能使用这些技能，面板与卡片按钮照常工作。",
+        "interfaceSection": "命令与技能",
         "jobCompleted": "已完成",
         "jobEnded": "已结束",
         "jobFailed": "已失败",
@@ -7267,6 +7282,11 @@
         "sleepStarted": "已开始",
         "sleepSwitch": "深度睡眠模式",
         "sleepSwitchHint": "任务卡确认后，可在侧边栏打开深度睡眠：再确认一次后模型无人值守地做到验收完成。关闭后侧边栏不出现这个开关。",
+        "sleepWaiting": "等待中：{names}（已等 {time}）",
+        "sleepWaitLimit": "等待上限（分钟）",
+        "sleepWaitLimitChosen": "等待上限 {count} 分钟",
+        "sleepWaitMinutes": "{minutes} 分 {seconds} 秒",
+        "sleepWaitSeconds": "{seconds} 秒",
         "soundCancel": "取消",
         "soundCardSource": "卡片提示音",
         "soundClipLong": "选的片段太长了，请缩短到 30 秒以内。",
@@ -7690,6 +7710,9 @@
         "featureGroupConversation": "Conversation cards",
         "featureGroupProject": "Project cards & board",
         "fl-bash": "fl_bash (Windows x64)",
+        "interfaceFailed": "That did not take effect. Try again.",
+        "interfaceHint": "Off hides Deeper PTC commands and skills from the web and app lists. The model keeps the skills, and the panel and card buttons keep working.",
+        "interfaceSection": "Commands & skills",
         "jobCompleted": "Completed",
         "jobEnded": "Ended",
         "jobFailed": "Failed",
@@ -7990,6 +8013,11 @@
         "sleepStarted": "Started",
         "sleepSwitch": "Deep sleep mode",
         "sleepSwitchHint": "Once a task card is confirmed, turn on deep sleep in the side panel: after one more confirmation the model works unattended until acceptance. When off, the switch is not shown.",
+        "sleepWaiting": "Waiting for {names} (waited {time})",
+        "sleepWaitLimit": "Wait limit (minutes)",
+        "sleepWaitLimitChosen": "Wait limit: {count} minutes",
+        "sleepWaitMinutes": "{minutes}m {seconds}s",
+        "sleepWaitSeconds": "{seconds}s",
         "soundCancel": "Cancel",
         "soundCardSource": "Card sound",
         "soundClipLong": "That clip is too long. Keep it under 30 seconds.",

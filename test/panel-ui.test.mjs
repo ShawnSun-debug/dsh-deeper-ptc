@@ -162,7 +162,7 @@ test('the panel holds the environment switch, outputs and tool state', async () 
     assert.equal(checked(view), 'PowerShell');
     assert.match(text(view), /envForNew/u, 'the switch applies to new sessions');
     assert.ok(view.root.findAllByType('button').some(node => node.props['aria-label'] === 'toolReset'));
-    assert.deepEqual(sections(view), ['environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'boardTitle', 'agentsTitle', 'jobsTitle', 'outputsTitle', 'toolsSection']);
+    assert.deepEqual(sections(view), ['environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'boardTitle', 'agentsTitle', 'jobsTitle', 'outputsTitle', 'toolsSection', 'interfaceSection']);
     assert.equal(view.root.findAllByProps({ role: 'switch', 'aria-label': 'visualEffects' }).length, 0, 'the effects switch lives in settings');
     assert.ok(view.root.findAll(node => node.props.title === 'outputsEmpty').length > 0);
   });
@@ -977,7 +977,7 @@ test('opening an older layout drops retired sections and preserves the remaining
   const f = fixture({ snapshot: windows(), storage });
   await withPanel(f, {}, async view => {
     assert.deepEqual(sections(view).slice(0, 2), ['outputsTitle', 'environment']);
-    assert.deepEqual(JSON.parse(storage.get(key)), ['outputs', 'environment', 'sleep', 'creative', 'project', 'board', 'agents', 'jobs', 'tools']);
+    assert.deepEqual(JSON.parse(storage.get(key)), ['outputs', 'environment', 'sleep', 'creative', 'project', 'board', 'agents', 'jobs', 'tools', 'interface']);
   });
 });
 
@@ -999,24 +999,24 @@ test('panel sections reorder by drag or keyboard, and the order is remembered', 
       assert.equal(view.root.findAll(node => node.props?.className === 'dpt-sortable' && node.props['data-drop']).length, 1, 'a drop line shows');
       await act(async () => gripOf(key).props.onPointerUp({ clientX: 0, clientY }));
     };
-    assert.deepEqual(order(), ['environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'boardTitle', 'agentsTitle', 'jobsTitle', 'outputsTitle', 'toolsSection']);
+    assert.deepEqual(order(), ['environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'boardTitle', 'agentsTitle', 'jobsTitle', 'outputsTitle', 'toolsSection', 'interfaceSection']);
     // Drag tool state onto the upper half of the environment section: it moves to the top.
     await drag('tools', 10);
-    assert.deepEqual(order(), ['toolsSection', 'environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'boardTitle', 'agentsTitle', 'jobsTitle', 'outputsTitle']);
+    assert.deepEqual(order(), ['toolsSection', 'environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'boardTitle', 'agentsTitle', 'jobsTitle', 'outputsTitle', 'interfaceSection']);
     // Drag tool state onto the lower half of output files: it lands after them.
     under = { key: 'outputs', top: 0 };
     await drag('tools', 90);
-    assert.deepEqual(order(), ['environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'boardTitle', 'agentsTitle', 'jobsTitle', 'outputsTitle', 'toolsSection']);
+    assert.deepEqual(order(), ['environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'boardTitle', 'agentsTitle', 'jobsTitle', 'outputsTitle', 'toolsSection', 'interfaceSection']);
     under = { key: 'environment', top: 0 };
     await drag('tools', 10);
-    assert.deepEqual(order(), ['toolsSection', 'environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'boardTitle', 'agentsTitle', 'jobsTitle', 'outputsTitle']);
+    assert.deepEqual(order(), ['toolsSection', 'environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'boardTitle', 'agentsTitle', 'jobsTitle', 'outputsTitle', 'interfaceSection']);
     // Keyboard: the output files section moves up one place.
     await act(async () => grips()[8].props.onKeyDown({ key: 'ArrowUp', preventDefault() {} }));
-    assert.deepEqual(order(), ['toolsSection', 'environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'boardTitle', 'agentsTitle', 'outputsTitle', 'jobsTitle']);
+    assert.deepEqual(order(), ['toolsSection', 'environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'boardTitle', 'agentsTitle', 'outputsTitle', 'jobsTitle', 'interfaceSection']);
     await act(async () => grips()[0].props.onKeyDown({ key: 'ArrowDown', preventDefault() {} }));
-    assert.deepEqual(order(), ['environment', 'toolsSection', 'sleepSection', 'creativeSwitch', 'projectTab', 'boardTitle', 'agentsTitle', 'outputsTitle', 'jobsTitle']);
+    assert.deepEqual(order(), ['environment', 'toolsSection', 'sleepSection', 'creativeSwitch', 'projectTab', 'boardTitle', 'agentsTitle', 'outputsTitle', 'jobsTitle', 'interfaceSection']);
   });
-  assert.deepEqual(JSON.parse(storage.get('dsh-deeper-ptc:panel-order')), ['environment', 'tools', 'sleep', 'creative', 'project', 'board', 'agents', 'outputs', 'jobs'], 'hidden sections keep a place too');
+  assert.deepEqual(JSON.parse(storage.get('dsh-deeper-ptc:panel-order')), ['environment', 'tools', 'sleep', 'creative', 'project', 'board', 'agents', 'outputs', 'jobs', 'interface'], 'hidden sections keep a place too');
 });
 
 test('the panel location setting moves the whole panel into the right sidebar tab', async () => {
@@ -1130,6 +1130,19 @@ test('the side panel switches deep sleep mode on and off, and shows the running 
   });
 });
 
+test('the panel shows what deep sleep waits for and how long it has waited', async () => {
+  const f = fixture({ snapshot: windows(), localeId: 'zh' });
+  const sleep = { v: 1, on: true, phase: 'running', cards: [], answered: 1, objective: 'x', rounds: 3, runs: 1, at: 0,
+    wait: { names: ['background job job-1', 'subagent worker'], at: Date.now() - 65000 } };
+  await withPanel(f, { sleep }, async view => {
+    const section = view.root.findAll(node => typeof node.props?.className === 'string' && node.props.className.includes('dpt-side-sleep'))[0];
+    assert.ok(section, 'the sleep section renders');
+    const note = section.findAllByType('p').find(node => node.props['data-wait'] !== undefined);
+    assert.ok(note, 'the wait line replaces the usual description');
+    assert.match(String(note.props.children), /等待中：background job job-1, subagent worker（已等 1 分 \d+ 秒）/u);
+  });
+});
+
 test('the panel renders the finished run and the settings gate', async () => {
   const f = fixture({ snapshot: windows() });
   const done = { v: 1, on: true, phase: 'done', series: 'sleep-1', cards: [{ id: 'sleep-1-1', title: '目标', count: 2 }],
@@ -1228,7 +1241,7 @@ test('the host session panel hosts the Deeper PTC controls, and the sidecar stan
   try {
     assert.equal(native.root.findAll(node => node.props.className === 'dpt-native-panel').length, 1);
     assert.ok(native.root.findAll(node => node.props.className === 'dpt-panel').length > 0, 'the whole panel is drawn in the host section');
-    assert.deepEqual(sections(native), ['environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'boardTitle', 'agentsTitle', 'jobsTitle', 'outputsTitle', 'toolsSection']);
+    assert.deepEqual(sections(native), ['environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'boardTitle', 'agentsTitle', 'jobsTitle', 'outputsTitle', 'toolsSection', 'interfaceSection']);
     // The same conversation's composer dock draws the capsule, but no second copy of the panel.
     const dock = await mount(f, f.dock);
     try {
@@ -1243,7 +1256,7 @@ test('the host panel drops the sections it already draws, and the sidecar return
   const f = fixture({ snapshot: windows(), sectionIds: ['environment', 'subagents', 'outputs'], activityIds: ['background-jobs'] });
   const native = await mount(f, f.slots.get(NATIVE_SECTION));
   try {
-    assert.deepEqual(sections(native), ['environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'boardTitle', 'toolsSection'],
+    assert.deepEqual(sections(native), ['environment', 'sleepSection', 'creativeSwitch', 'projectTab', 'boardTitle', 'toolsSection', 'interfaceSection'],
       'subagents, background jobs and output files stay in the host panel');
     assert.match(text(native), /sleepNeedsConfirmation/u, 'the sleep section says how it starts, compactly');
     assert.match(text(native), /"title":"sleepHintOff"/u, 'the long explanation stays as its tooltip');

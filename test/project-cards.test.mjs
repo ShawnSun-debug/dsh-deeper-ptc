@@ -10,6 +10,7 @@ import { apply as applyProjectTool } from '../lib/project/project-tool.mjs';
 import { deriveDeepPtc } from '../lib/preset/model.mjs';
 import snapshot from '../lib/preset/preset.json' with { type: 'json' };
 import { foldGuide } from '../lib/project/project-guide.mjs';
+import { createCommandBridge } from '../lib/core/command-bridge.mjs';
 
 const at = '2026-11-17T12:00:00.000Z';
 
@@ -292,6 +293,33 @@ function fakeHost(deep = true, workspaces = undefined) {
   };
   return { ctx, state, handlers, tools, records };
 }
+
+test('the project command registers through the interface bridge and leaves the host while hidden', async () => {
+  const { project, store } = workspace();
+  const host = fakeHost();
+  const hostRegistered = new Map();
+  host.ctx.commands.register = definition => {
+    hostRegistered.set(definition.name, definition);
+    return () => hostRegistered.delete(definition.name);
+  };
+  let shown = true;
+  const listeners = new Set();
+  const bridge = createCommandBridge(host.ctx, { visible: () => shown,
+    watch: listener => { listeners.add(listener); return () => listeners.delete(listener); } });
+  try {
+    await install(host.ctx, host.records, { store });
+    assert.ok(bridge.definitions().includes(PROJECT_COMMAND));
+    assert.ok(hostRegistered.has(PROJECT_COMMAND));
+    shown = false;
+    for (const listener of [...listeners]) listener();
+    assert.equal(hostRegistered.has(PROJECT_COMMAND), false, 'the host drops the command while hidden');
+    const session = { id: 's1', header: { cwd: project } };
+    const path = store.target(project);
+    const result = await bridge.dispatch(`/${PROJECT_COMMAND} ${JSON.stringify({ op: 'submit', path, baseVersion: null, title: 'Runtime', items: ['hidden still works'] })}`, { agent: { session } });
+    assert.equal(result.kind, 'success');
+    assert.equal(store.read(path)?.doc.cards[0].title, 'Runtime');
+  } finally { bridge.dispose(); }
+});
 
 test('the user edits setting cards; the model proposes and the user approves', async () => {
   const { project, store } = workspace();

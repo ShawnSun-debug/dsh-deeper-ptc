@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased
+
+ - **界面开关：隐藏 Deeper PTC 的命令与技能。** 网页右侧栏与 dsh-go 原生面板新增「命令与技能」开关（设置键 `showCommandSkills`，默认开启，可随时热切换）。关闭后，插件自带的 `deeper-ptc-*` 斜杠命令（睡眠、创造、虚拟 DSH、重载工具、任务暂停/恢复）与 20 个内置技能不再出现在网页与 App 的斜杠菜单和技能列表里；模型技能目录与 `skill` 工具不变，面板和卡片按钮改走插件自己的命令桥与路由（`lib/core/command-bridge.mjs`、`lib/core/panel-command-routes.mjs`）照常工作。卡片动作命令（`deeper-ptc-card-act`、`deeper-ptc-project`、`deeper-ptc-skill-state`）因网页/App/TUI 卡片按钮按名派发而保持注册。
+
+ - **Interface switch: hide Deeper PTC's commands and skills.** The web side panel and the dsh-go native panel gain a “Commands & skills” switch (`showCommandSkills`, on by default, live). Off hides the plugin's own `deeper-ptc-*` slash commands (sleep, creative, virtual DSH, reload tools, task pause/resume) and the 20 bundled skills from the web and app slash menus and skill lists; the model catalog and `skill` tool stay unchanged, and panel and card buttons keep working through the plugin's own command bridge and route (`lib/core/command-bridge.mjs`, `lib/core/panel-command-routes.mjs`). The card-action commands (`deeper-ptc-card-act`, `deeper-ptc-project`, `deeper-ptc-skill-state`) stay registered because card buttons in web/app/TUI dispatch them by name.
+
+- **普通模式不再自动续轮，且每次续轮先等后台工作。** 未开深度睡眠时，主会话一轮结束就等待用户，任务卡仍保持已确认；子代理仍按自己那张已确认卡续轮。深睡与子代理的续轮在开轮前都会先等本会话仍在运行的后台任务与子代理，超过等待上限才开轮并在提示里点名仍在跑的东西，避免「等后台任务的时候又触发一轮」。用户从面板/TUI 恢复或 task action=resume 属于主动要求，仍只开一轮。
+
+- **The main conversation no longer continues by itself, and every round waits for running work.** Without deep sleep, a turn that ends waits for the user while the card stays confirmed; subagents still continue the card they were given. Every round — deep sleep or subagent — first waits for the background jobs and subagents this conversation started, and only after the wait cap starts and names what still runs, so a turn that ended to await a background job is not repeated. The user's own resume (panel/TUI, or task action=resume) still starts exactly one round.
+
+- **未确认或暂停期间，`run_code` 里的 Node 副作用会被运行时拒绝。** 卡片未确认（含未落卡、待确认、已关闭）或用户暂停执行时，程序里出现 `node:fs`、`node:fs/promises`、`child_process`、`worker_threads`、`net/http(s)`、`dgram`、`tls`、动态 `import()`、`eval`/`new Function` 就整段拒绝，提示改用 read/glob/grep 或先确认卡片。此前这条只写在提示词里，嵌套工具虽逐个过闸门，但代码里的副作用没有关卡。
+
+- **Node side effects inside `run_code` are now refused at run time while the card authorizes no work or execution is paused.** A program that mentions `node:fs`, `node:fs/promises`, `child_process`, `worker_threads`, `net`/`http(s)`, `dgram`, `tls`, a dynamic `import()`, `eval` or `new Function` is refused while the card is unconfirmed (unfiled, pending, closed) or the user paused execution, with a hint to use read/glob/grep or confirm first. The rule used to be prompt text only: nested tool calls pass the gate one by one, but code inside a program never did.
+
+- **共享看板、声音索引与项目记录文件的读改写加了跨进程锁。** 新增 `lib/core/file-lock.mjs`，`updateFile` 在写盘期间持有 `<file>.lock`（陈旧锁按时间接管、超时给 `LOCK_TIMEOUT` 而不是挂住），看板的写方法改走 `updateFile` 并变成异步（工具与调用方已同步）。两个共享同一 `DSH_HOME` 的宿主不再互相覆盖丢票。
+
+- **The shared board, sound index and project bookkeeping now take a cross-process lock while they read-modify-write.** Adds `lib/core/file-lock.mjs`; `updateFile` holds `<file>.lock` for the write (an old lock is taken over, a held one ends in `LOCK_TIMEOUT` instead of hanging), and the board's mutations go through `updateFile` and are async (tool and callers updated). Two hosts sharing one `DSH_HOME` no longer overwrite each other's tickets.
+
+- **两处清理：** 通知队列 `drain` 去掉重复条件与一次性数组；保存声音时不再把单次 rename 包进 `updateFile`。
+
+- **Two cleanups:** the notice queue's `drain` drops a duplicated condition and a throwaway array, and saving a sound no longer wraps a single rename in `updateFile`.
+
 ## 4.3.0 — 2026-12-21
 
 - **计划闸门默认关闭。** 新安装或未显式配置 `planGate` 时，改文件前不再先要求计划批准，只保留任务卡确认；计划闸门实现和开关都保留，设置 `planGate: true` 可恢复“先批准计划 → 确认任务卡 → 动手”。

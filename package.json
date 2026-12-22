@@ -88,6 +88,33 @@
       ]
     }
   },
+  "dshGo": {
+    "v": 1,
+    "title": {
+      "zh": "Deeper PTC",
+      "en": "Deeper PTC"
+    },
+    "icon": "sparkle",
+    "assets": "assets",
+    "contributes": {
+      "panels": [
+        {
+          "id": "deeper-ptc",
+          "title": {
+            "zh": "Deeper PTC",
+            "en": "Deeper PTC"
+          },
+          "icon": "sparkle",
+          "placement": [
+            "session.tab",
+            "features",
+            "chat.panel",
+            "plugin"
+          ]
+        }
+      ]
+    }
+  },
   "main": "lib/index.mjs",
   "exports": {
     ".": "./lib/index.mjs",

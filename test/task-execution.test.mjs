@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { TASK_EVENT, blankTask, currentVersion, foldTask, records, taskStatus } from '../lib/tasks/task-state.mjs'
 import { HELD, advancesWork, createControl, installExecutionGate, isHeld, parseControl, readExecution } from '../lib/tasks/execution-control.mjs'
 import { PENDING, UNAVAILABLE, installConfirmGate, refusalFor, refusesWork } from '../lib/tasks/task-gate.mjs'
+import { blocksSideEffects } from '../lib/tasks/side-effects.mjs'
 import { TASK_GUIDANCE, stateText } from '../lib/tasks/task-text.mjs'
 import { taskRuntime, taskToolDefinition } from '../lib/tasks/task-tool.mjs'
 import { installContinuation } from '../lib/tasks/continuation.mjs'
@@ -44,6 +45,26 @@ const allow = () => ({ kind: 'allow' })
 const taskApi = state => ({ enabled: () => true, read: () => state, async append() {} })
 
 // ---- The hold record -------------------------------------------------------------------------
+
+test('side effects in run_code are refused exactly while the card allows no work or execution is paused', () => {
+  assert.equal(blocksSideEffects(blankTask()), false, 'a conversation with nothing filed yet')
+  const unfiled = log()
+  unfiled.say('改一下导入器')
+  assert.equal(blocksSideEffects(unfiled.state()), true, 'a user message not on the card authorizes nothing')
+  const pending = log()
+  pending.record(records.draft({ items: GOALS, next: {} }, []))
+  assert.equal(blocksSideEffects(pending.state()), true, 'a pending card authorizes nothing')
+  const live = confirmed()
+  assert.equal(blocksSideEffects(live.state()), false, 'a confirmed card allows the work')
+  live.record(records.hold({ source: 'panel', reason: 'wait' }))
+  assert.equal(blocksSideEffects(live.state()), true, 'a hold stops side effects')
+  const paused = confirmed()
+  paused.raw({ type: 'turn/end', data: { reason: { kind: 'aborted', reason: { kind: 'user' } } } })
+  assert.equal(blocksSideEffects(paused.state()), true, 'the user\'s stop stops side effects')
+  const done = confirmed()
+  done.record(records.close({ status: 'done' }))
+  assert.equal(blocksSideEffects(done.state()), true, 'a closed card authorizes nothing')
+})
 
 test('a hold is recorded once and survives chat, card answers, a new version, a closed task and a replay', () => {
   const l = confirmed()
@@ -330,11 +351,11 @@ test('a stale release is ignored, and the tool never lifts a hold without the us
 
 // ---- Continuation -----------------------------------------------------------------------------
 
-function continuation(read) {
+function continuation(read, options = {}) {
   const sent = []
   const agent = { status: 'idle', inbox: { hasPending: false }, followup: message => sent.push(message) }
   const ctx = { on() {}, effect() {}, get: () => ({ get: () => agent }) }
-  const { maybeContinue } = installContinuation(ctx, { read: () => read, applies: () => true, blocked: () => false })
+  const { maybeContinue } = installContinuation(ctx, { read: () => read, applies: () => true, blocked: () => false, unattended: () => true, ...options })
   return { sent, maybeContinue }
 }
 
@@ -348,6 +369,16 @@ test('a hold stops the next round; lifting it starts one', async () => {
   const resumed = continuation(l.state())
   assert.equal(await resumed.maybeContinue(session, undefined, 'The user lifted the pause.'), true)
   assert.match(resumed.sent[0].content[0].text, /The user lifted the pause\.[\s\S]*Round 1/u)
+})
+
+test('a conversation that waits for the user starts no round on its own; only their resume does', async () => {
+  const l = confirmed()
+  const quiet = continuation(l.state(), { unattended: () => false })
+  assert.equal(await quiet.maybeContinue(session), false, 'no automatic round without deep sleep')
+  assert.equal(quiet.sent.length, 0)
+  const resumed = continuation(l.state(), { unattended: () => false })
+  assert.equal(await resumed.maybeContinue(session, undefined, 'The user resumed execution from the panel.', true), true, 'the resume starts one round')
+  assert.match(resumed.sent[0].content[0].text, /The user resumed execution from the panel\.[\s\S]*Round 1/u)
 })
 
 // ---- The user's pause/resume command ---------------------------------------------------------

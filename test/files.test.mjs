@@ -56,18 +56,23 @@ test('atomicWrite rides out the lock, and leaves no temporary file when it gives
 
 
 test('a transient lock yields to other files while preserving same-file order', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'dpt-files-'));
+  const a = join(folder, 'a.json'), b = join(folder, 'b.json');
   const release = Promise.withResolvers();
   const calls = [];
   let locked = true;
-  const first = updateFile('a', () => {
-    if (locked) throw Object.assign(new Error('locked'), { code: 'EBUSY' });
-    calls.push('a1');
-  }, { platform: 'win32', wait: () => release.promise });
-  const second = updateFile('a', () => calls.push('a2'));
-  await updateFile('b', () => calls.push('b'));
-  assert.deepEqual(calls, ['b']);
-  locked = false;
-  release.resolve();
-  await Promise.all([first, second]);
-  assert.deepEqual(calls, ['b', 'a1', 'a2']);
+  try {
+    const first = updateFile(a, () => {
+      if (locked) throw Object.assign(new Error('locked'), { code: 'EBUSY' });
+      calls.push('a1');
+    }, { platform: 'win32', wait: () => release.promise });
+    const second = updateFile(a, () => calls.push('a2'));
+    await updateFile(b, () => calls.push('b'));
+    assert.deepEqual(calls, ['b']);
+    locked = false;
+    release.resolve();
+    await Promise.all([first, second]);
+    assert.deepEqual(calls, ['b', 'a1', 'a2']);
+    assert.deepEqual(readdirSync(folder), [], 'no lock or temporary file is left behind');
+  } finally { rmSync(folder, { recursive: true, force: true }); }
 });

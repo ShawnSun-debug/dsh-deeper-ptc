@@ -38,7 +38,7 @@ async function continuationAfterError() {
     on: (name, fn) => { if (name === 'session/event') event = fn; },
   };
   installContinuation(ctx, {
-    read: () => state, applies: () => true, blocked: () => false,
+    read: () => state, applies: () => true, blocked: () => false, unattended: () => true,
   });
   try {
     event(session, { type: 'turn/end', data: { reason: { kind: 'completed' } } });

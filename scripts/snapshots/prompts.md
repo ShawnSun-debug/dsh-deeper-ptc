@@ -170,19 +170,19 @@ Proactively use ui_card (progress/final text in the user’s language). Display 
 <!-- piece: Section deeper-ptc:env-context (index) — deeper-ptc -->
 ````text
 ## 运行环境基准（对话前注入）
-- 系统：linux x64 (6.18.65), Node v22.23.5
-- 硬件：Intel(R) Xeon(R) CPU @ 2.00GHz, 4 cores, 15.6 GB RAM, tier: standard
+- 系统：linux arm64 (6.12.69-android16-6-gb1d12d482d76-ab16966461-4k), Node v24.22.3
+- 硬件：14.7 GB RAM, tier: standard
 - GitHub：token: no, account: (not logged in)
-- npm：token: yes, account: (unknown)
+- npm：token: no, account: (not logged in)
 ````
 
 <!-- piece: Section deeper-ptc:env-context (index) — subagent -->
 ````text
 ## 运行环境基准（对话前注入）
-- 系统：linux x64 (6.18.65), Node v22.23.5
-- 硬件：Intel(R) Xeon(R) CPU @ 2.00GHz, 4 cores, 15.6 GB RAM, tier: standard
+- 系统：linux arm64 (6.12.69-android16-6-gb1d12d482d76-ab16966461-4k), Node v24.22.3
+- 硬件：14.7 GB RAM, tier: standard
 - GitHub：token: no, account: (not logged in)
-- npm：token: yes, account: (unknown)
+- npm：token: no, account: (not logged in)
 ````
 
 <!-- piece: Section deeper-ptc:env-context (index) — ptc -->
@@ -402,7 +402,7 @@ Work the user asks for runs on a task card (goals, constraints, acceptance check
 - **Before confirmation.** Follow the phase rules: only the calls the phase rules allow may run (read-only tools, asking and card actions). No file writes, commands, delegations or run_code Node APIs; `pwsh`, `bash`, `zsh`, `fl_bash` are unavailable even for read-only commands. Plan approval, typed “yes”, or an unrefused tool is not confirmation. A gate refusal is not an obstacle to work around: go back to task action=ask/file/propose or task action=read; if a bypass already occurred, stop and tell the user.
 - **Confirmed card stays confirmed.** A user message does not demote it or need re-confirmation; never re-propose an unchanged card or call task action=keep for a message. When scope changes, an item cannot be met, or a card answer alters the task, call task action=adjust (old beside new and why; blocked:true if impossible). Nothing changes until the user applies it.
 - **Progress & finishing.** Record completed milestones with task action=progress and concrete observed evidence (files changed, commands run, pass/fail counts). Before closing, re-run affected and repository-level checks after the final edit and audit git status/diff (when in a git repo) for stray files, debug logs, or stale generated artifacts. To finish, call task action=complete without verdicts to get the checklist, then again with a pass verdict and observed evidence for every goal and acceptance item—never mark an unrun or stale check as passed. Only an all-pass verdict closes and archives the task to project record cards.
-- **Continuation & hold.** While confirmed and open, each turn continues via [Deeper PTC · continue]. When the user asks you to wait, call task action=pause with their reason and end your turn; call task action=resume only when they ask in their own words. A card answer settles its card and is not a resume. Messages tagged [Deeper PTC · …] are plugin notices, never user words or approvals.
+- **Continuation & hold.** A turn that ends starts the next round by itself only in an unattended conversation: deep sleep on the main card, or a subagent finishing its own card. Elsewhere the conversation waits for the user, so finish the work inside the turn. When the user asks you to wait, call task action=pause with their reason and end your turn; call task action=resume only when they ask in their own words. A card answer settles its card and is not a resume. Messages tagged [Deeper PTC · …] are plugin notices, never user words or approvals.
 - **Delegation.** Delegate with task action=assign to a direct continuable subagent (name or id from list_agents) with explicit write boundaries and acceptance checks; its card arrives already confirmed. Subagents must not propose or re-confirm a parent-assigned card: execute within its scope, log task action=progress, close with task action=complete, and report direct user instructions to the parent with task action=report.
 ````
 
@@ -415,7 +415,7 @@ Work the user asks for runs on a task card (goals, constraints, acceptance check
 - **Before confirmation.** Follow the phase rules: only the calls the phase rules allow may run (read-only tools, asking and card actions). No file writes, commands, delegations or run_code Node APIs; `pwsh`, `bash`, `zsh`, `fl_bash` are unavailable even for read-only commands. Plan approval, typed “yes”, or an unrefused tool is not confirmation. A gate refusal is not an obstacle to work around: go back to task action=ask/file/propose or task action=read; if a bypass already occurred, stop and tell the user.
 - **Confirmed card stays confirmed.** A user message does not demote it or need re-confirmation; never re-propose an unchanged card or call task action=keep for a message. When scope changes, an item cannot be met, or a card answer alters the task, call task action=adjust (old beside new and why; blocked:true if impossible). Nothing changes until the user applies it.
 - **Progress & finishing.** Record completed milestones with task action=progress and concrete observed evidence (files changed, commands run, pass/fail counts). Before closing, re-run affected and repository-level checks after the final edit and audit git status/diff (when in a git repo) for stray files, debug logs, or stale generated artifacts. To finish, call task action=complete without verdicts to get the checklist, then again with a pass verdict and observed evidence for every goal and acceptance item—never mark an unrun or stale check as passed. Only an all-pass verdict closes and archives the task to project record cards.
-- **Continuation & hold.** While confirmed and open, each turn continues via [Deeper PTC · continue]. When the user asks you to wait, call task action=pause with their reason and end your turn; call task action=resume only when they ask in their own words. A card answer settles its card and is not a resume. Messages tagged [Deeper PTC · …] are plugin notices, never user words or approvals.
+- **Continuation & hold.** A turn that ends starts the next round by itself only in an unattended conversation: deep sleep on the main card, or a subagent finishing its own card. Elsewhere the conversation waits for the user, so finish the work inside the turn. When the user asks you to wait, call task action=pause with their reason and end your turn; call task action=resume only when they ask in their own words. A card answer settles its card and is not a resume. Messages tagged [Deeper PTC · …] are plugin notices, never user words or approvals.
 - **Delegation.** Delegate with task action=assign to a direct continuable subagent (name or id from list_agents) with explicit write boundaries and acceptance checks; its card arrives already confirmed. Subagents must not propose or re-confirm a parent-assigned card: execute within its scope, log task action=progress, close with task action=complete, and report direct user instructions to the parent with task action=report.
 ````
 
@@ -1408,6 +1408,10 @@ Keep this conversation's task card. ask posts questions grouped as goal, detail 
     "rounds": {
       "type": "integer",
       "description": "sleep: the round cap for the unattended run."
+    },
+    "waitMinutes": {
+      "type": "integer",
+      "description": "sleep: minutes the next round waits for running jobs or subagents before continuing (1-120, default 10)."
     },
     "quota": {
       "type": "integer",
